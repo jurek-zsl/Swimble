@@ -63,11 +63,14 @@ jobs:
             [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] \
               || { echo "Missing architecture in $artifact"; exit 1; }
           done
+      # ARCHS is passed explicitly (as build_release.sh does): with the
+      # runner's Xcode the run destination otherwise yields an arm64-only app.
       - run: |
           xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble \
             -destination 'platform=macOS' -parallel-testing-enabled NO \
             -derivedDataPath build/ci-derived-data \
             "LIBRARY_SEARCH_PATHS=$PWD/build/opus-macos26/lib $PWD/MacClient/Generated" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             test
       - name: Verify universal app
         run: |
