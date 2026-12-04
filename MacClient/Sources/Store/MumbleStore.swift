@@ -573,11 +573,23 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         self.chatMessages.append(localMsg)
     }
 
+    /// True while the self-mute exists only because deafening implied it.
+    /// Un-deafening then also un-mutes, as in the official Mumble client;
+    /// otherwise the user silently stays muted on this and later servers.
+    private var muteImpliedByDeafen = false
+
+    private func applyLocalMuteGate() {
+        let me = users.first { $0.sessionId == mySessionId }
+        audioEngine.isMuted = isSelfMuted || isSelfDeafened || me?.isMuted == true || me?.isSuppressed == true || me?.isDeafened == true || !canSpeak(in: me?.channelId ?? 0)
+    }
+
     public func setSelfMute(_ muted: Bool) {
         if muted != isSelfMuted { performHaptic() }
         self.isSelfMuted = muted
-        let me = users.first { $0.sessionId == mySessionId }
-        audioEngine.isMuted = muted || isSelfDeafened || me?.isMuted == true || me?.isSuppressed == true || me?.isDeafened == true || !canSpeak(in: me?.channelId ?? 0)
+        muteImpliedByDeafen = false
+        // Un-muting also un-deafens; the core sends both in one UserState.
+        if !muted { self.isSelfDeafened = false }
+        applyLocalMuteGate()
         client.setSelfMute(muted: muted)
         EventNotificationManager.shared.dispatch(
             eventName: "You muted/deafened yourself",
@@ -588,21 +600,27 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
     public func setSelfDeaf(_ deafened: Bool) {
         if deafened != isSelfDeafened { performHaptic() }
+        let unmute: Bool
+        if deafened {
+            // Mumble convention: deafening also mutes.
+            if !isSelfDeafened { muteImpliedByDeafen = !isSelfMuted }
+            self.isSelfMuted = true
+            unmute = false
+        } else {
+            unmute = muteImpliedByDeafen
+            muteImpliedByDeafen = false
+            if unmute { self.isSelfMuted = false }
+        }
         self.isSelfDeafened = deafened
-        if deafened { self.isSelfMuted = true; audioEngine.isMuted = true }
-        client.setSelfDeaf(deafened: deafened)
+        applyLocalMuteGate()
+        // Murmur never lifts the implied mute on un-deafen. setSelfMute(false)
+        // sends self_mute=false and self_deaf=false in a single UserState.
+        if unmute { client.setSelfMute(muted: false) } else { client.setSelfDeaf(deafened: deafened) }
         EventNotificationManager.shared.dispatch(
             eventName: "You muted/deafened yourself",
             detail: deafened ? "You are now deafened." : "You are now undeafened.",
             store: self
         )
-        // Mumble convention: deafening also mutes
-        if deafened {
-            self.isSelfMuted = true
-            audioEngine.isMuted = true
-        } else {
-            audioEngine.isMuted = self.isSelfMuted
-        }
     }
 
     public func toggleSelfMute() {
@@ -1501,6 +1519,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             if let me = users.first(where: { $0.sessionId == myId }) {
                 self.isSelfMuted = me.isSelfMuted
                 self.isSelfDeafened = me.isSelfDeafened
+                if !me.isSelfDeafened || !me.isSelfMuted { self.muteImpliedByDeafen = false }
                 self.audioEngine.isMuted = self.isSelfMuted || self.isSelfDeafened || me.isSelfMuted || me.isMuted || me.isSuppressed || me.isDeafened || me.isSelfDeafened
                     || !self.canSpeak(in: me.channelId)
             }

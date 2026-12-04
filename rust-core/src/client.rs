@@ -2000,15 +2000,23 @@ impl MumbleClient {
     }
 
     pub fn set_self_mute(&self, muted: bool) {
+        let mut undeafen = false;
         if let Ok(mut state) = self.state.write() {
             if let Some(sid) = state.my_session {
                 if let Some(user) = state.users.get_mut(&sid) {
                     user.is_self_muted = muted;
+                    // Un-muting while deafened also un-deafens (Mumble client
+                    // convention). Murmur does not do this itself.
+                    if !muted && user.is_self_deafened {
+                        user.is_self_deafened = false;
+                        undeafen = true;
+                    }
                 }
             }
         }
         let msg = proto::UserState {
             self_mute: Some(muted),
+            self_deaf: undeafen.then_some(false),
             ..Default::default()
         };
         self.send_proto(TYPE_USER_STATE, &msg);
