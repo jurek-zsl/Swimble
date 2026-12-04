@@ -178,7 +178,7 @@ struct ChatMessageRow: View {
     }
 }
 
-/// Rich text plus images. Embedded (`data:`) images show at once; remote ones
+/// Rich text plus images. Embedded (`data:`) images show without asking (size-capped); remote ones
 /// wait for a tap, because loading them tells their server you read the message.
 private struct ChatContentView: View {
     let content: ChatMessageContent
@@ -191,11 +191,7 @@ private struct ChatContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(content.inlineImages.enumerated()), id: \.offset) { _, data in
-                if let image = UIImage(data: data) {
-                    // Never blow small images (emoji, icons) up past their own size.
-                    ChatImage(image: Image(uiImage: image),
-                              maxSize: CGSize(width: min(320, image.size.width), height: min(260, image.size.height)))
-                }
+                InlineChatImage(data: data)
             }
             ForEach(content.remoteImages, id: \.self) { url in
                 RemoteChatImage(url: url)
@@ -221,26 +217,58 @@ private struct ChatImage: View {
     }
 }
 
-/// A remote image behind a "tap to load" placeholder.
+/// An embedded image, decoded off the main thread through the size-capped
+/// decoder; cached results show at once.
+private struct InlineChatImage: View {
+    let data: Data
+    @State private var result: ChatImageDecoding.Result?
+
+    var body: some View {
+        DecodedChatImage(result: result ?? ChatImageCache.shared.cached(data))
+            .task(id: data) {
+                if result == nil { result = await ChatImageCache.shared.result(for: data) }
+            }
+    }
+}
+
+/// A decoded (or refused) chat image.
+private struct DecodedChatImage: View {
+    let result: ChatImageDecoding.Result?
+
+    var body: some View {
+        switch result {
+        case .image(let image):
+            // Never blow small images (emoji, icons) up past their own size.
+            ChatImage(image: Image(uiImage: UIImage(cgImage: image)),
+                      maxSize: CGSize(width: min(320, CGFloat(image.width)), height: min(260, CGFloat(image.height))))
+        case .tooLarge:
+            Label("Image too large to display", systemImage: "photo.badge.exclamationmark")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .unreadable:
+            Label("Couldn't display image", systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case nil:
+            ProgressView()
+                .frame(width: 44, height: 44)
+        }
+    }
+}
+
+/// A remote image behind a "tap to load" placeholder. Once tapped it is
+/// downloaded (at most `maxBytes`) and decoded like an embedded one.
 private struct RemoteChatImage: View {
     let url: URL
     @State private var load = false
+    @State private var result: ChatImageDecoding.Result?
+
+    private static let maxBytes = 8 * 1024 * 1024
 
     var body: some View {
         if load {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    ChatImage(image: image)
-                case .failure:
-                    Label("Couldn't load image", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                default:
-                    ProgressView()
-                        .frame(width: 120, height: 80)
-                }
-            }
+            DecodedChatImage(result: result)
+                .task(id: url) { result = await Self.fetch(url) }
         } else {
             Button {
                 load = true
@@ -262,6 +290,22 @@ private struct RemoteChatImage: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Loads the image from \(url.host() ?? "its server"), which lets that server see your address.")
+        }
+    }
+
+    /// Downloads at most `maxBytes`, then decodes through the size-capped decoder.
+    private static func fetch(_ url: URL) async -> ChatImageDecoding.Result {
+        do {
+            let (bytes, response) = try await URLSession.shared.bytes(from: url)
+            guard response.expectedContentLength <= Int64(maxBytes) else { return .unreadable }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > maxBytes { return .unreadable }
+            }
+            return await ChatImageCache.shared.result(for: data)
+        } catch {
+            return .unreadable
         }
     }
 }

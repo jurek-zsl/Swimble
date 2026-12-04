@@ -13,6 +13,7 @@
 		04D350B6519C2273AF27F31A /* SettingsFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6895F39510A176E1E00B7EC6 /* SettingsFooterView.swift */; };
 		0595E465A7A4B883AFFAB1D4 /* SettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7987C983BA81AE3EE3CBD7D4 /* SettingsTab.swift */; };
 		06A8874BC3122639970771A5 /* ClientPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76197496079AC9F2344D7F51 /* ClientPreferences.swift */; };
+		09B3F59813FA34AA600952F1 /* ChatImageDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6873E568FC2C496AC5188E3F /* ChatImageDecodingTests.swift */; };
 		09E2F2DD6E3265E9CEDBE17F /* MumistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE00006220B9D0F49681E03 /* MumistService.swift */; };
 		0AAB0AD58BE247A14355ACBD /* TTSModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52CA21CD1DADE40D5D22B45 /* TTSModal.swift */; };
 		0AE30E7583EA6A46237D6C79 /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C2D8F215D4D561C4905C4B /* AudioRecorder.swift */; };
@@ -52,6 +53,7 @@
 		535098BD7FB6F4A1BD53D5CB /* SoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8180F638748EA13ADEFBBE87 /* SoundManager.swift */; };
 		55CB423C6BD4B62B7D00859D /* VoiceBarModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4627FC63306FA8767DC18F /* VoiceBarModelTests.swift */; };
 		55EBECC1BAA414963848BEBC /* TrustCertificateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9830A15C7624BE8B796DB05E /* TrustCertificateSheet.swift */; };
+		564153F50B6D64B3071C4E27 /* KeyboardFocusRestorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18AB5A425A1644173747124E /* KeyboardFocusRestorer.swift */; };
 		56FB227B0D734AEFD877E80D /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C2D8F215D4D561C4905C4B /* AudioRecorder.swift */; };
 		5A0B4BC52096770C9DEDFCA9 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F416F2F98FB55738E749671 /* App.swift */; };
 		5B15CA25CA00835CF63DBCFC /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4D06299B7CE33F3BCF39062D /* AVFoundation.framework */; };
@@ -92,10 +94,12 @@
 		9ED3D7C8665A08F534A36CDA /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5276B58F18433A24EEB8501A /* KeychainHelper.swift */; };
 		9F50F43CEDE683716C5F4BF3 /* ServerBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE74AE6FDF43E5B78B0B9BD /* ServerBookmark.swift */; };
 		A010710AFA35F63270D45EB8 /* ChatText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5C8A531AE6CD38B01338B9 /* ChatText.swift */; };
+		A3D1E7D7E3B26492CE205124 /* KeyboardFocusRestorerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 035E3F1857F38E1DE2539DDA /* KeyboardFocusRestorerTests.swift */; };
 		A453E54CF6782FFAC55FC1D9 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFDBC738ED957BD941144AF5 /* UpdateChecker.swift */; };
 		A618D9860325CE0E132FBABE /* IOSSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18C5B37DC9E11C610804DA4A /* IOSSettings.swift */; };
 		A676940891AE9280026BD1F4 /* ConnectedRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 512DF8613A8C0E57107F8F4D /* ConnectedRootView.swift */; };
 		A759CCA92346E0310958C402 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C94C2C72102F10038ADCA8F /* SystemConfiguration.framework */; };
+		A9479EE9D33D0FF23EA15337 /* ChatImageDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825D8AD93FF7B610B44AC9D6 /* ChatImageDecoding.swift */; };
 		A9D66A00A673A15747CA57BA /* AudioSessionPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4523568A77A0B2C67FCA18 /* AudioSessionPolicyTests.swift */; };
 		AA1C47A6252991DB381A2884 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6F26B30AD9C73ED251BC0E /* ChatComposer.swift */; };
 		AA64A68DAFE6C49117EFDDD4 /* ChannelRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA6C7D03FA5BEA5BB8BE052 /* ChannelRowView.swift */; };
@@ -178,6 +182,7 @@
 /* Begin PBXFileReference section */
 		00F18A7CAF3950C2B1905380 /* MumbleURLHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumbleURLHandler.swift; sourceTree = "<group>"; };
 		01924BCAEB0B8A63F0AD09E0 /* KeybindCodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeybindCodingTests.swift; sourceTree = "<group>"; };
+		035E3F1857F38E1DE2539DDA /* KeyboardFocusRestorerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardFocusRestorerTests.swift; sourceTree = "<group>"; };
 		03935F2A11D08996681BA4F8 /* ChatVisibilityTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatVisibilityTrackerTests.swift; sourceTree = "<group>"; };
 		056BE1AC86EFA30EC46854F4 /* FloatingVoiceHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingVoiceHUD.swift; sourceTree = "<group>"; };
 		06CBCC0648725396D27B4078 /* VoiceBarTestFakes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBarTestFakes.swift; sourceTree = "<group>"; };
@@ -191,6 +196,7 @@
 		0E8170BD8B1AB9190553D093 /* ServerInformationModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerInformationModal.swift; sourceTree = "<group>"; };
 		10DE7225B8CC60A36349395A /* VoiceBarModelKeyboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBarModelKeyboardTests.swift; sourceTree = "<group>"; };
 		15040985BEDA917FF4000E73 /* UserRowMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserRowMenu.swift; sourceTree = "<group>"; };
+		18AB5A425A1644173747124E /* KeyboardFocusRestorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardFocusRestorer.swift; sourceTree = "<group>"; };
 		18C5B37DC9E11C610804DA4A /* IOSSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSettings.swift; sourceTree = "<group>"; };
 		19CF7B8FDE01F15294AC4012 /* EditChannelModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditChannelModal.swift; sourceTree = "<group>"; };
 		1A9562EBFC6E36E982E3BFB2 /* SwimbleMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwimbleMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -237,6 +243,7 @@
 		617A686B998774A5BFA7D2B6 /* ServerSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSplitView.swift; sourceTree = "<group>"; };
 		6697886D3549173326408297 /* ChannelTreeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelTreeView.swift; sourceTree = "<group>"; };
 		66A754C8FD22CE1139E24E47 /* AudioSpectrumAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSpectrumAnalyzer.swift; sourceTree = "<group>"; };
+		6873E568FC2C496AC5188E3F /* ChatImageDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImageDecodingTests.swift; sourceTree = "<group>"; };
 		6895F39510A176E1E00B7EC6 /* SettingsFooterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFooterView.swift; sourceTree = "<group>"; };
 		69C327B5EA0E3C85733F88C4 /* ChannelTreeRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelTreeRowsTests.swift; sourceTree = "<group>"; };
 		6D4523568A77A0B2C67FCA18 /* AudioSessionPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionPolicyTests.swift; sourceTree = "<group>"; };
@@ -254,6 +261,7 @@
 		7DE4D38AE6DD810E979868B1 /* ChatRichText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRichText.swift; sourceTree = "<group>"; };
 		800F4E30AAC0ECCA5750B0CA /* FloatingOverlayWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingOverlayWindow.swift; sourceTree = "<group>"; };
 		8180F638748EA13ADEFBBE87 /* SoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundManager.swift; sourceTree = "<group>"; };
+		825D8AD93FF7B610B44AC9D6 /* ChatImageDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImageDecoding.swift; sourceTree = "<group>"; };
 		82F3F1C285AEF82DA686B989 /* VoiceAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAudioEngine.swift; sourceTree = "<group>"; };
 		85CFE21850D8222E1FE29AD6 /* UserStatsModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserStatsModal.swift; sourceTree = "<group>"; };
 		883AD235922AE26301C44907 /* SessionFocusObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionFocusObserver.swift; sourceTree = "<group>"; };
@@ -351,6 +359,7 @@
 			children = (
 				6697886D3549173326408297 /* ChannelTreeView.swift */,
 				512DF8613A8C0E57107F8F4D /* ConnectedRootView.swift */,
+				18AB5A425A1644173747124E /* KeyboardFocusRestorer.swift */,
 				15040985BEDA917FF4000E73 /* UserRowMenu.swift */,
 				C3CEB73B0EFAFD7B4EFED772 /* VoiceBar.swift */,
 				9A7FF2A612D19B0B8E93B547 /* VoiceBarModel.swift */,
@@ -462,10 +471,12 @@
 				6D4523568A77A0B2C67FCA18 /* AudioSessionPolicyTests.swift */,
 				69C327B5EA0E3C85733F88C4 /* ChannelTreeRowsTests.swift */,
 				0A642F2276AA21703ED8981E /* ChatComposerTests.swift */,
+				6873E568FC2C496AC5188E3F /* ChatImageDecodingTests.swift */,
 				DFFD1FDC0999992E8429A875 /* ChatRichTextTests.swift */,
 				03935F2A11D08996681BA4F8 /* ChatVisibilityTrackerTests.swift */,
 				DD57CC5DA0383E84CABBD3DD /* ConnectFlowTests.swift */,
 				8E8F3C8B2F457799F4BC3CAE /* IOSSettingsTests.swift */,
+				035E3F1857F38E1DE2539DDA /* KeyboardFocusRestorerTests.swift */,
 				C1CF8F4F5ED6552C2E4EA281 /* ReconnectPendingTests.swift */,
 				C63E117A93499F97AD60542B /* SmokeTests.swift */,
 				10DE7225B8CC60A36349395A /* VoiceBarModelKeyboardTests.swift */,
@@ -522,6 +533,7 @@
 			isa = PBXGroup;
 			children = (
 				4C6F26B30AD9C73ED251BC0E /* ChatComposer.swift */,
+				825D8AD93FF7B610B44AC9D6 /* ChatImageDecoding.swift */,
 				7DE4D38AE6DD810E979868B1 /* ChatRichText.swift */,
 				23499F9410E8B449F6A8CEBC /* ChatTarget.swift */,
 				535978C76FF2E0E87571F0D1 /* ChatView.swift */,
@@ -869,10 +881,12 @@
 				A9D66A00A673A15747CA57BA /* AudioSessionPolicyTests.swift in Sources */,
 				5C91E089636CA76900F36A8D /* ChannelTreeRowsTests.swift in Sources */,
 				02CA3B1EDA3E5D14DA869BC2 /* ChatComposerTests.swift in Sources */,
+				09B3F59813FA34AA600952F1 /* ChatImageDecodingTests.swift in Sources */,
 				D0888B99C01D7A65C09C7309 /* ChatRichTextTests.swift in Sources */,
 				CDD1AE01784837D91FB6F29B /* ChatVisibilityTrackerTests.swift in Sources */,
 				8A072454D5B8997FB8F082B9 /* ConnectFlowTests.swift in Sources */,
 				6A28864386BBC8A30FD2EB59 /* IOSSettingsTests.swift in Sources */,
+				A3D1E7D7E3B26492CE205124 /* KeyboardFocusRestorerTests.swift in Sources */,
 				3BE9A24CCF12E5FCE3E1AE7E /* ReconnectPendingTests.swift in Sources */,
 				C7972DD8A8119C9B4C91FF43 /* SmokeTests.swift in Sources */,
 				2E9B5F58F80AB7EA8E084032 /* VoiceBarModelKeyboardTests.swift in Sources */,
@@ -890,6 +904,7 @@
 				1BC6A4609B89465A39C5A5A5 /* ChannelTreeNode.swift in Sources */,
 				E85650369CA0C1C708E2CD0C /* ChannelTreeView.swift in Sources */,
 				AA1C47A6252991DB381A2884 /* ChatComposer.swift in Sources */,
+				A9479EE9D33D0FF23EA15337 /* ChatImageDecoding.swift in Sources */,
 				AB5DAD1F233718D9862CF9A5 /* ChatRichText.swift in Sources */,
 				7282C64497544A8E88198DA2 /* ChatTarget.swift in Sources */,
 				024FC03E749FF1EEB565F4F2 /* ChatText.swift in Sources */,
@@ -902,6 +917,7 @@
 				6AB95AB357FD63C2F0E62AC8 /* IOSAudioEngine.swift in Sources */,
 				A618D9860325CE0E132FBABE /* IOSSettings.swift in Sources */,
 				D5C88B3705AAD0BEED63C88A /* IOSStorePlatform.swift in Sources */,
+				564153F50B6D64B3071C4E27 /* KeyboardFocusRestorer.swift in Sources */,
 				9ED3D7C8665A08F534A36CDA /* KeychainHelper.swift in Sources */,
 				F74E8D01017842B4714A612C /* MumbleStore.swift in Sources */,
 				E03858542EF4DAA4A3E9A625 /* MumbleURLParser.swift in Sources */,

@@ -10,10 +10,26 @@ struct ConnectedRootView: View {
     @Environment(IOSSettings.self) private var settings
     @Environment(VoiceBarModel.self) private var voiceBar
     @Environment(MumbleStore.self) private var store
+    @Environment(ConnectFlow.self) private var flow
     /// Takes hardware-keyboard focus so Space reaches the push-to-talk handler.
     @FocusState private var hasKeyboardFocus: Bool
     /// This window's chat draft and target, kept across layout changes.
     @State private var composer = ChatComposerState()
+    /// Takes focus back after anything borrowed it, and checks that it stuck.
+    @State private var focusRestorer = KeyboardFocusRestorer()
+
+    private var focusHooks: KeyboardFocusRestorer.Hooks {
+        KeyboardFocusRestorer.Hooks(
+            isFocused: { hasKeyboardFocus },
+            // The chat field (in any window), or any other text field being typed in.
+            isTextEntryFocused: { [voiceBar] in voiceBar.isTextEntryFocused || TextInputResponder.isEditing },
+            requestFocus: { hasKeyboardFocus = true })
+    }
+
+    /// A prompt RootView raises over this screen (server switch, certificate, password).
+    private var rootPromptShowing: Bool {
+        flow.pendingSwitch != nil || flow.passwordPrompt != nil || store.serverIdentityChallenge != nil
+    }
 
     var body: some View {
         Group {
@@ -33,29 +49,34 @@ struct ConnectedRootView: View {
         }
         .onAppear { hasKeyboardFocus = true }
         .environment(composer)
-        .environment(\.restoreKeyboardFocus, RestoreKeyboardFocusAction { [voiceBar] in
-            // After the field's focus change settles; never take focus from a
-            // chat field that is (again) being edited.
-            Task { @MainActor in
-                await Task.yield()
-                if !voiceBar.isTextEntryFocused { hasKeyboardFocus = true }
-            }
+        .environment(\.restoreKeyboardFocus, RestoreKeyboardFocusAction { [focusRestorer, focusHooks] in
+            focusRestorer.restore(focusHooks)
         })
-        // A sheet, alert or text field took focus mid-hold: the Space key-up
-        // won't reach the handler above, so end the hold now.
         .onChange(of: hasKeyboardFocus) { _, focused in
-            if !focused { voiceBar.keyboardFocusLost() }
+            guard !focused else { return }
+            // A sheet, alert or text field took focus mid-hold: the Space key-up
+            // won't reach the handler above, so end the hold now.
+            voiceBar.keyboardFocusLost()
+            // Whatever took it (including menus, dialogs and prompts added
+            // later), get it back once it lets go, unless someone is typing.
+            focusRestorer.restore(focusHooks)
+        }
+        .onChange(of: rootPromptShowing) { _, showing in
+            if !showing { focusRestorer.restore(focusHooks) }
         }
         .onChange(of: scenePhase) { _, phase in
             voiceBar.scenePhaseChanged(phase)
-            if phase == .active && !voiceBar.isTextEntryFocused { hasKeyboardFocus = true }
+            if phase == .active { focusRestorer.restore(focusHooks) }
         }
         .onChange(of: store.users, initial: true) {
             composer.remember(names: store.users.map { ($0.sessionId, store.displayName($0)) })
         }
         .onChange(of: settings.transmitMode) { voiceBar.pttSettingsChanged() }
         .onChange(of: settings.pttStyle) { voiceBar.pttSettingsChanged() }
-        .onDisappear { voiceBar.pttControlDisappeared() }
+        .onDisappear {
+            focusRestorer.cancel()
+            voiceBar.pttControlDisappeared()
+        }
     }
 }
 
