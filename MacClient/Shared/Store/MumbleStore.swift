@@ -430,6 +430,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         let clearComment = Self.platform.settings.clearUserCommentsOnExit && connectionStatus == .connected
         connectionEpoch.bump()
         resetSessionScopedState()
+        audioEngine.connectionStatusDidChange(.disconnected, userInitiated: true)
         audioEngine.stop()
         if clearComment { client.clearCommentAndDisconnect() } else { client.disconnect() }
         self.connectionStatus = .disconnected
@@ -1287,6 +1288,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             guard self.client.getConnectionStatus() == status else { return }
             let wasConnected = self.connectionStatus == .connected
             self.connectionStatus = status
+            self.audioEngine.connectionStatusDidChange(status, userInitiated: self.isUserInitiatedDisconnect)
             if status == .connected {
                 self.reconnectAttempt = 0
                 if let bookmark = self.activeBookmark {

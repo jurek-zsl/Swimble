@@ -12,4 +12,11 @@ public protocol VoiceAudioEngine: AnyObject {
     func stop()
     func setPushToTalkActive(_ active: Bool)
     func setTemporaryMute(_ muted: Bool)
+    /// Called by the store before it starts or stops the engine for a connection
+    /// status change. `userInitiated` is true when the user chose to disconnect.
+    func connectionStatusDidChange(_ status: ConnectionStatus, userInitiated: Bool)
+}
+
+extension VoiceAudioEngine {
+    public func connectionStatusDidChange(_ status: ConnectionStatus, userInitiated: Bool) {}
 }

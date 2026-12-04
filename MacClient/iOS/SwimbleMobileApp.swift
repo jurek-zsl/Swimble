@@ -14,6 +14,9 @@ struct SwimbleMobileApp: App {
             Text("Swimble")
                 .font(.largeTitle.bold())
                 .environment(store)
+#if DEBUG
+                .debugAutoConnect(store)
+#endif
         }
     }
 }
