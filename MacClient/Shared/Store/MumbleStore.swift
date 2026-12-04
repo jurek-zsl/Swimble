@@ -430,7 +430,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         let clearComment = Self.platform.settings.clearUserCommentsOnExit && connectionStatus == .connected
         connectionEpoch.bump()
         resetSessionScopedState()
-        audioEngine.connectionStatusDidChange(.disconnected, userInitiated: true)
+        audioEngine.connectionStatusDidChange(.disconnected, willReconnect: false)
         audioEngine.stop()
         if clearComment { client.clearCommentAndDisconnect() } else { client.disconnect() }
         self.connectionStatus = .disconnected
@@ -1255,6 +1255,12 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         }
     }
 
+    /// Whether a drop of the connection gets an automatic retry.
+    private func shouldAutoReconnect(wasConnected: Bool) -> Bool {
+        (wasConnected || reconnectAttempt > 0) && client.reconnectAllowed() && serverIdentityChallenge == nil
+            && !isUserInitiatedDisconnect && Self.platform.settings.reconnectAutomatically && activeBookmark != nil
+    }
+
     public func scheduleAutoReconnect() {
         guard !isUserInitiatedDisconnect, let bm = activeBookmark else { return }
         reconnectTimer?.invalidate()
@@ -1288,7 +1294,9 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             guard self.client.getConnectionStatus() == status else { return }
             let wasConnected = self.connectionStatus == .connected
             self.connectionStatus = status
-            self.audioEngine.connectionStatusDidChange(status, userInitiated: self.isUserInitiatedDisconnect)
+            // Decided once so the audio engine and the retry below always agree.
+            let willReconnect = (status == .disconnected || status == .failed) && self.shouldAutoReconnect(wasConnected: wasConnected)
+            self.audioEngine.connectionStatusDidChange(status, willReconnect: willReconnect)
             if status == .connected {
                 self.reconnectAttempt = 0
                 if let bookmark = self.activeBookmark {
@@ -1341,7 +1349,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 }
                 let reason = self.client.disconnectReason()
                 if !reason.isEmpty { self.logSystemMessage(reason) }
-                if (wasConnected || self.reconnectAttempt > 0) && self.client.reconnectAllowed() && self.serverIdentityChallenge == nil && !self.isUserInitiatedDisconnect && Self.platform.settings.reconnectAutomatically && self.activeBookmark != nil {
+                if willReconnect {
                     self.scheduleAutoReconnect()
                 }
             }

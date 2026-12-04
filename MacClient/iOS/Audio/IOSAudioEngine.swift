@@ -27,10 +27,8 @@ final class IOSAudioEngine: VoiceAudioEngine {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The store wants audio (between `start()` and `stop()`/`.stopEngine`).
     @ObservationIgnored private var shouldRun = false
-    /// The graph is torn down for an interruption and waits for `.resume`.
-    @ObservationIgnored private var isInterrupted = false
-    /// The interruption ended without `.shouldResume`; resume when the app is active again.
-    @ObservationIgnored private var awaitingForegroundResume = false
+    /// Why the last `.resume` attempt failed; `start()` rethrows it.
+    @ObservationIgnored private var lastResumeError: Error?
     /// `isMuted` was raised by `.muteTransmit`, not by the store.
     @ObservationIgnored private var mutedForInterruption = false
     @ObservationIgnored private var applyingSessionMute = false
@@ -121,7 +119,15 @@ final class IOSAudioEngine: VoiceAudioEngine {
 
     func start() throws {
         shouldRun = true
-        guard !isRunning, !isInterrupted else { return }
+        guard !isRunning else { return }
+        if policy.isInterrupted {
+            // The interruption may never have reported "ended": try to leave it now
+            // rather than run the new connection silently.
+            lastResumeError = nil
+            perform(policy.handle(.resumeOpportunity))
+            if let error = lastResumeError { throw error }
+            return
+        }
         try startGraph()
     }
 
@@ -142,13 +148,13 @@ final class IOSAudioEngine: VoiceAudioEngine {
 
     func setTemporaryMute(_ muted: Bool) { transmitState.setTemporaryMute(muted) }
 
-    func connectionStatusDidChange(_ status: ConnectionStatus, userInitiated: Bool) {
+    func connectionStatusDidChange(_ status: ConnectionStatus, willReconnect: Bool) {
         switch status {
         case .connected:
             transmitState.setConnectionHold(false)
             perform(policy.handle(.reconnected))
         case .disconnected, .failed:
-            perform(policy.handle(userInitiated ? .userDisconnected : .connectionLost(at: Date())))
+            perform(policy.handle(.connectionLost(at: Date(), willReconnect: willReconnect)))
         case .connecting, .reconnecting:
             break
         }
@@ -173,8 +179,6 @@ final class IOSAudioEngine: VoiceAudioEngine {
                     mutedForInterruption = false
                 }
             case .pause:
-                isInterrupted = true
-                awaitingForegroundResume = false
                 stopGraph()
             case .resume:
                 resumeAfterInterruption()
@@ -192,15 +196,26 @@ final class IOSAudioEngine: VoiceAudioEngine {
         applyingSessionMute = false
     }
 
+    /// Leaves the interruption only if the graph really runs again; otherwise it
+    /// stays interrupted (transmit muted, PTT released) until the next opportunity.
+    /// Without a connection there is nothing to resume, and `start()` retries later.
     private func resumeAfterInterruption() {
-        isInterrupted = false
-        awaitingForegroundResume = false
-        guard shouldRun, !isRunning else { return }
-        do { try startGraph() } catch { lastError = error.localizedDescription }
+        guard shouldRun else { return }
+        if !isRunning {
+            do {
+                try startGraph()
+            } catch {
+                lastResumeError = error
+                lastError = "Audio is interrupted: \(error.localizedDescription)"
+                perform(policy.handle(.resumeFinished(succeeded: false)))
+                return
+            }
+        }
+        perform(policy.handle(.resumeFinished(succeeded: true)))
     }
 
     private func restartIfRunning() {
-        guard shouldRun, !isInterrupted else { return }
+        guard shouldRun, !policy.isInterrupted else { return }
         stopGraph()
         do { try startGraph() } catch { lastError = error.localizedDescription }
     }
@@ -213,8 +228,6 @@ final class IOSAudioEngine: VoiceAudioEngine {
 
     private func shutDown() {
         shouldRun = false
-        isInterrupted = false
-        awaitingForegroundResume = false
         transmitState.setConnectionHold(false)
         let wasRunning = isRunning
         stopGraph()
@@ -349,8 +362,8 @@ final class IOSAudioEngine: VoiceAudioEngine {
         })
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.awaitingForegroundResume else { return }
-                self.resumeAfterInterruption()
+                guard let self else { return }
+                self.perform(self.policy.handle(.resumeOpportunity))
             }
         })
     }
@@ -363,7 +376,6 @@ final class IOSAudioEngine: VoiceAudioEngine {
         case .ended:
             let shouldResume = options.contains(.shouldResume)
             perform(policy.handle(.interruptionEnded(shouldResume: shouldResume)))
-            if !shouldResume && isInterrupted { awaitingForegroundResume = true }
         default:
             break
         }
@@ -380,7 +392,7 @@ final class IOSAudioEngine: VoiceAudioEngine {
         transmitState.reset()
         isRunning = false
         setTransmitting(false)
-        guard shouldRun, !isInterrupted else { return }
+        guard shouldRun, !policy.isInterrupted else { return }
         do { try startGraph() } catch { lastError = error.localizedDescription }
     }
 

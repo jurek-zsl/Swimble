@@ -13,10 +13,13 @@ public protocol VoiceAudioEngine: AnyObject {
     func setPushToTalkActive(_ active: Bool)
     func setTemporaryMute(_ muted: Bool)
     /// Called by the store before it starts or stops the engine for a connection
-    /// status change. `userInitiated` is true when the user chose to disconnect.
-    func connectionStatusDidChange(_ status: ConnectionStatus, userInitiated: Bool)
+    /// status change. For `.disconnected`/`.failed`, `willReconnect` is true only
+    /// when the store schedules an automatic retry for this drop (never for a user
+    /// disconnect, a kick/ban, auto-reconnect turned off, or a pending identity
+    /// challenge).
+    func connectionStatusDidChange(_ status: ConnectionStatus, willReconnect: Bool)
 }
 
 extension VoiceAudioEngine {
-    public func connectionStatusDidChange(_ status: ConnectionStatus, userInitiated: Bool) {}
+    public func connectionStatusDidChange(_ status: ConnectionStatus, willReconnect: Bool) {}
 }

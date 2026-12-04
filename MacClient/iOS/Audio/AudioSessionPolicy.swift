@@ -5,9 +5,16 @@ enum AudioSessionEvent {
     case interruptionBegan
     case interruptionEnded(shouldResume: Bool)
     case routeChanged(reason: AVAudioSession.RouteChangeReason)
-    case connectionLost(at: Date)
+    /// The app became active, or the store asked for audio again: a chance to
+    /// leave an interruption whose "ended" never came or didn't say `.shouldResume`.
+    case resumeOpportunity
+    /// The engine tried `.resume`; `succeeded` is whether the graph runs again.
+    case resumeFinished(succeeded: Bool)
+    /// The connection closed. `willReconnect` is true only when the store has an
+    /// automatic retry coming; user disconnects, kicks/bans, auto-reconnect off and
+    /// pending identity challenges are all `false`.
+    case connectionLost(at: Date, willReconnect: Bool)
     case reconnected
-    case userDisconnected
     case tick(now: Date)
 }
 
@@ -18,8 +25,9 @@ enum AudioSessionAction: Equatable {
 }
 
 /// Pure decision logic for the iOS audio session: interruptions never leave the
-/// microphone transmitting, lost routes restart the graph, and a dropped
-/// connection keeps the engine (and so the app, in the background) alive for
+/// microphone transmitting (transmit returns only once the graph runs again),
+/// lost routes restart the graph, and a dropped connection that the store will
+/// retry keeps the engine (and so the app, in the background) alive for
 /// `backgroundReconnectWindow` seconds so the store can reconnect. Giving up
 /// only stops the engine: the store already announced the disconnect (and keeps
 /// its own reconnect schedule), so the policy never notifies the user itself.
@@ -30,6 +38,10 @@ struct AudioSessionPolicy {
     var isPTTHeld: Bool
     /// Set by the engine just before `.interruptionBegan`, from its mute state.
     var wasMutedBeforeInterruption: Bool
+
+    /// Between `.interruptionBegan` and a successful resume. Not tied to
+    /// `.interruptionEnded`, which the system may never send.
+    private(set) var isInterrupted = false
 
     private var connectionLostAt: Date?
 
@@ -47,34 +59,42 @@ struct AudioSessionPolicy {
         switch event {
         case .interruptionBegan:
             isPTTHeld = false
+            isInterrupted = true
             return [.releasePTT, .muteTransmit, .pause]
 
         case .interruptionEnded(let shouldResume):
-            var actions: [AudioSessionAction] = []
-            if !wasMutedBeforeInterruption { actions.append(.unmuteTransmit) }
-            if shouldResume { actions.append(.resume) }
-            return actions
+            // Without `.shouldResume` the next `.resumeOpportunity` retries.
+            return isInterrupted && shouldResume ? [.resume] : []
+
+        case .resumeOpportunity:
+            return isInterrupted ? [.resume] : []
+
+        case .resumeFinished(let succeeded):
+            guard isInterrupted, succeeded else { return [] }
+            isInterrupted = false
+            return wasMutedBeforeInterruption ? [] : [.unmuteTransmit]
 
         case .routeChanged(let reason):
             guard isConnected || isInReconnectWindow else { return [] }
             return reason == .oldDeviceUnavailable ? [.restartEngine] : []
 
-        case .connectionLost(let date):
+        case .connectionLost(let date, let willReconnect):
+            let wasConnected = isConnected
+            isConnected = false
+            guard willReconnect else {
+                // Nothing will reconnect: release the mic and session now.
+                connectionLostAt = nil
+                return [.stopEngine]
+            }
             // Only a live connection opens the window, and repeated failures of
             // reconnect attempts must not extend it.
-            if isConnected && connectionLostAt == nil { connectionLostAt = date }
-            isConnected = false
+            if wasConnected && connectionLostAt == nil { connectionLostAt = date }
             return []
 
         case .reconnected:
             isConnected = true
             connectionLostAt = nil
             return []
-
-        case .userDisconnected:
-            isConnected = false
-            connectionLostAt = nil
-            return [.stopEngine]
 
         case .tick(let now):
             guard let lostAt = connectionLostAt,
