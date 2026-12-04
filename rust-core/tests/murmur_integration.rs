@@ -697,6 +697,105 @@ async fn test_live_voice_stereo_and_deafening() {
     }
 }
 
+/// Issue #3: deafening implies self-mute and Murmur never lifts it on
+/// un-deafen, so the user stayed silently muted. Un-deafening must be followed
+/// by an explicit un-mute, after which the server forwards voice again.
+#[tokio::test]
+async fn undeafen_then_unmute_restores_transmission() {
+    let failure = Arc::new(Mutex::new(None));
+    assert!(mumble_core::connection::connect_tls(
+        "127.0.0.1",
+        64738,
+        None,
+        None,
+        "127.0.0.1",
+        64738,
+        None,
+        Arc::clone(&failure)
+    )
+    .await
+    .is_err());
+    let pin = failure.lock().unwrap().take().unwrap().fingerprint;
+    let mut clients = Vec::new();
+    for name in ["SwimbleUndeafSender", "SwimbleUndeafReceiver"] {
+        let connected = Arc::new(Notify::new());
+        let handler = TestHandler::new(
+            Arc::clone(&connected),
+            Arc::new(Notify::new()),
+            Arc::new(Notify::new()),
+        );
+        let client = MumbleClient::new(Box::new(handler));
+        let identity = generate_client_identity(name.into());
+        client.connect(
+            "127.0.0.1".into(),
+            64738,
+            name.into(),
+            None,
+            Some(identity.cert_pem),
+            Some(identity.key_pem),
+            Some(pin.clone()),
+        );
+        tokio::time::timeout(Duration::from_secs(5), connected.notified())
+            .await
+            .unwrap();
+        clients.push(client);
+    }
+    let sender = &clients[0];
+    let receiver = &clients[1];
+    let me = sender.get_my_session().unwrap();
+    let server_view = |muted: bool, deaf: bool| {
+        receiver
+            .get_users()
+            .iter()
+            .any(|u| u.session_id == me && u.is_self_muted == muted && u.is_self_deafened == deaf)
+    };
+
+    // Murmur rate-limits client messages (messageburst=5, messagelimit=1/s).
+    let pace = || tokio::time::sleep(Duration::from_millis(1100));
+    sender.set_self_deaf(true);
+    wait_for(|| server_view(true, true)).await;
+    pace().await;
+    // A plain un-deafen leaves Murmur's implied mute in place...
+    sender.set_self_deaf(false);
+    wait_for(|| server_view(true, false)).await;
+    pace().await;
+    // ...so the client follows it with the un-mute the user expects.
+    sender.set_self_mute(false);
+    wait_for(|| server_view(false, false)).await;
+
+    let samples: Vec<f32> = (0..960)
+        .map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 440.0 / 48000.0).sin() * 0.2)
+        .collect();
+    let mut energy = 0.0f32;
+    for _ in 0..30 {
+        sender.push_mic_pcm(samples.clone(), None);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        energy += receiver
+            .pull_speaker_pcm(960)
+            .iter()
+            .map(|s| s * s)
+            .sum::<f32>();
+    }
+    sender.finish_mic_stream(None);
+    assert!(energy > 0.1, "Voice must flow after un-deafen: {energy}");
+
+    // Un-muting while deafened also un-deafens (Mumble client convention),
+    // in one message: this is how the app lifts a deafen-implied mute.
+    pace().await;
+    sender.set_self_deaf(true);
+    wait_for(|| server_view(true, true)).await;
+    pace().await;
+    sender.set_self_mute(false);
+    assert!(sender
+        .get_users()
+        .iter()
+        .any(|u| u.session_id == me && !u.is_self_muted && !u.is_self_deafened));
+    wait_for(|| server_view(false, false)).await;
+    for client in clients {
+        client.disconnect();
+    }
+}
+
 async fn wait_for(mut condition: impl FnMut() -> bool) {
     tokio::time::timeout(Duration::from_secs(5), async {
         while !condition() {
