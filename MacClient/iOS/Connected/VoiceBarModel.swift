@@ -57,8 +57,19 @@ final class VoiceBarModel {
     private(set) var isPTTActive = false
     private(set) var micPermission: MicPermissionState
     /// A hardware-keyboard text field has focus, so Space types instead of talking.
-    /// The chat field sets this.
-    var isTextEntryFocused = false
+    /// The chat field sets this. Gaining it ends a Space hold: the key-up may
+    /// go to the field instead of the talk handler.
+    var isTextEntryFocused = false {
+        didSet { if isTextEntryFocused { spaceHoldEnded() } }
+    }
+    /// Which inputs are holding push-to-talk down. In hold style it transmits
+    /// while either is held, so letting go of one doesn't end the other.
+    @ObservationIgnored private var screenHeld = false
+    @ObservationIgnored private var spaceHeld = false
+    /// Space went down on our handler and its key-up hasn't come yet. Kept
+    /// apart from `spaceHeld` so the key-up is still consumed after a focus
+    /// change has already ended the hold.
+    @ObservationIgnored private var spaceKeyDown = false
     /// The permission check in progress, if any (tests await it).
     @ObservationIgnored private(set) var permissionCheck: Task<Void, Never>?
 
@@ -84,19 +95,17 @@ final class VoiceBarModel {
 
     // MARK: Push-to-talk
 
-    /// Finger (or Space) down on the talk control.
+    /// Finger down on the talk control.
     func pttPressed() {
         guard settings.transmitMode == .pushToTalk else { return }
-        switch settings.pttStyle {
-        case .hold: setPTT(true)
-        case .toggle: setPTT(!isPTTActive)
-        }
+        if settings.pttStyle == .hold { screenHeld = true }
+        press()
     }
 
-    /// Finger (or Space) up. Ends a hold; a toggle stays as it is.
+    /// Finger up. Ends the finger's hold; a toggle stays as it is.
     func pttReleased() {
-        guard settings.pttStyle == .hold else { return }
-        setPTT(false)
+        screenHeld = false
+        releaseHoldIfNothingHeld()
     }
 
     /// VoiceOver's activate action: flips push-to-talk in either style, since a
@@ -137,14 +146,54 @@ final class VoiceBarModel {
         }
     }
 
-    /// Hardware keyboard Space. Returns whether the key was used.
+    /// Hardware keyboard Space. Returns whether the key was used. A press only
+    /// starts outside text entry; the key-up of a press it started is always
+    /// taken, so a hold can't outlive the key.
     func spaceKey(isDown: Bool) -> Bool {
-        guard !isTextEntryFocused, settings.transmitMode == .pushToTalk else { return false }
-        if isDown { pttPressed() } else { pttReleased() }
+        guard isDown else {
+            guard spaceKeyDown || spaceHeld else { return false }
+            spaceKeyDown = false
+            spaceHoldEnded()
+            return true
+        }
+        if spaceHeld { return true }
+        guard !isTextEntryFocused, settings.transmitMode == .pushToTalk else {
+            spaceKeyDown = false
+            return false
+        }
+        spaceHeld = true
+        spaceKeyDown = true
+        press()
         return true
     }
 
+    /// The view that receives Space lost keyboard focus (a sheet, an alert, a
+    /// text field): its key-up may never arrive, so end a Space hold now.
+    func keyboardFocusLost() {
+        spaceHoldEnded()
+    }
+
+    private func spaceHoldEnded() {
+        guard spaceHeld else { return }
+        spaceHeld = false
+        releaseHoldIfNothingHeld()
+    }
+
+    private func press() {
+        switch settings.pttStyle {
+        case .hold: setPTT(true)
+        case .toggle: setPTT(!isPTTActive)
+        }
+    }
+
+    private func releaseHoldIfNothingHeld() {
+        guard settings.pttStyle == .hold, !screenHeld, !spaceHeld else { return }
+        setPTT(false)
+    }
+
     private func releasePTT() {
+        screenHeld = false
+        spaceHeld = false
         // Always tell the engine: it may still hold a press the model lost track of.
         engine.setPushToTalkActive(false)
         if isPTTActive {

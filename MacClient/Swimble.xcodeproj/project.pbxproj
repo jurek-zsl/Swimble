@@ -30,6 +30,7 @@
 		2A29EB43BA16E3906F368B28 /* StoreSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEBD117ACF2AB6463A883BD /* StoreSettings.swift */; };
 		2C95187369DE7CDE894F1122 /* libmumble_core.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D8F6FDC552592B89A0AFC0E3 /* libmumble_core.a */; };
 		2D4BEFCBD407ACC44D89391E /* NetworkSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = D896DDF54AD8EDA605DD07E3 /* NetworkSettingsTab.swift */; };
+		2E9B5F58F80AB7EA8E084032 /* VoiceBarModelKeyboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DE7225B8CC60A36349395A /* VoiceBarModelKeyboardTests.swift */; };
 		2FAFB8529260B1E9D8748B0F /* mumble_core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090F1C2C11C1D6A404A98B96 /* mumble_core.swift */; };
 		3051D53E6681ACAA3D467419 /* ChatPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF1559CEFC9B2612A349FEC /* ChatPlaceholderView.swift */; };
 		315E7DA09E9010E575D4DCC8 /* LICENSE.mumble in Resources */ = {isa = PBXBuildFile; fileRef = D6736DD1D36CB521E4208C8F /* LICENSE.mumble */; };
@@ -179,6 +180,7 @@
 		0DE00006220B9D0F49681E03 /* MumistService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumistService.swift; sourceTree = "<group>"; };
 		0E13181C0A3D7784E5BA1981 /* UserRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserRowView.swift; sourceTree = "<group>"; };
 		0E8170BD8B1AB9190553D093 /* ServerInformationModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerInformationModal.swift; sourceTree = "<group>"; };
+		10DE7225B8CC60A36349395A /* VoiceBarModelKeyboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBarModelKeyboardTests.swift; sourceTree = "<group>"; };
 		15040985BEDA917FF4000E73 /* UserRowMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserRowMenu.swift; sourceTree = "<group>"; };
 		18C5B37DC9E11C610804DA4A /* IOSSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSettings.swift; sourceTree = "<group>"; };
 		19CF7B8FDE01F15294AC4012 /* EditChannelModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditChannelModal.swift; sourceTree = "<group>"; };
@@ -450,6 +452,7 @@
 				8E8F3C8B2F457799F4BC3CAE /* IOSSettingsTests.swift */,
 				C1CF8F4F5ED6552C2E4EA281 /* ReconnectPendingTests.swift */,
 				C63E117A93499F97AD60542B /* SmokeTests.swift */,
+				10DE7225B8CC60A36349395A /* VoiceBarModelKeyboardTests.swift */,
 				0A4627FC63306FA8767DC18F /* VoiceBarModelTests.swift */,
 				06CBCC0648725396D27B4078 /* VoiceBarTestFakes.swift */,
 			);
@@ -840,6 +843,7 @@
 				6A28864386BBC8A30FD2EB59 /* IOSSettingsTests.swift in Sources */,
 				3BE9A24CCF12E5FCE3E1AE7E /* ReconnectPendingTests.swift in Sources */,
 				C7972DD8A8119C9B4C91FF43 /* SmokeTests.swift in Sources */,
+				2E9B5F58F80AB7EA8E084032 /* VoiceBarModelKeyboardTests.swift in Sources */,
 				55CB423C6BD4B62B7D00859D /* VoiceBarModelTests.swift in Sources */,
 				65DA55A84897176E0EBF34D2 /* VoiceBarTestFakes.swift in Sources */,
 			);

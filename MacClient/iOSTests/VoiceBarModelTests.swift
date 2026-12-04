@@ -7,10 +7,10 @@ import XCTest
 final class VoiceBarModelTests: XCTestCase {
     private var suiteName = ""
     private var defaults: UserDefaults!
-    private var settings: IOSSettings!
+    var settings: IOSSettings!
     private var platform: VoiceBarTestPlatform!
     private var store: MumbleStore!
-    private var engine: FakeEngine!
+    var engine: FakeEngine!
     private var notifications: NotificationCenter!
 
     override func setUp() async throws {
@@ -32,7 +32,7 @@ final class VoiceBarModelTests: XCTestCase {
         try await super.tearDown()
     }
 
-    private func makeModel(permission: MicPermissionState = .granted, autoAnswer: Bool? = nil)
+    func makeModel(permission: MicPermissionState = .granted, autoAnswer: Bool? = nil)
         -> (VoiceBarModel, FakeMicPermission) {
         let fake = FakeMicPermission(permission, autoAnswer: autoAnswer)
         let model = VoiceBarModel(store: store, settings: settings, permission: fake,
@@ -158,24 +158,6 @@ final class VoiceBarModelTests: XCTestCase {
         model.pttPressed()
         model.pttReleased()
         XCTAssertEqual(platform.hapticCount, 2)
-    }
-
-    func testSpaceKeyTalksUnlessTextEntryIsFocused() {
-        let (model, _) = makeModel()
-
-        XCTAssertTrue(model.spaceKey(isDown: true))
-        XCTAssertTrue(engine.isPTTActive)
-        XCTAssertTrue(model.spaceKey(isDown: false))
-        XCTAssertFalse(engine.isPTTActive)
-
-        model.isTextEntryFocused = true
-        XCTAssertFalse(model.spaceKey(isDown: true), "space belongs to the text field")
-        XCTAssertFalse(engine.isPTTActive)
-
-        model.isTextEntryFocused = false
-        settings.transmitMode = .voiceActivity
-        XCTAssertFalse(model.spaceKey(isDown: true))
-        XCTAssertFalse(engine.isPTTActive)
     }
 
     // MARK: Mute and deafen

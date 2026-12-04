@@ -29,6 +29,11 @@ struct ConnectedRootView: View {
             voiceBar.spaceKey(isDown: press.phase == .down) ? .handled : .ignored
         }
         .onAppear { hasKeyboardFocus = true }
+        // A sheet, alert or text field took focus mid-hold: the Space key-up
+        // won't reach the handler above, so end the hold now.
+        .onChange(of: hasKeyboardFocus) { _, focused in
+            if !focused { voiceBar.keyboardFocusLost() }
+        }
         .onChange(of: scenePhase) { _, phase in voiceBar.scenePhaseChanged(phase) }
         .onChange(of: settings.transmitMode) { voiceBar.pttSettingsChanged() }
         .onChange(of: settings.pttStyle) { voiceBar.pttSettingsChanged() }
