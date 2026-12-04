@@ -223,19 +223,6 @@ struct MicLevelMeter: View {
     }
 }
 
-/// The system audio route button (speaker, Bluetooth, AirPlay).
-struct RoutePickerView: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let view = AVRoutePickerView()
-        view.prioritizesVideoDevices = false
-        view.activeTintColor = .tintColor
-        view.tintColor = .secondaryLabel
-        return view
-    }
-
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
-}
-
 struct LicenseView: View {
     private static let text: String = {
         guard let url = Bundle.main.url(forResource: "LICENSE", withExtension: "mumble"),

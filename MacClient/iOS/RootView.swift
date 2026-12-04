@@ -6,6 +6,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(MumbleStore.self) private var store
     @Environment(ConnectFlow.self) private var flow
+    @Environment(VoiceBarModel.self) private var voiceBar
 
     private var isInSession: Bool {
         store.connectionStatus == .connected || flow.isReconnecting
@@ -16,7 +17,7 @@ struct RootView: View {
         @Bindable var flow = flow
         Group {
             if isInSession {
-                ConnectedPlaceholderView()
+                ConnectedRootView()
             } else {
                 NavigationStack {
                     ServerListView()
@@ -45,56 +46,10 @@ struct RootView: View {
         }
         .onChange(of: store.connectionStatus) { _, status in
             flow.connectionStatusChanged(status)
+            voiceBar.connectionStatusChanged(status)
         }
         .onOpenURL { url in
             flow.open(url: url)
-        }
-    }
-}
-
-/// Stand-in for the connected screen (channels, voice controls) that comes next.
-private struct ConnectedPlaceholderView: View {
-    @Environment(MumbleStore.self) private var store
-    @Environment(ConnectFlow.self) private var flow
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                Image(systemName: "waveform.circle.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(flow.isReconnecting
-                     ? "Reconnecting to \(store.activeBookmark?.name ?? "server")…"
-                     : "Connected to \(store.activeBookmark?.name ?? "server")")
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                if flow.isReconnecting {
-                    Label("Connection lost. Retrying automatically.", systemImage: "arrow.clockwise")
-                        .foregroundStyle(.secondary)
-                }
-                Button(role: .destructive) {
-                    flow.disconnect()
-                } label: {
-                    Label("Disconnect", systemImage: "phone.down.fill")
-                        .padding(.horizontal, 8)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(.red)
-                .controlSize(.large)
-            }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                }
-            }
         }
     }
 }

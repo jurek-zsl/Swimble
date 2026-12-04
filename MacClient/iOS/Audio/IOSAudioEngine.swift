@@ -429,6 +429,14 @@ final class IOSAudioEngine: VoiceAudioEngine {
     }
 }
 
+extension IOSAudioEngine: MicrophoneAccessRestarting {
+    /// Microphone access arrived after a listen-only start: rebuild the graph so
+    /// capture begins. Does nothing while stopped or interrupted.
+    func restartForMicrophoneAccess() {
+        restartIfRunning()
+    }
+}
+
 // MARK: - Thread-safe state shared with the audio threads (ported from MacAudioEngine)
 
 final class IOSCaptureConfig: Sendable {
