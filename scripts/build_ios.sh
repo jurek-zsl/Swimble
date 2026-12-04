@@ -1,6 +1,8 @@
 #!/bin/bash
-# Archives the iOS/iPadOS app and exports a signed IPA or uploads to TestFlight.
+# Archives the iOS/iPadOS app and exports a signed IPA, uploads to TestFlight, or
+# packages an unsigned IPA for sideloaders (SideStore, LiveContainer, AltStore).
 # Usage: SWIMBLE_TEAM_ID=ABCDE12345 ./scripts/build_ios.sh [adhoc|testflight]
+#        ./scripts/build_ios.sh unsigned   (no team ID needed)
 # Optional: SWIMBLE_IOS_BUILD=<n> overrides CFBundleVersion from project.yml.
 set -euo pipefail
 
@@ -10,15 +12,15 @@ cd "$REPO_ROOT"
 
 MODE="${1:-adhoc}"
 case "$MODE" in
-  adhoc|testflight) ;;
-  *) echo "Usage: SWIMBLE_TEAM_ID=<team id> $0 [adhoc|testflight]" >&2; exit 2 ;;
+  adhoc|testflight|unsigned) ;;
+  *) echo "Usage: SWIMBLE_TEAM_ID=<team id> $0 [adhoc|testflight|unsigned]" >&2; exit 2 ;;
 esac
 
-if [[ -z "${SWIMBLE_TEAM_ID:-}" ]]; then
+if [[ "$MODE" != "unsigned" && -z "${SWIMBLE_TEAM_ID:-}" ]]; then
   echo "error: SWIMBLE_TEAM_ID is not set. Set it to your 10-character Apple Developer team ID." >&2
   exit 1
 fi
-if [[ ! "$SWIMBLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+if [[ "$MODE" != "unsigned" && ! "$SWIMBLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
   echo "error: SWIMBLE_TEAM_ID must be 10 uppercase letters/digits (got '${SWIMBLE_TEAM_ID}')." >&2
   exit 1
 fi
@@ -38,6 +40,25 @@ fi
 ARCHIVE="build/ios/Swimble.xcarchive"
 EXPORT_PATH="build/ios/${MODE}"
 rm -rf "$ARCHIVE" "$EXPORT_PATH"
+
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' MacClient/iOS/Info.plist)"
+
+if [[ "$MODE" == "unsigned" ]]; then
+  echo "==> Archiving SwimbleMobile ${VERSION} (build ${SWIMBLE_IOS_BUILD}), unsigned..."
+  xcodebuild archive \
+    -project MacClient/Swimble.xcodeproj -scheme SwimbleMobile \
+    -destination 'generic/platform=iOS' \
+    -archivePath "$ARCHIVE" \
+    CODE_SIGNING_ALLOWED=NO \
+    CURRENT_PROJECT_VERSION="$SWIMBLE_IOS_BUILD"
+  mkdir -p "$EXPORT_PATH/Payload"
+  cp -R "$ARCHIVE/Products/Applications/Swimble.app" "$EXPORT_PATH/Payload/"
+  IPA="$EXPORT_PATH/Swimble-${VERSION}-ios-unsigned.ipa"
+  (cd "$EXPORT_PATH" && zip -qry "$(basename "$IPA")" Payload)
+  rm -rf "$EXPORT_PATH/Payload"
+  echo "==> Unsigned IPA: ${IPA} (re-signed by the sideloader; not installable as is)"
+  exit 0
+fi
 
 echo "==> Archiving SwimbleMobile (build ${SWIMBLE_IOS_BUILD})..."
 xcodebuild archive \

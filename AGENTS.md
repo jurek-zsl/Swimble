@@ -35,6 +35,6 @@ A live Murmur server is running locally in Docker at `127.0.0.1:64738` (containe
 - **`Shared/` rule:** no AppKit or UIKit in `Shared/`. Anything platform-specific goes through the `StorePlatform`, `StoreSettings` and `VoiceAudioEngine` protocols in `Shared/Platform/`; the Mac and iOS targets each provide an implementation.
 - Rust for iOS: `./scripts/build_bridge_ios.sh` (device + simulator static libs under `MacClient/Generated/ios` and `iossim`, then `xcodegen generate`). There is no separate iOS Opus build.
 - Simulator build/test: `xcodebuild -project MacClient/Swimble.xcodeproj -scheme SwimbleMobile -destination 'platform=iOS Simulator,name=iPhone 17' test`.
-- Signed IPA / TestFlight: `SWIMBLE_TEAM_ID=<team id> ./scripts/build_ios.sh [adhoc|testflight]`. The iOS marketing version must equal the Mac/Rust version (`check_versions.py`); the iOS `CFBundleVersion` is independent.
+- Unsigned sideload IPA: `./scripts/build_ios.sh unsigned`. Signed IPA / TestFlight: `SWIMBLE_TEAM_ID=<team id> ./scripts/build_ios.sh [adhoc|testflight]`. The iOS marketing version must equal the Mac/Rust version (`check_versions.py`); the iOS `CFBundleVersion` is independent.
 - One server connection at a time on iOS.
 - No iOS build in CI. After changing `Shared/` or Rust exports, run `./scripts/build_bridge_ios.sh` and a simulator build, plus the Mac build and tests.

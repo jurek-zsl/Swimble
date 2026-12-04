@@ -126,7 +126,11 @@ if `SWIMBLE_TEAM_ID` is unset or malformed.
    iPhone and iPad.
 
 Never commit team IDs, certificates, provisioning profiles, or API keys.
-Without a team ID you can still check that the project archives for devices:
+Without a team ID, `./scripts/build_ios.sh unsigned` writes
+`build/ios/unsigned/Swimble-<version>-ios-unsigned.ipa`, an unsigned IPA for
+sideloaders such as SideStore and LiveContainer, which re-sign it with the
+user's own Apple ID. It cannot be installed directly. Attach it to the GitHub
+release as the iOS beta. You can also check that the project archives for devices:
 `xcodebuild archive -scheme SwimbleMobile -destination 'generic/platform=iOS'
 -archivePath build/ios/Swimble.xcarchive CODE_SIGNING_ALLOWED=NO` (after
 `./scripts/build_bridge_ios.sh`). That produces an unsigned archive only.

@@ -217,9 +217,10 @@ GitHub Actions runs protocol integration checks on Linux and Swift regression ch
 
 ## iOS and iPadOS
 
-Swimble also builds as an iPhone and iPad app (target `SwimbleMobile`, iOS 26+) for talking on the go: server list and `mumble://` links, channel tree, mute/deafen, push-to-talk or voice activation, background audio, text chat, per-user volume, notifications, and certificate import/export. It connects to one server at a time. It is distributed only as an ad hoc IPA or through TestFlight for now.
+Swimble also builds as an iPhone and iPad app (target `SwimbleMobile`, iOS 26+) for talking on the go: server list and `mumble://` links, channel tree, mute/deafen, push-to-talk or voice activation, background audio, text chat, per-user volume, notifications, and certificate import/export. It connects to one server at a time. It is a beta: the GitHub release carries an unsigned IPA that you install with a sideloader such as SideStore or LiveContainer (they re-sign it with your own Apple ID). TestFlight is planned.
 
 ```sh
+./scripts/build_ios.sh unsigned                                          # sideloadable IPA
 SWIMBLE_TEAM_ID=<your Apple team ID> ./scripts/build_ios.sh testflight   # or: adhoc
 ```
 
