@@ -37,10 +37,11 @@ struct ChannelTreeRow: Identifiable, Equatable {
 struct ChannelTreeView: View {
     @Environment(MumbleStore.self) private var store
     @Environment(ConnectFlow.self) private var flow
+    @Environment(ChatComposerState.self) private var composer
+    @Environment(\.restoreKeyboardFocus) private var restoreKeyboardFocus
 
     @State private var collapsed: Set<UInt32> = []
     @State private var volumeTarget: UserTarget?
-    @State private var messageTarget: UserTarget?
 
     private var rows: [ChannelTreeRow] {
         ChannelTreeRow.flatten(store.channelTree, collapsed: collapsed)
@@ -66,7 +67,9 @@ struct ChannelTreeView: View {
                         .contextMenu {
                             UserRowMenu(user: user, isMe: user.sessionId == store.mySessionId,
                                         showVolume: { volumeTarget = UserTarget(user) },
-                                        sendMessage: { messageTarget = UserTarget(user) })
+                                        sendMessage: {
+                                            composer.message(sessionId: user.sessionId, name: store.displayName(user))
+                                        })
                         }
                 }
             }
@@ -77,10 +80,9 @@ struct ChannelTreeView: View {
             }
         }
         .animation(.default, value: collapsed)
-        .sheet(item: $volumeTarget) { target in
+        .sheet(item: $volumeTarget, onDismiss: { restoreKeyboardFocus() }) { target in
             LocalVolumeSheet(target: target)
         }
-        .privateMessageAlert(target: $messageTarget)
     }
 
     private func toggleExpanded(_ id: UInt32) {

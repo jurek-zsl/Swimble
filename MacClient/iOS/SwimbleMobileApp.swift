@@ -6,6 +6,8 @@ struct SwimbleMobileApp: App {
     @State private var settings: IOSSettings
     @State private var connectFlow: ConnectFlow
     @State private var voiceBar: VoiceBarModel
+    @State private var chatVisibility: ChatVisibilityTracker
+    @State private var textEntryFocus: TextEntryFocusTracker
 
     init() {
         let platform = IOSStorePlatform()
@@ -14,7 +16,10 @@ struct SwimbleMobileApp: App {
         let store = MumbleStore()
         _store = State(initialValue: store)
         _connectFlow = State(initialValue: ConnectFlow(store: store))
-        _voiceBar = State(initialValue: VoiceBarModel(store: store, settings: platform.iosSettings))
+        let voiceBar = VoiceBarModel(store: store, settings: platform.iosSettings)
+        _voiceBar = State(initialValue: voiceBar)
+        _chatVisibility = State(initialValue: ChatVisibilityTracker(store: store))
+        _textEntryFocus = State(initialValue: TextEntryFocusTracker(voiceBar: voiceBar))
         // The one store is always the focused one (unread counts clear while chat is shown).
         platform.focusPTT(on: store)
     }
@@ -27,6 +32,8 @@ struct SwimbleMobileApp: App {
                 .environment(settings)
                 .environment(connectFlow)
                 .environment(voiceBar)
+                .environment(chatVisibility)
+                .environment(\.textEntryFocus, textEntryFocus)
         }
     }
 }

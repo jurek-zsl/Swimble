@@ -113,35 +113,3 @@ struct LocalVolumeSheet: View {
         .presentationDetents([.medium])
     }
 }
-
-extension View {
-    /// A text prompt that sends a private message to `target` (as the Mac's
-    /// "Send Private Message…" does).
-    func privateMessageAlert(target: Binding<UserTarget?>) -> some View {
-        modifier(PrivateMessageAlert(target: target))
-    }
-}
-
-private struct PrivateMessageAlert: ViewModifier {
-    @Environment(MumbleStore.self) private var store
-    @Binding var target: UserTarget?
-    @State private var text = ""
-
-    func body(content: Content) -> some View {
-        content.alert(
-            "Message to \(target?.name ?? "")",
-            isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
-            presenting: target
-        ) { recipient in
-            TextField("Message", text: $text)
-            Button("Cancel", role: .cancel) { text = "" }
-            Button("Send") {
-                let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !message.isEmpty { store.sendUserMessage(sessionId: recipient.sessionId, message: message) }
-                text = ""
-            }
-        } message: { _ in
-            Text("Only they will see it.")
-        }
-    }
-}

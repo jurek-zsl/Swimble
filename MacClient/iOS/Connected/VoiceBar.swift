@@ -28,6 +28,7 @@ struct VoiceBar: View {
     @Environment(ConnectFlow.self) private var flow
     @Environment(IOSSettings.self) private var settings
     @Environment(VoiceBarModel.self) private var model
+    @Environment(\.restoreKeyboardFocus) private var restoreKeyboardFocus
     @Namespace private var glassNamespace
     @State private var confirmingDisconnect = false
 
@@ -54,6 +55,9 @@ struct VoiceBar: View {
         .confirmationDialog("Disconnect from \(store.activeBookmark?.name ?? "the server")?",
                             isPresented: $confirmingDisconnect, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) { flow.disconnect() }
+        }
+        .onChange(of: confirmingDisconnect) { _, showing in
+            if !showing { restoreKeyboardFocus() }
         }
     }
 
