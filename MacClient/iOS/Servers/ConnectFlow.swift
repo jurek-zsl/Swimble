@@ -9,6 +9,8 @@ protocol ConnectingStore: AnyObject {
     var bookmarks: [ServerBookmark] { get }
     var pendingTargetChannelPath: [String]? { get set }
     var isUserInitiatedDisconnect: Bool { get }
+    /// The connection dropped and an automatic retry is scheduled or running.
+    var isReconnectPending: Bool { get }
     /// Why the last connection ended; empty when unknown.
     var lastDisconnectReason: String { get }
 
@@ -69,12 +71,25 @@ final class ConnectFlow {
         self.store = store
     }
 
-    /// The server of the session in progress, if any.
+    /// The server of the session in progress, if any. A dropped connection that
+    /// is waiting for its automatic retry still counts.
     private var sessionBookmark: ServerBookmark? {
+        if store.isReconnectPending { return store.activeBookmark }
         switch store.connectionStatus {
-        case .connected, .connecting, .reconnecting: store.activeBookmark
-        case .disconnected, .failed: nil
+        case .connected, .connecting, .reconnecting: return store.activeBookmark
+        case .disconnected, .failed: return nil
         }
+    }
+
+    /// Whether `bookmark` is the server of the session in progress (connecting,
+    /// connected or waiting to reconnect). A failed server is not active.
+    func isActive(_ bookmark: ServerBookmark) -> Bool {
+        sessionBookmark?.id == bookmark.id
+    }
+
+    /// The connection dropped and the store is retrying on its own.
+    var isReconnecting: Bool {
+        store.activeBookmark != nil && (store.isReconnectPending || store.connectionStatus == .reconnecting)
     }
 
     // MARK: Requests
@@ -132,7 +147,9 @@ final class ConnectFlow {
         case .connecting, .connected, .reconnecting:
             failure = nil
         case .disconnected, .failed:
-            guard !store.isUserInitiatedDisconnect, let bookmark = store.activeBookmark else {
+            // A scheduled retry isn't a failure (yet); nothing to report.
+            guard !store.isUserInitiatedDisconnect, !store.isReconnectPending,
+                  let bookmark = store.activeBookmark else {
                 failure = nil
                 return
             }
@@ -160,7 +177,8 @@ final class ConnectFlow {
             saved.password = password
             store.saveBookmark(saved)
         }
-        start(target, channelPath: store.pendingTargetChannelPath ?? [], savesTarget: false)
+        // Through the guard: if another session came up meanwhile, ask first.
+        request(target, channelPath: store.pendingTargetChannelPath ?? [], savesTarget: false)
     }
 
     func cancelPasswordPrompt() {
@@ -192,7 +210,9 @@ final class ConnectFlow {
     }
 
     private func start(_ target: ServerBookmark, channelPath: [String], savesTarget: Bool) {
+        // A new attempt supersedes any prompt left from the previous one.
         failure = nil
+        passwordPrompt = nil
         if savesTarget { store.addBookmark(target) }
         store.pendingTargetChannelPath = channelPath.isEmpty ? nil : channelPath
         store.connect(bookmark: target, trustedFingerprint: nil, isRetry: false)

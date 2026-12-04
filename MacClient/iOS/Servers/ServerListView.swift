@@ -175,6 +175,7 @@ struct ServerListView: View {
 /// One saved server: tap to connect, info button to edit.
 private struct BookmarkRow: View {
     @Environment(MumbleStore.self) private var store
+    @Environment(ConnectFlow.self) private var flow
     let bookmark: ServerBookmark
     let edit: () -> Void
     let connect: () -> Void
@@ -182,7 +183,7 @@ private struct BookmarkRow: View {
     private var pingKey: String { store.pingKey(for: bookmark) }
     private var ping: ServerPingInfo? { store.serverPingResults[pingKey] }
     private var pingFailed: Bool { store.serverPingFailed[pingKey] ?? false }
-    private var isActive: Bool { store.activeBookmark?.id == bookmark.id && store.connectionStatus != .disconnected }
+    private var isActive: Bool { flow.isActive(bookmark) }
 
     var body: some View {
         HStack(spacing: 12) {

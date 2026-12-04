@@ -8,7 +8,7 @@ struct RootView: View {
     @Environment(ConnectFlow.self) private var flow
 
     private var isInSession: Bool {
-        store.connectionStatus == .connected || store.connectionStatus == .reconnecting
+        store.connectionStatus == .connected || flow.isReconnecting
     }
 
     var body: some View {
@@ -64,11 +64,13 @@ private struct ConnectedPlaceholderView: View {
                     .font(.system(size: 64))
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
-                Text("Connected to \(store.activeBookmark?.name ?? "server")")
+                Text(flow.isReconnecting
+                     ? "Reconnecting to \(store.activeBookmark?.name ?? "server")…"
+                     : "Connected to \(store.activeBookmark?.name ?? "server")")
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
-                if store.connectionStatus == .reconnecting {
-                    Label("Reconnecting…", systemImage: "arrow.clockwise")
+                if flow.isReconnecting {
+                    Label("Connection lost. Retrying automatically.", systemImage: "arrow.clockwise")
                         .foregroundStyle(.secondary)
                 }
                 Button(role: .destructive) {

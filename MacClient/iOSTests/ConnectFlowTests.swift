@@ -9,6 +9,7 @@ private final class FakeConnectingStore: ConnectingStore {
     var bookmarks: [ServerBookmark] = []
     var pendingTargetChannelPath: [String]?
     var isUserInitiatedDisconnect = false
+    var isReconnectPending = false
     var lastDisconnectReason = ""
 
     var calls: [String] = []
@@ -21,12 +22,14 @@ private final class FakeConnectingStore: ConnectingStore {
         connectedBookmarks.append(bookmark)
         activeBookmark = bookmark
         isUserInitiatedDisconnect = false
+        if !isRetry { isReconnectPending = false }
         connectionStatus = .connecting
     }
 
     func disconnect() {
         calls.append("disconnect")
         isUserInitiatedDisconnect = true
+        isReconnectPending = false
         connectionStatus = .disconnected
         activeBookmark = nil
         pendingTargetChannelPath = nil
@@ -54,6 +57,16 @@ private final class FakeConnectingStore: ConnectingStore {
         activeBookmark = bookmark
         connectionStatus = .connected
         isUserInitiatedDisconnect = false
+        calls.removeAll()
+    }
+
+    /// The connection to `bookmark` dropped and an automatic retry is scheduled.
+    func simulateReconnectWait(for bookmark: ServerBookmark) {
+        activeBookmark = bookmark
+        connectionStatus = .failed
+        isUserInitiatedDisconnect = false
+        isReconnectPending = true
+        lastDisconnectReason = "Connection closed: reset by peer"
         calls.removeAll()
     }
 }
@@ -237,6 +250,94 @@ final class ConnectFlowTests: XCTestCase {
         XCTAssertEqual(store.connectionStatus, .connected)
     }
 
+    // MARK: Reconnect wait
+
+    func testOpeningLinkDuringReconnectWaitRequiresConfirmation() throws {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home]
+        store.simulateReconnectWait(for: home)
+        let flow = ConnectFlow(store: store)
+
+        flow.open(url: try XCTUnwrap(URL(string: "mumble://other.example.org/")))
+        XCTAssertEqual(try XCTUnwrap(flow.pendingSwitch).message, "Leave Home and connect to other.example.org?")
+        XCTAssertEqual(store.calls, [], "The scheduled retry must survive until the user answers")
+        XCTAssertTrue(store.isReconnectPending)
+
+        flow.confirmSwitch()
+        XCTAssertEqual(store.calls.first, "disconnect", "Leaving cancels the pending retry")
+        XCTAssertEqual(store.calls.last, "connect other.example.org:64738 as Jurek")
+        XCTAssertFalse(store.isReconnectPending)
+    }
+
+    func testChoosingAnotherServerDuringReconnectWaitRequiresConfirmation() {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home, work]
+        store.simulateReconnectWait(for: home)
+        let flow = ConnectFlow(store: store)
+
+        flow.connect(to: work)
+        XCTAssertNotNil(flow.pendingSwitch)
+        XCTAssertEqual(store.calls, [])
+
+        flow.cancelSwitch()
+        XCTAssertEqual(store.calls, [])
+        XCTAssertTrue(store.isReconnectPending)
+    }
+
+    func testNoFailureIsShownWhileAReconnectIsPending() {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home]
+        store.simulateReconnectWait(for: home)
+        let flow = ConnectFlow(store: store)
+
+        flow.connectionStatusChanged(.failed)
+
+        XCTAssertNil(flow.failure)
+        XCTAssertNil(flow.passwordPrompt)
+        XCTAssertTrue(flow.isReconnecting)
+    }
+
+    // MARK: Active row
+
+    func testOnlyALiveOrPendingSessionMarksTheServerActive() {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home, work]
+        let flow = ConnectFlow(store: store)
+        XCTAssertFalse(flow.isActive(home))
+
+        store.activeBookmark = home
+        for status: ConnectionStatus in [.connecting, .connected, .reconnecting] {
+            store.connectionStatus = status
+            XCTAssertTrue(flow.isActive(home), "\(status)")
+            XCTAssertFalse(flow.isActive(work), "\(status)")
+        }
+
+        // After a failure the store keeps activeBookmark; the row must stay tappable.
+        for status: ConnectionStatus in [.failed, .disconnected] {
+            store.connectionStatus = status
+            XCTAssertFalse(flow.isActive(home), "\(status)")
+        }
+
+        store.isReconnectPending = true
+        XCTAssertTrue(flow.isActive(home), "A scheduled retry is still a session")
+    }
+
+    func testAFailedServerCanBeRetriedAfterDismissingTheFailure() {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home]
+        let flow = ConnectFlow(store: store)
+        flow.connect(to: home)
+        store.connectionStatus = .failed
+        store.lastDisconnectReason = "Server is full."
+        flow.connectionStatusChanged(.failed)
+        flow.dismissFailure()
+        store.calls.removeAll()
+
+        XCTAssertFalse(flow.isActive(home))
+        flow.connect(to: home)
+        XCTAssertEqual(store.calls, ["connect 127.0.0.1:64738 as Jurek"])
+    }
+
     // MARK: Failures and passwords
 
     func testWrongPasswordRejectionAsksForAPassword() throws {
@@ -307,6 +408,45 @@ final class ConnectFlowTests: XCTestCase {
         flow.connect(to: home)
         flow.connectionStatusChanged(.connecting)
         XCTAssertNil(flow.failure)
+    }
+
+    func testOpeningALinkWhileThePasswordPromptIsUpDismissesIt() throws {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home]
+        let flow = ConnectFlow(store: store)
+        flow.connect(to: home)
+        store.connectionStatus = .failed
+        store.lastDisconnectReason = "Wrong server password."
+        flow.connectionStatusChanged(.failed)
+        XCTAssertNotNil(flow.passwordPrompt)
+
+        flow.open(url: try XCTUnwrap(URL(string: "mumble://other.example.org/")))
+        XCTAssertNil(flow.passwordPrompt)
+        XCTAssertEqual(store.activeBookmark?.host, "other.example.org")
+        store.calls.removeAll()
+
+        // A late submit from the old sheet must not replace the new session.
+        flow.submitPassword("stale", remember: true)
+        XCTAssertEqual(store.calls, [])
+        XCTAssertEqual(store.activeBookmark?.host, "other.example.org")
+    }
+
+    func testSubmittingAPasswordWhileAnotherSessionIsUpAsksFirst() {
+        let store = FakeConnectingStore()
+        store.bookmarks = [home, work]
+        let flow = ConnectFlow(store: store)
+        flow.connect(to: home)
+        store.connectionStatus = .failed
+        store.lastDisconnectReason = "Wrong user password."
+        flow.connectionStatusChanged(.failed)
+        // Something else (e.g. auto-connect) brought up another session meanwhile.
+        store.simulateConnected(to: work)
+
+        flow.submitPassword("pw", remember: false)
+
+        XCTAssertEqual(store.calls, [])
+        XCTAssertEqual(flow.pendingSwitch?.target.id, home.id)
+        XCTAssertEqual(flow.pendingSwitch?.target.password, "pw")
     }
 
     func testUserInitiatedDisconnectIsNotAFailure() {

@@ -87,6 +87,9 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var udpPingMs: Float = 0.0
     public var usingUdpTunnel: Bool = false
     public var isUserInitiatedDisconnect: Bool = false
+    /// An automatic retry is scheduled or running for `activeBookmark` (the connection
+    /// dropped and isn't given up). Bookkeeping only; it never schedules anything itself.
+    public private(set) var isReconnectPending: Bool = false
     public var currentUserStats: UserStatsInfo? = nil
     public var serverIdentityChallenge: ServerIdentityChallenge?
     public var channelAcl: ChannelAcl?
@@ -354,7 +357,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             }
             return
         }
-        if !isRetry { reconnectAttempt = 0 }
+        if !isRetry { reconnectAttempt = 0; isReconnectPending = false }
         serverIdentityChallenge = nil
         requestedPermissions.removeAll()
         self.isUserInitiatedDisconnect = false
@@ -424,6 +427,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public func disconnect() {
         pendingIdentityConnection = nil
         self.isUserInitiatedDisconnect = true
+        isReconnectPending = false
         self.reconnectTimer?.invalidate()
         self.reconnectTimer = nil
         if recorder.isRecording { recorder.stopRecording(); client.setRecordingState(recording: false) }
@@ -1157,6 +1161,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             guard let self, epoch == self.connectionEpoch.value, let bookmark = self.activeBookmark,
                   bookmark.host == challenge.host, bookmark.port == challenge.port else { return }
             self.reconnectTimer?.invalidate()
+            self.isReconnectPending = false
             self.serverIdentityChallenge = challenge
         }
     }
@@ -1262,15 +1267,20 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     }
 
     public func scheduleAutoReconnect() {
-        guard !isUserInitiatedDisconnect, let bm = activeBookmark else { return }
+        guard !isUserInitiatedDisconnect, let bm = activeBookmark else { isReconnectPending = false; return }
         reconnectTimer?.invalidate()
-        guard client.reconnectAllowed() else { return }
+        guard client.reconnectAllowed() else { isReconnectPending = false; return }
+        isReconnectPending = true
         reconnectAttempt += 1
         let delay = min(60.0, pow(2.0, Double(min(reconnectAttempt, 6)))) + Double.random(in: 0...1)
         logSystemMessage("Connection lost. Reconnecting in \(Int(delay)) seconds (attempt \(reconnectAttempt))…", icon: "arrow.clockwise")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             Task { @MainActor in
-                guard let self = self, !self.isUserInitiatedDisconnect, (self.connectionStatus == .disconnected || self.connectionStatus == .failed) else { return }
+                guard let self = self else { return }
+                guard !self.isUserInitiatedDisconnect, (self.connectionStatus == .disconnected || self.connectionStatus == .failed) else {
+                    self.isReconnectPending = false
+                    return
+                }
                 self.connect(bookmark: bm, isRetry: true)
             }
         }
@@ -1299,6 +1309,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             self.audioEngine.connectionStatusDidChange(status, willReconnect: willReconnect)
             if status == .connected {
                 self.reconnectAttempt = 0
+                self.isReconnectPending = false
                 if let bookmark = self.activeBookmark {
                     UserDefaults.standard.set(bookmark.id.uuidString, forKey: "Swimble_LastConnectedBookmarkId")
                 }
@@ -1351,6 +1362,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 if !reason.isEmpty { self.logSystemMessage(reason) }
                 if willReconnect {
                     self.scheduleAutoReconnect()
+                } else {
+                    self.isReconnectPending = false
                 }
             }
         }
