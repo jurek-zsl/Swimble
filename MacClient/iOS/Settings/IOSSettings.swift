@@ -142,9 +142,14 @@ final class IOSSettings: StoreSettings {
         if let s = defaults.string(forKey: Key.transmitMode), let v = TransmitMode(rawValue: s) { transmitMode = v }
         if let s = defaults.string(forKey: Key.pttStyle), let v = PTTStyle(rawValue: s) { pttStyle = v }
         if has(Key.vadThresholdDb) { vadThresholdDb = defaults.float(forKey: Key.vadThresholdDb) }
-        if has(Key.micGain) { micGain = defaults.float(forKey: Key.micGain) }
+        // Gains come from UserDefaults, which can hold anything: ignore non-numbers and keep the slider's 0...2 range.
+        func gain(_ key: String) -> Float? {
+            guard let n = defaults.object(forKey: key) as? NSNumber, n.floatValue.isFinite else { return nil }
+            return min(max(n.floatValue, 0), 2)
+        }
+        if let v = gain(Key.micGain) { micGain = v }
         if has(Key.voiceProcessingEnabled) { voiceProcessingEnabled = defaults.bool(forKey: Key.voiceProcessingEnabled) }
-        if has(Key.outputVolume) { outputVolume = defaults.float(forKey: Key.outputVolume) }
+        if let v = gain(Key.outputVolume) { outputVolume = v }
         if has(Key.preferSpeaker) { preferSpeaker = defaults.bool(forKey: Key.preferSpeaker) }
         if has(Key.duckOtherAudio) { duckOtherAudio = defaults.bool(forKey: Key.duckOtherAudio) }
         if has(Key.notifyMessages) { notifyMessages = defaults.bool(forKey: Key.notifyMessages) }

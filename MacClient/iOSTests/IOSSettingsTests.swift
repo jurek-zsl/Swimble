@@ -41,6 +41,17 @@ final class IOSSettingsTests: XCTestCase {
         XCTAssertTrue(s.hapticFeedbackEnabled)
     }
 
+    func testCorruptStoredGainsFallBackOrClamp() {
+        defaults.set("loud", forKey: "Swimble_iOS_MicGain")
+        defaults.set(50.0, forKey: "Swimble_iOS_OutputVolume")
+        var s = IOSSettings(defaults: defaults)
+        XCTAssertEqual(s.micGain, 1.0)
+        XCTAssertEqual(s.outputVolume, 2.0)
+        defaults.set(-3.0, forKey: "Swimble_iOS_MicGain")
+        s = IOSSettings(defaults: defaults)
+        XCTAssertEqual(s.micGain, 0.0)
+    }
+
     func testRoundTrip() {
         let a = IOSSettings(defaults: defaults)
         a.transmitMode = .voiceActivity
