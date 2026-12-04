@@ -12,7 +12,7 @@ struct AudioPreviewLifecycle: ViewModifier {
             .onDisappear { end() }
     }
     private func update() {
-        if needsPreview && !active { active = true; store.audioEngine.beginPreview() }
+        if needsPreview && !active { active = true; store.macAudioEngine.beginPreview() }
         else if !needsPreview { end() }
     }
     private func end() {
@@ -20,6 +20,6 @@ struct AudioPreviewLifecycle: ViewModifier {
         active = false
         SettingsState.shared.loopbackMode = .none
         store.client.setLoopbackMode(mode: 0)
-        store.audioEngine.endPreview()
+        store.macAudioEngine.endPreview()
     }
 }

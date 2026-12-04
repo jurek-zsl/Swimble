@@ -12,7 +12,7 @@ public struct AudioInputSettingsTab: View {
     }
 
     private var inputLevelDb: Float {
-        store.audioEngine?.inputLevelDb ?? -60.0
+        store.macAudioEngine.inputLevelDb
     }
 
     public var body: some View {

@@ -9,11 +9,11 @@ public struct AudioSettingsPopover: View {
     }
 
     private var audioEngine: MacAudioEngine {
-        store.audioEngine
+        store.macAudioEngine
     }
 
     private var globalPTT: GlobalPTT {
-        store.globalPTT
+        GlobalPTT.shared
     }
 
     public var body: some View {

@@ -75,6 +75,11 @@ struct SwimbleApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @FocusedValue(\.mumbleStore) private var focusedStore: MumbleStore?
 
+    init() {
+        // Must run before any scene builds a MumbleStore.
+        MumbleStore.platform = MacStorePlatform()
+    }
+
     private var activeStore: MumbleStore? {
         focusedStore ?? MumbleStore.shared
     }

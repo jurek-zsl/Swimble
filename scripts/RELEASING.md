@@ -87,3 +87,51 @@ remounting the compressed image. The bundled CLI is
 
 Push the tested commit first. Create a new immutable version tag and publish the
 DMG and `.dmg.sha256` together; do not replace an existing release's assets.
+
+# iOS and iPadOS releases
+
+The iOS app (`SwimbleMobile`) is distributed as an ad hoc IPA or through
+TestFlight. There is no iOS job in CI, and App Store submission is not set up.
+
+Requirements: an Apple Developer Program membership, your 10-character team ID,
+and an Xcode that is signed in to that account (the export uses automatic
+signing with `-allowProvisioningUpdates`). For TestFlight you also need an App
+Store Connect app record for `com.swimble.Swimble.mobile`. For ad hoc IPAs the
+test devices must be registered in your developer account.
+
+1. Set the marketing version as for macOS: `CFBundleShortVersionString` in both
+   targets of `MacClient/project.yml` must equal the Rust crate version
+   (`./scripts/check_versions.py` enforces this and fails naming `SwimbleMobile`
+   on a mismatch).
+2. Raise the iOS `CFBundleVersion` under `SwimbleMobile` in `project.yml`. It is
+   independent of the Mac build number and must increase for every TestFlight
+   upload. `SWIMBLE_IOS_BUILD=<n>` overrides it for one run.
+3. Run from the repository root:
+
+```sh
+SWIMBLE_TEAM_ID=ABCDE12345 ./scripts/build_ios.sh testflight   # uploads to App Store Connect
+SWIMBLE_TEAM_ID=ABCDE12345 ./scripts/build_ios.sh adhoc        # build/ios/adhoc/Swimble.ipa
+```
+
+The script checks versions, rebuilds the Rust libraries for iOS
+(`build_bridge_ios.sh`), archives to `build/ios/Swimble.xcarchive`, and exports
+with `scripts/ExportOptions-<mode>.plist` (`release-testing`, or
+`app-store-connect` with `destination: upload`). The committed plists contain no
+team ID; the script adds it to a temporary copy. It fails with a clear message
+if `SWIMBLE_TEAM_ID` is unset or malformed.
+
+4. TestFlight: wait for App Store Connect to finish processing the build, answer
+   any export-compliance question, then add testers. Run through
+   [docs/ios-device-checklist.md](../docs/ios-device-checklist.md) on a real
+   iPhone and iPad.
+
+Never commit team IDs, certificates, provisioning profiles, or API keys.
+Without a team ID, `./scripts/build_ios.sh unsigned` writes
+`build/ios/unsigned/Swimble-<version>-ios-unsigned.ipa`, an unsigned IPA for
+sideloaders such as SideStore and LiveContainer, which re-sign it with the
+user's own Apple ID. It cannot be installed directly. Attach it to the GitHub
+release as the iOS beta. You can also check that the project archives for devices:
+`xcodebuild archive -scheme SwimbleMobile -destination 'generic/platform=iOS'
+-archivePath build/ios/Swimble.xcarchive CODE_SIGNING_ALLOWED=NO` (after
+`./scripts/build_bridge_ios.sh`). That produces an unsigned archive only.
+

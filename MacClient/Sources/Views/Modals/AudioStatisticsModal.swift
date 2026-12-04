@@ -7,11 +7,11 @@ public struct AudioStatisticsModal: View {
     @Environment(\.dismiss) private var dismiss
 
     private var spectrum: AudioSpectrumAnalyzer {
-        store.audioEngine.spectrum
+        store.macAudioEngine.spectrum
     }
 
     private var audioEngine: MacAudioEngine {
-        store.audioEngine
+        store.macAudioEngine
     }
 
     public init(store: MumbleStore) {
@@ -161,8 +161,8 @@ public struct AudioStatisticsModal: View {
             }
         }
         .frame(width: 580, height: 600)
-        .onAppear { spectrum.beginObserving(); store.client.setAudioDiagnostics(enabled: true); store.audioEngine.beginPreview() }
-        .onDisappear { spectrum.endObserving(); store.client.setAudioDiagnostics(enabled: false); store.audioEngine.endPreview() }
+        .onAppear { spectrum.beginObserving(); store.client.setAudioDiagnostics(enabled: true); store.macAudioEngine.beginPreview() }
+        .onDisappear { spectrum.endObserving(); store.client.setAudioDiagnostics(enabled: false); store.macAudioEngine.endPreview() }
     }
 }
 

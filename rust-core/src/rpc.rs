@@ -1,4 +1,5 @@
 //! Per-user local control socket. It accepts a fixed command vocabulary only.
+#[cfg(all(unix, not(target_os = "ios")))]
 use std::{
     collections::VecDeque,
     io::{Read, Write},
@@ -9,13 +10,17 @@ use std::{
     path::PathBuf,
     sync::{Mutex, OnceLock},
 };
+#[cfg(all(unix, not(target_os = "ios")))]
 static COMMANDS: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+#[cfg(all(unix, not(target_os = "ios")))]
 static STARTED: OnceLock<Result<String, String>> = OnceLock::new();
+#[cfg(all(unix, not(target_os = "ios")))]
 pub fn socket_path() -> PathBuf {
     std::env::temp_dir()
         .join(format!("swimble-control-{}", unsafe { libc::geteuid() }))
         .join("control.sock")
 }
+#[cfg(all(unix, not(target_os = "ios")))]
 fn valid(command: &str) -> bool {
     match command {
         "mute" | "unmute" | "togglemute" | "deaf" | "undeaf" | "toggledeaf" | "starttalking"
@@ -26,6 +31,7 @@ fn valid(command: &str) -> bool {
             .is_some_and(|id| id.parse::<u32>().is_ok()),
     }
 }
+#[cfg(all(unix, not(target_os = "ios")))]
 #[uniffi::export]
 pub fn start_local_control() -> String {
     STARTED
@@ -73,11 +79,22 @@ pub fn start_local_control() -> String {
         .clone()
         .unwrap_or_else(|e| format!("Unavailable: {e}"))
 }
+#[cfg(all(unix, not(target_os = "ios")))]
 #[uniffi::export]
 pub fn take_local_commands() -> Vec<String> {
     COMMANDS.lock().unwrap().drain(..).collect()
 }
-#[cfg(test)]
+#[cfg(not(all(unix, not(target_os = "ios"))))]
+#[uniffi::export]
+pub fn start_local_control() -> String {
+    "Local control is not supported on this platform".into()
+}
+#[cfg(not(all(unix, not(target_os = "ios"))))]
+#[uniffi::export]
+pub fn take_local_commands() -> Vec<String> {
+    Vec::new()
+}
+#[cfg(all(test, all(unix, not(target_os = "ios"))))]
 mod tests {
     use super::*;
     #[test]
@@ -90,7 +107,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, all(unix, not(target_os = "ios"))))]
 mod socket_tests {
     use super::*;
     #[test]

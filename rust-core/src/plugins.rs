@@ -1,5 +1,7 @@
 use crate::positional::LinkFrame;
+#[cfg(not(target_os = "ios"))]
 use std::ffi::{c_char, c_void, CString};
+#[cfg(not(target_os = "ios"))]
 unsafe extern "C" {
     fn swimble_plugin_open(path: *const c_char) -> *mut c_void;
     fn swimble_plugin_close(host: *mut c_void);
@@ -12,12 +14,28 @@ unsafe extern "C" {
         identity_cap: usize,
     ) -> bool;
 }
+#[cfg(target_os = "ios")]
+pub struct PositionalPlugin {
+    pub path: String,
+}
+#[cfg(target_os = "ios")]
+impl PositionalPlugin {
+    pub fn load(_path: String) -> Result<Self, String> {
+        Err("Plugins are not supported on this platform".into())
+    }
+    pub fn read(&mut self) -> Option<LinkFrame> {
+        None
+    }
+}
+#[cfg(not(target_os = "ios"))]
 pub struct PositionalPlugin {
     host: *mut c_void,
     pub path: String,
 }
 // Plugin callbacks, initialization and destruction are serialized by AudioMixer.
+#[cfg(not(target_os = "ios"))]
 unsafe impl Send for PositionalPlugin {}
+#[cfg(not(target_os = "ios"))]
 impl PositionalPlugin {
     pub fn load(path: String) -> Result<Self, String> {
         let name = CString::new(path.clone()).map_err(|_| "Invalid plugin path")?;
@@ -64,13 +82,14 @@ impl PositionalPlugin {
         })
     }
 }
+#[cfg(not(target_os = "ios"))]
 impl Drop for PositionalPlugin {
     fn drop(&mut self) {
         unsafe { swimble_plugin_close(self.host) }
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "ios")))]
 mod tests {
     use super::*;
     #[test]
