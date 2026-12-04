@@ -182,9 +182,6 @@ final class IOSAudioEngine: VoiceAudioEngine {
                 restartIfRunning()
             case .stopEngine:
                 shutDown()
-            case .notifyDisconnected:
-                guard let store = MumbleStore.activeStores.first(where: { ($0.audioEngine as AnyObject) === self }) else { break }
-                MumbleStore.platform.dispatchEvent(eventName: "Disconnected", detail: "Could not reconnect to server", store: store)
             }
         }
     }

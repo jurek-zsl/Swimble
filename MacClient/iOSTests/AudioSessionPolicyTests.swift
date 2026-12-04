@@ -47,7 +47,9 @@ final class AudioSessionPolicyTests: XCTestCase {
         XCTAssertEqual(policy.handle(.connectionLost(at: t0)), [])
         XCTAssertTrue(policy.isInReconnectWindow)
         XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(119))), [])
-        XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(120))), [.stopEngine, .notifyDisconnected])
+        // Only the engine stops: the store already dispatched "Disconnected" when the
+        // connection dropped, so giving up must not announce it a second time.
+        XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(120))), [.stopEngine])
         XCTAssertFalse(policy.isInReconnectWindow)
         XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(121))), [])
         XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(500))), [])
@@ -76,7 +78,7 @@ final class AudioSessionPolicyTests: XCTestCase {
         _ = policy.handle(.connectionLost(at: t0))
         // A failed reconnect attempt reports the loss again; the window keeps its start.
         XCTAssertEqual(policy.handle(.connectionLost(at: t0.addingTimeInterval(60))), [])
-        XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(120))), [.stopEngine, .notifyDisconnected])
+        XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(120))), [.stopEngine])
     }
 
     func testConnectionLossBeforeEverConnectingOpensNoWindow() {

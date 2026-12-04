@@ -14,13 +14,15 @@ enum AudioSessionEvent {
 /// What `IOSAudioEngine` must do in response to an `AudioSessionEvent`.
 enum AudioSessionAction: Equatable {
     case releasePTT, muteTransmit, unmuteTransmit, pause, resume,
-         restartEngine, stopEngine, notifyDisconnected
+         restartEngine, stopEngine
 }
 
 /// Pure decision logic for the iOS audio session: interruptions never leave the
 /// microphone transmitting, lost routes restart the graph, and a dropped
 /// connection keeps the engine (and so the app, in the background) alive for
-/// `backgroundReconnectWindow` seconds so the store can reconnect.
+/// `backgroundReconnectWindow` seconds so the store can reconnect. Giving up
+/// only stops the engine: the store already announced the disconnect (and keeps
+/// its own reconnect schedule), so the policy never notifies the user itself.
 struct AudioSessionPolicy {
     static let backgroundReconnectWindow: TimeInterval = 120
 
@@ -78,7 +80,7 @@ struct AudioSessionPolicy {
             guard let lostAt = connectionLostAt,
                   now.timeIntervalSince(lostAt) >= Self.backgroundReconnectWindow else { return [] }
             connectionLostAt = nil
-            return [.stopEngine, .notifyDisconnected]
+            return [.stopEngine]
         }
     }
 }
