@@ -934,6 +934,13 @@ struct RemoteChatImageView: View {
     private var settings = SettingsState.shared
     private var blocked: Bool { settings.doNotEmbedExternalImages }
 
+    // Explicit: the private defaulted properties above make the synthesized
+    // memberwise init private, which Xcode 26 rejects from other files.
+    init(url: URL, onSelect: @escaping (NSImage) -> Void) {
+        self.url = url
+        self.onSelect = onSelect
+    }
+
     var body: some View {
         Group {
             if blocked {
