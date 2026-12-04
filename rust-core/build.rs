@@ -8,7 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=native/plugin_host.cpp");
     println!("cargo:rerun-if-changed=native/MumblePlugin.h");
     // Plugins are macOS-only. `cfg!` here reflects the host, so read the target.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("ios") {
         cc::Build::new()
             .cpp(true)
             .std("c++17")
