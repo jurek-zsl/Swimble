@@ -5,7 +5,9 @@ import UserNotifications
 /// no-ops until the notification work lands.
 @MainActor
 final class IOSStorePlatform: StorePlatform {
-    let settings: any StoreSettings = IOSSettings()
+    /// The concrete settings object, shared with the settings screen.
+    let iosSettings = IOSSettings()
+    var settings: any StoreSettings { iosSettings }
     private weak var focusedStore: MumbleStore?
 
     var isAppActive: Bool { UIApplication.shared.applicationState == .active }
