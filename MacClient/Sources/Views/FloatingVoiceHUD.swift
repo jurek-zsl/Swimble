@@ -70,7 +70,7 @@ public struct FloatingVoiceHUD: View {
     }
 
     private var audioEngine: MacAudioEngine {
-        store.audioEngine
+        store.macAudioEngine
     }
 
     public var body: some View {
@@ -117,7 +117,7 @@ public struct FloatingVoiceHUD: View {
                         HStack(spacing: 8) {
                             Image(systemName: audioEngine.isTransmitting ? "mic.fill" : "hand.tap.fill")
                                 .font(.system(size: 14))
-                            Text(audioEngine.isTransmitting ? "TRANSMITTING" : "PTT: \(store.globalPTT.currentKeybind.displayString)")
+                            Text(audioEngine.isTransmitting ? "TRANSMITTING" : "PTT: \(GlobalPTT.shared.currentKeybind.displayString)")
                                 .font(.caption.bold())
                         }
                         .padding(.horizontal, 14)

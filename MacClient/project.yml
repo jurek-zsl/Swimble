@@ -10,6 +10,7 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - Sources
+      - Shared
       - Generated/mumble_core.swift
       - path: ../rust-core/proto/LICENSE.mumble
         type: file
@@ -50,7 +51,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.swimble.Swimble
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         SWIFT_VERSION: "6.0"
-        SWIFT_OBJC_BRIDGING_HEADER: Sources/Audio/NativeAudioBridge.h
+        SWIFT_OBJC_BRIDGING_HEADER: Shared/Audio/NativeAudioBridge.h
         GENERATE_INFOPLIST_FILE: NO
         # Universal app: Apple Silicon + Intel.
         ARCHS: "arm64 x86_64"

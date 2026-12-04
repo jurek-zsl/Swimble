@@ -11,11 +11,11 @@ public struct AudioWizardModal: View {
     private let totalSteps = 4
 
     private var audioEngine: MacAudioEngine {
-        store.audioEngine
+        store.macAudioEngine
     }
 
     private var globalPTT: GlobalPTT {
-        store.globalPTT
+        GlobalPTT.shared
     }
 
     public init(store: MumbleStore) {
@@ -103,8 +103,8 @@ public struct AudioWizardModal: View {
             .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
         }
         .frame(width: 520, height: 480)
-        .onAppear { store.audioEngine.beginPreview() }
-        .onDisappear { store.audioEngine.endPreview() }
+        .onAppear { store.macAudioEngine.beginPreview() }
+        .onDisappear { store.macAudioEngine.endPreview() }
     }
 
     private var stepTitle: String {
@@ -304,7 +304,7 @@ public struct AudioWizardModal: View {
             isPlayingTone = false
         } else {
             isPlayingTone = true
-            store.audioEngine.playTestTone()
+            store.macAudioEngine.playTestTone()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 self.isPlayingTone = false
             }

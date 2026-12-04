@@ -83,7 +83,7 @@ public struct ShortcutsSettingsTab: View {
     }
 
     private var globalPTT: GlobalPTT {
-        store.globalPTT
+        GlobalPTT.shared
     }
 
     public var body: some View {

@@ -379,7 +379,7 @@ public final class GlobalPTT: @unchecked Sendable {
         audioEngine?.setPushToTalkActive(false); audioEngine?.setTemporaryMute(false)
         activeStore?.setWhispering(false); pressedKeys.removeAll(); latchedTransmission = false
         doublePushLatched = false; lastPTTPressTime = nil
-        activeStore = store; audioEngine = store?.audioEngine
+        activeStore = store; audioEngine = store?.macAudioEngine
         onToggleMute = { [weak store] in store?.toggleSelfMute() }
         onToggleDeafen = { [weak store] in store?.toggleSelfDeaf() }
         onWhisperChanged = { [weak store] active in store?.setWhispering(active) }

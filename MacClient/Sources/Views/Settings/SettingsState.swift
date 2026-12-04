@@ -3,34 +3,10 @@ import AppKit
 
 // MARK: - Enums for Settings
 
-public enum TransmitMode: String, CaseIterable, Identifiable, Sendable {
-    case voiceActivity = "Voice Activity"
-    case continuous = "Continuous"
-    case pushToTalk = "Push To Talk"
-
-    public var id: String { rawValue }
-}
-
-public enum IdleActionType: String, CaseIterable, Identifiable, Sendable {
-    case doNothing = "Do nothing"
-    case muteSelf = "Mute Self"
-    case deafenSelf = "Deafen Self"
-    case setAfk = "Set AFK"
-
-    public var id: String { rawValue }
-}
-
 public enum LoopbackMode: String, CaseIterable, Identifiable, Sendable {
     case none = "None"
     case local = "Local Test"
     case server = "Server Test"
-
-    public var id: String { rawValue }
-}
-
-public enum UserSortMode: String, CaseIterable, Identifiable, Sendable {
-    case alphabetically = "Alphabetically"
-    case byId = "By ID"
 
     public var id: String { rawValue }
 }
@@ -75,7 +51,7 @@ public struct EventNotificationItem: Identifiable, Sendable, Codable {
 
 @Observable
 @MainActor
-public final class SettingsState {
+public final class SettingsState: StoreSettings {
     public static let shared = SettingsState()
 
     // 1. Audio Input
@@ -387,14 +363,12 @@ public final class SettingsState {
     public func apply(to store: MumbleStore) {
         ClientPreferences.shared.apply(to: store)
         // 1. Audio Engine updates
-        if let engine = store.audioEngine {
-            engine.configureFromSettings(state: self)
-        }
+        store.macAudioEngine.configureFromSettings(state: self)
 
         store.client?.configureSpatialAudio(spatial: spatialAudioEnabled, mumbleLink: mumbleLinkEnabled,
                                             jitterMs: UInt32(min(100, max(10, defaultJitterBufferMs))))
 
-        store.audioEngine?.selectDevices(input: audioInputDevice, output: audioOutputDevice)
+        store.macAudioEngine.selectDevices(input: audioInputDevice, output: audioOutputDevice)
         store.client?.configureNetwork(forceTcp: useTcpCompatibilityMode, hideOs: hideOsInfoFromServers,
                                        osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
 

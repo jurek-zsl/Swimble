@@ -78,9 +78,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     }
 
     public private(set) var client: MumbleClient!
-    public private(set) var audioEngine: MacAudioEngine!
+    public private(set) var audioEngine: (any VoiceAudioEngine)!
     public let recorder = AudioRecorder()
-    public let globalPTT = GlobalPTT.shared
 
     // Connection & Networking State
     public var connectionStatus: ConnectionStatus = .disconnected
@@ -109,7 +108,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     // Chat Activity Stream
     public var chatMessages: [ChatMessage] = [] {
         didSet {
-            let requested = SettingsState.shared.maxChatBlockCount
+            let requested = Self.platform.settings.maxChatBlockCount
             let limit = requested > 0 ? min(requested, 10000) : 10000
             if chatMessages.count > limit { chatMessages.removeFirst(chatMessages.count - limit) }
         }
@@ -117,7 +116,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var unreadMessageCount = 0
     public var chatVisible = false
     public func markChatRead() {
-        guard chatVisible, NSApp.isActive, GlobalPTT.shared.activeStore === self else { return }
+        guard chatVisible, Self.platform.isAppActive, Self.platform.pttFocusedStore === self else { return }
         unreadMessageCount = 0; updateDockBadge()
     }
     private var reconnectAttempt = 0
@@ -189,8 +188,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var accentTint: Color = .cyan
 
     public var autoReconnectOnLaunch: Bool {
-        get { SettingsState.shared.autoConnectLastUsedServer }
-        set { SettingsState.shared.autoConnectLastUsedServer = newValue; SettingsState.shared.saveToUserDefaults() }
+        get { Self.platform.settings.autoConnectLastUsedServer }
+        set { Self.platform.settings.autoConnectLastUsedServer = newValue; Self.platform.settings.saveToUserDefaults() }
     }
 
     public var myChannelId: UInt32? {
@@ -233,7 +232,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             timestamp: UInt64(Date().timeIntervalSince1970 * 1000)
         )
         self.chatMessages.append(sysMsg)
-        TTSEngine.shared.speakEvent(text)
+        Self.platform.speak(text)
     }
 
     private func checkInitialJoin(with usersList: [UserInfo]? = nil) {
@@ -285,7 +284,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         self.client = client
 
         // 3. Initialize Audio Engine & Global PTT
-        let audioEngine = MacAudioEngine(client: client)
+        let audioEngine = Self.platform.makeAudioEngine(client: client)
         self.audioEngine = audioEngine
         audioEngine.onTransmissionChanged = { [weak self] transmitting in
             Task { @MainActor [weak self] in
@@ -309,7 +308,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
         Task { @MainActor [weak self] in
             guard let self = self else { return }
-            SettingsState.shared.apply(to: self)
+            Self.platform.settings.apply(to: self)
         }
 
         identityTask = Task { [weak self] in
@@ -318,7 +317,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 guard let self else { return }
                 self.clientIdentity = identity; self.certFingerprint = Self.computeFingerprint(pem: identity.certPem)
                 self.isIdentityReady = true
-                if self.pendingIdentityConnection == nil && !self.isUserInitiatedDisconnect && SettingsState.shared.autoConnectLastUsedServer, let last = self.lastUsedBookmark { self.connect(bookmark: last) }
+                if self.pendingIdentityConnection == nil && !self.isUserInitiatedDisconnect && Self.platform.settings.autoConnectLastUsedServer, let last = self.lastUsedBookmark { self.connect(bookmark: last) }
             } catch {
                 self?.identityError = error.localizedDescription
                 self?.logSystemMessage("Client identity could not be loaded from Keychain: \(error.localizedDescription). Unlock Keychain and reopen Swimble.")
@@ -338,8 +337,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     }
 
     public func performHaptic() {
-        guard SettingsState.shared.hapticFeedbackEnabled else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        guard Self.platform.settings.hapticFeedbackEnabled else { return }
+        Self.platform.performHaptic()
     }
 
     // MARK: - Server Connection Actions
@@ -417,8 +416,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         backgroundPingTimer?.invalidate(); backgroundPingTimer = nil
         idleTimer?.invalidate(); idleTimer = nil
         disconnect()
-        if GlobalPTT.shared.activeStore === self {
-            GlobalPTT.shared.focus(store: MumbleStore.activeStores.first { $0 !== self && $0.connectionStatus == .connected })
+        if Self.platform.pttFocusedStore === self {
+            Self.platform.focusPTT(on: MumbleStore.activeStores.first { $0 !== self && $0.connectionStatus == .connected })
         }
     }
 
@@ -428,7 +427,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         self.reconnectTimer?.invalidate()
         self.reconnectTimer = nil
         if recorder.isRecording { recorder.stopRecording(); client.setRecordingState(recording: false) }
-        let clearComment = SettingsState.shared.clearUserCommentsOnExit && connectionStatus == .connected
+        let clearComment = Self.platform.settings.clearUserCommentsOnExit && connectionStatus == .connected
         connectionEpoch.bump()
         resetSessionScopedState()
         audioEngine.stop()
@@ -591,7 +590,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         if !muted { self.isSelfDeafened = false }
         applyLocalMuteGate()
         client.setSelfMute(muted: muted)
-        EventNotificationManager.shared.dispatch(
+        Self.platform.dispatchEvent(
             eventName: "You muted/deafened yourself",
             detail: muted ? "You are now muted." : "You are now unmuted.",
             store: self
@@ -616,7 +615,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         // Murmur never lifts the implied mute on un-deafen. setSelfMute(false)
         // sends self_mute=false and self_deaf=false in a single UserState.
         if unmute { client.setSelfMute(muted: false) } else { client.setSelfDeaf(deafened: deafened) }
-        EventNotificationManager.shared.dispatch(
+        Self.platform.dispatchEvent(
             eventName: "You muted/deafened yourself",
             detail: deafened ? "You are now deafened." : "You are now undeafened.",
             store: self
@@ -757,7 +756,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         if recorder.isRecording {
             if let savedUrl = recorder.stopRecording() {
                 client.setRecordingState(recording: false)
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: "Recording state changed",
                     detail: "Finished recording: \(savedUrl.lastPathComponent) (saved to ~/Music/Swimble/)",
                     store: self
@@ -766,7 +765,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         } else {
             if recorder.startRecording(client: client) {
                 client.setRecordingState(recording: true)
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: "Recording state changed",
                     detail: "Started recording conversation to ~/Music/Swimble/",
                     store: self
@@ -1180,8 +1179,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         self.channelTree = ChannelTreeNode.buildTree(
             channels: self.channels,
             users: self.users,
-            userSort: SettingsState.shared.userSort,
-            filterHidesEmpty: SettingsState.shared.filterHidesEmptyChannels
+            userSort: Self.platform.settings.userSort,
+            filterHidesEmpty: Self.platform.settings.filterHidesEmptyChannels
         )
         var counts: [UInt32: Int] = [:]
         func count(_ node: ChannelTreeNode) -> Int {
@@ -1208,7 +1207,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
     public func recordUserActivity() {
         lastActivityDate = Date()
-        if idleActionTriggered && SettingsState.shared.undoIdleActionOnActivity {
+        if idleActionTriggered && Self.platform.settings.undoIdleActionOnActivity {
             if isSelfMuted != preIdleMuted {
                 setSelfMute(preIdleMuted)
             }
@@ -1230,7 +1229,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
     private func checkIdleTimeout() {
         guard connectionStatus == .connected else { return }
-        let timeoutMinutes = SettingsState.shared.idleActionTimeoutMinutes
+        let timeoutMinutes = Self.platform.settings.idleActionTimeoutMinutes
         guard timeoutMinutes > 0 else { return }
         let idleSeconds = Date().timeIntervalSince(lastActivityDate)
 
@@ -1239,7 +1238,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             preIdleMuted = isSelfMuted
             preIdleDeafened = isSelfDeafened
 
-            switch SettingsState.shared.idleActionType {
+            switch Self.platform.settings.idleActionType {
             case .muteSelf:
                 setSelfMute(true)
                 logSystemMessage("Auto-muted due to inactivity (\(timeoutMinutes) minutes).", icon: "mic.slash.fill")
@@ -1271,11 +1270,11 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     }
 
     public func updateDockBadge() {
-        if SettingsState.shared.includeUnreadCountInTaskbar {
+        if Self.platform.settings.includeUnreadCountInTaskbar {
             let count = MumbleStore.activeStores.reduce(0) { $0 + $1.unreadMessageCount }
-            NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+            Self.platform.setUnreadBadge(count > 0 ? count : nil)
         } else {
-            NSApp.dockTile.badgeLabel = nil
+            Self.platform.setUnreadBadge(nil)
         }
     }
 
@@ -1312,7 +1311,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                     self.audioEngine.isMuted = self.isSelfMuted || self.isSelfDeafened
                 }
                 self.syncAccessTokensToClient()
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: "Connected",
                     detail: "Connected to \(self.activeBookmark?.name ?? "Server")",
                     store: self
@@ -1330,17 +1329,17 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 self.mySessionId = nil
                 self.resetSessionScopedState()
                 self.previouslyLockedChannelIds.removeAll()
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: "Disconnected",
                     detail: "Disconnected from server",
                     store: self
                 )
-                if SettingsState.shared.clearChatWindowOnExit {
+                if Self.platform.settings.clearChatWindowOnExit {
                     self.chatMessages.removeAll()
                 }
                 let reason = self.client.disconnectReason()
                 if !reason.isEmpty { self.logSystemMessage(reason) }
-                if (wasConnected || self.reconnectAttempt > 0) && self.client.reconnectAllowed() && self.serverIdentityChallenge == nil && !self.isUserInitiatedDisconnect && SettingsState.shared.reconnectAutomatically && self.activeBookmark != nil {
+                if (wasConnected || self.reconnectAttempt > 0) && self.client.reconnectAllowed() && self.serverIdentityChallenge == nil && !self.isUserInitiatedDisconnect && Self.platform.settings.reconnectAutomatically && self.activeBookmark != nil {
                     self.scheduleAutoReconnect()
                 }
             }
@@ -1401,7 +1400,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
                 for sid in joined where sid != myId {
                     if let u = users.first(where: { $0.sessionId == sid }) {
-                        EventNotificationManager.shared.dispatch(
+                        Self.platform.dispatchEvent(
                             eventName: "User joined channel",
                             detail: "\(u.name) joined the server.",
                             store: self
@@ -1410,7 +1409,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 }
 
                 for sid in left where sid != myId {
-                    EventNotificationManager.shared.dispatch(
+                    Self.platform.dispatchEvent(
                         eventName: "User left channel",
                         detail: "A user left the server.",
                         store: self
@@ -1426,13 +1425,13 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                     if let pendingTarget = self.pendingUserMoves[u.sessionId], pendingTarget == u.channelId {
                         self.pendingUserMoves.removeValue(forKey: u.sessionId)
                     } else if u.channelId == self.myChannelId {
-                        EventNotificationManager.shared.dispatch(
+                        Self.platform.dispatchEvent(
                             eventName: "User joined channel",
                             detail: "\(u.name) joined the channel.",
                             store: self
                         )
                     } else if prevChannelId == self.myChannelId {
-                        EventNotificationManager.shared.dispatch(
+                        Self.platform.dispatchEvent(
                             eventName: "User moved (between other channels)",
                             detail: "\(u.name) moved to \(targetChName).",
                             store: self
@@ -1452,7 +1451,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                         if !prevMuted && isMuted {
                             if u.sessionId == myId {
                                 if u.isMuted && !u.isSelfMuted {
-                                    EventNotificationManager.shared.dispatch(
+                                    Self.platform.dispatchEvent(
                                         eventName: "You were muted/deafened (by admin)",
                                         detail: "You were muted by an administrator.",
                                         store: self
@@ -1484,12 +1483,12 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                         if !prevPriority && u.isPrioritySpeaker {
                             self.logSystemMessage("\(subject) now a Priority Speaker.", icon: "star.fill")
                             if u.sessionId == myId {
-                                SoundManager.shared.playPrioritySpeaker(isActive: true)
+                                Self.platform.playPrioritySpeakerCue(isActive: true)
                             }
                         } else if prevPriority && !u.isPrioritySpeaker {
                             self.logSystemMessage("\(subject) no longer a Priority Speaker.", icon: "star.slash")
                             if u.sessionId == myId {
-                                SoundManager.shared.playPrioritySpeaker(isActive: false)
+                                Self.platform.playPrioritySpeakerCue(isActive: false)
                             }
                         }
                     }
@@ -1538,7 +1537,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 self.updateTreeUser(self.users[idx])
 
                 if isTalking && talkingState == .whisper && !wasWhispering && sessionId != self.mySessionId {
-                    SoundManager.shared.playWhisper()
+                    Self.platform.playWhisperCue()
                 }
             }
         }
@@ -1557,7 +1556,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             }
             self.chatMessages.append(message)
             if message.senderSession != 0 && message.senderSession != self.mySessionId {
-                if self.chatVisible && NSApp.isActive && GlobalPTT.shared.activeStore === self { self.unreadMessageCount = 0 }
+                if self.chatVisible && Self.platform.isAppActive && Self.platform.pttFocusedStore === self { self.unreadMessageCount = 0 }
                 else { self.unreadMessageCount += 1 }
             }
 
@@ -1565,23 +1564,24 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             let isPrivate = message.channelId == nil && message.senderSession != 0
 
             if isPermissionDenied {
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: "Permission denied",
                     detail: cleanChatMessageText(from: message.htmlBody),
                     store: self
                 )
             } else if message.senderSession != self.mySessionId && message.senderSession != 0 {
                 let clean = cleanChatMessageText(from: message.htmlBody)
-                EventNotificationManager.shared.dispatch(
+                Self.platform.dispatchEvent(
                     eventName: isPrivate ? "Private text message received" : "Text message received",
                     detail: "\(message.senderName): \(clean)",
                     store: self,
-                    ttsOverride: "\(message.senderName) says: \(clean)"
+                    ttsOverride: "\(message.senderName) says: \(clean)",
+                    soundNameOverride: nil
                 )
             }
 
             // Cap chatMessages at maxChatBlockCount
-            let maxBlocks = SettingsState.shared.maxChatBlockCount
+            let maxBlocks = Self.platform.settings.maxChatBlockCount
             if maxBlocks > 0 && self.chatMessages.count > maxBlocks {
                 self.chatMessages.removeFirst(self.chatMessages.count - maxBlocks)
             }
