@@ -1,6 +1,6 @@
 # Swimble Architecture & Agent Rules
 
-You are building **Swimble**, a native macOS 26 Mumble VoIP client for standard `Murmur` servers (TCP/TLS + UDP port 64738) using a **Rust Core** (`rust-core/`) and a **SwiftUI Liquid Glass Frontend** (`MacClient/`).
+You are building **Swimble**, a native macOS 26 and iOS/iPadOS 26 Mumble VoIP client for standard `Murmur` servers (TCP/TLS + UDP port 64738) using a **Rust Core** (`rust-core/`) and a **SwiftUI Liquid Glass Frontend** (`MacClient/`).
 
 ## 1. Strict Architectural Boundary
 - **Rust (`rust-core/`)**: Handles ALL Mumble networking (`tokio-rustls`, TCP 6-byte framing, `Mumble.proto` via `prost`), UDP `OCB2-AES128` encryption, `opus` 48kHz voice encoding/decoding, per-user jitter buffering, and client X.509 certificate generation (`rcgen`).
@@ -29,3 +29,12 @@ Do NOT use legacy `.background(.ultraThinMaterial)` for floating controls. Use m
 
 ## 4. Local Test Server
 A live Murmur server is running locally in Docker at `127.0.0.1:64738` (container name: `murmur-test`). Always write and run `cargo test` integration tests against `127.0.0.1:64738` (accepting self-signed TLS certs) to verify protocol changes.
+
+## 5. iOS/iPadOS target
+- Target `SwimbleMobile` (bundle ID `com.swimble.Swimble.mobile`) lives in `MacClient/iOS/`, with tests in `MacClient/iOSTests/`. It shares `MacClient/Shared/` with the Mac app; both targets compile it.
+- **`Shared/` rule:** no AppKit or UIKit in `Shared/`. Anything platform-specific goes through the `StorePlatform`, `StoreSettings` and `VoiceAudioEngine` protocols in `Shared/Platform/`; the Mac and iOS targets each provide an implementation.
+- Rust for iOS: `./scripts/build_bridge_ios.sh` (device + simulator static libs under `MacClient/Generated/ios` and `iossim`, then `xcodegen generate`). There is no separate iOS Opus build.
+- Simulator build/test: `xcodebuild -project MacClient/Swimble.xcodeproj -scheme SwimbleMobile -destination 'platform=iOS Simulator,name=iPhone 17' test`.
+- Signed IPA / TestFlight: `SWIMBLE_TEAM_ID=<team id> ./scripts/build_ios.sh [adhoc|testflight]`. The iOS marketing version must equal the Mac/Rust version (`check_versions.py`); the iOS `CFBundleVersion` is independent.
+- One server connection at a time on iOS.
+- No iOS build in CI. After changing `Shared/` or Rust exports, run `./scripts/build_bridge_ios.sh` and a simulator build, plus the Mac build and tests.
