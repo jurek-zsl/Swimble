@@ -186,8 +186,13 @@ public struct CertificateWizardModal: View {
             titleVisibility: .visible
         ) {
             Button("Generate New Certificate", role: .destructive) {
-                let newIdent = generateClientIdentity(commonName: "Swimble User")
-                installIdentity(newIdent, message: "New client certificate generated successfully!")
+                do {
+                    let newIdent = try CertificateActions.generate(name: "Swimble User")
+                    installIdentity(newIdent, message: "New client certificate generated successfully!")
+                } catch {
+                    statusMessage = "Failed to generate certificate: \(error.localizedDescription)"
+                    isErrorMessage = true
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -198,11 +203,7 @@ public struct CertificateWizardModal: View {
             Button("Export") {
                 if let url = pendingExportURL {
                     do {
-                        let p12Data = try exportIdentityToPkcs12(
-                            certPem: store.clientIdentity.certPem,
-                            keyPem: store.clientIdentity.keyPem,
-                            password: exportPassword
-                        )
+                        let p12Data = try CertificateActions.exportP12(store.clientIdentity, password: exportPassword)
                         try p12Data.write(to: url)
                         statusMessage = "Certificate exported to \(url.lastPathComponent) successfully!"
                         isErrorMessage = false
@@ -224,7 +225,7 @@ public struct CertificateWizardModal: View {
             Button("Import") {
                 if let data = pendingImportData {
                     do {
-                        let imported = try importIdentityFromPkcs12(p12Bytes: data, password: importPassword)
+                        let imported = try CertificateActions.importP12(data: data, password: importPassword)
                         installIdentity(imported, message: "Certificate imported successfully!")
                     } catch {
                         statusMessage = "Failed to import certificate: \(error.localizedDescription)"
@@ -273,7 +274,7 @@ public struct CertificateWizardModal: View {
                 let data = try Data(contentsOf: url)
                 // First attempt import without password (for unencrypted or blank password archives)
                 do {
-                    let imported = try importIdentityFromPkcs12(p12Bytes: data, password: "")
+                    let imported = try CertificateActions.importP12(data: data, password: "")
                     installIdentity(imported, message: "Certificate imported from \(url.lastPathComponent) successfully!")
                 } catch {
                     // Requires password or failed with blank password: prompt user

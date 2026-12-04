@@ -149,7 +149,7 @@ struct SettingsView: View {
     private var certificateSection: some View {
         Section("Certificate") {
             NavigationLink {
-                CertificatePlaceholderView()
+                CertificateView()
             } label: {
                 Label("Client Certificate", systemImage: "checkmark.seal")
             }
@@ -242,15 +242,5 @@ struct LicenseView: View {
         }
         .navigationTitle("Mumble License")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Stands in until the certificate screen lands.
-struct CertificatePlaceholderView: View {
-    var body: some View {
-        ContentUnavailableView("Client Certificate", systemImage: "checkmark.seal",
-                               description: Text("Certificate management is coming soon."))
-            .navigationTitle("Certificate")
-            .navigationBarTitleDisplayMode(.inline)
     }
 }
