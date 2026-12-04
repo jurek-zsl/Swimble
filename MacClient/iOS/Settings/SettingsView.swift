@@ -108,7 +108,7 @@ struct SettingsView: View {
             }
             .padding(.vertical, 4)
             Toggle("Use Speaker by Default", isOn: settings.preferSpeaker)
-            Toggle("Lower Other Audio While Talking", isOn: settings.duckOtherAudio)
+            Toggle("Lower Other Audio While Connected", isOn: settings.duckOtherAudio)
             HStack {
                 Text("Output Route")
                 Spacer()

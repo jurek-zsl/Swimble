@@ -58,6 +58,10 @@ final class IOSAudioEngine: VoiceAudioEngine {
     var preferSpeaker = false {
         didSet { if oldValue != preferSpeaker { restartIfRunning() } }
     }
+    /// Lowers other apps' audio (`.duckOthers`) for as long as the session is active.
+    var duckOtherAudio = false {
+        didSet { if oldValue != duckOtherAudio { restartIfRunning() } }
+    }
     var outputVolume: Float {
         get { playbackConfig.outputVolume }
         set { playbackConfig.outputVolume = newValue }
@@ -96,15 +100,18 @@ final class IOSAudioEngine: VoiceAudioEngine {
         var options: AVAudioSession.CategoryOptions
     }
 
-    nonisolated static func sessionConfiguration(voiceProcessing: Bool, preferSpeaker: Bool) -> SessionConfiguration {
+    nonisolated static func sessionConfiguration(voiceProcessing: Bool, preferSpeaker: Bool,
+                                                 duckOthers: Bool = false) -> SessionConfiguration {
         var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .allowBluetoothA2DP]
         if preferSpeaker { options.insert(.defaultToSpeaker) }
+        if duckOthers { options.insert(.duckOthers) }
         return SessionConfiguration(category: .playAndRecord, mode: voiceProcessing ? .voiceChat : .default, options: options)
     }
 
     private func activateSession() throws {
         let session = AVAudioSession.sharedInstance()
-        let config = Self.sessionConfiguration(voiceProcessing: voiceProcessingEnabled, preferSpeaker: preferSpeaker)
+        let config = Self.sessionConfiguration(voiceProcessing: voiceProcessingEnabled, preferSpeaker: preferSpeaker,
+                                               duckOthers: duckOtherAudio)
         try session.setCategory(config.category, mode: config.mode, options: config.options)
         try? session.setPreferredSampleRate(48_000)
         try? session.setPreferredIOBufferDuration(0.02)

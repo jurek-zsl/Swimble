@@ -109,6 +109,7 @@ final class IOSSettingsTests: XCTestCase {
         s.outputVolume = 0.5
         s.preferSpeaker = false
         s.voiceProcessingEnabled = false
+        s.duckOtherAudio = true
         s.apply(to: store)
         XCTAssertEqual(engine.transmitMode, .continuous)
         XCTAssertEqual(engine.vadThresholdDb, -20)
@@ -116,5 +117,6 @@ final class IOSSettingsTests: XCTestCase {
         XCTAssertEqual(engine.outputVolume, 0.5)
         XCTAssertFalse(engine.preferSpeaker)
         XCTAssertFalse(engine.voiceProcessingEnabled)
+        XCTAssertTrue(engine.duckOtherAudio)
     }
 }

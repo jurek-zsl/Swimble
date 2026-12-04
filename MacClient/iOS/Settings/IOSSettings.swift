@@ -167,6 +167,7 @@ final class IOSSettings: StoreSettings {
         var voiceProcessingEnabled: Bool
         var outputVolume: Float
         var preferSpeaker: Bool
+        var duckOtherAudio: Bool
         var forceTCP: Bool
         var userSort: UserSortMode
         var filterHidesEmptyChannels: Bool
@@ -175,7 +176,7 @@ final class IOSSettings: StoreSettings {
     var applySignature: ApplySignature {
         ApplySignature(transmitMode: transmitMode, vadThresholdDb: vadThresholdDb, micGain: micGain,
                        voiceProcessingEnabled: voiceProcessingEnabled, outputVolume: outputVolume,
-                       preferSpeaker: preferSpeaker, forceTCP: forceTCP, userSort: userSort,
+                       preferSpeaker: preferSpeaker, duckOtherAudio: duckOtherAudio, forceTCP: forceTCP, userSort: userSort,
                        filterHidesEmptyChannels: filterHidesEmptyChannels)
     }
 
@@ -208,6 +209,7 @@ final class IOSSettings: StoreSettings {
             engine.outputVolume = outputVolume
             engine.voiceProcessingEnabled = voiceProcessingEnabled
             engine.preferSpeaker = preferSpeaker
+            engine.duckOtherAudio = duckOtherAudio
         }
         store.client?.configureNetwork(forceTcp: forceTCP, hideOs: false,
                                        osVersion: ProcessInfo.processInfo.operatingSystemVersionString)

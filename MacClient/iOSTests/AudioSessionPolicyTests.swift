@@ -162,4 +162,10 @@ final class AudioSessionPolicyTests: XCTestCase {
         XCTAssertEqual(speaker.mode, .default)
         XCTAssertEqual(speaker.options, [.allowBluetoothHFP, .allowBluetoothA2DP, .defaultToSpeaker])
     }
+
+    func testSessionConfigurationDucksOthersOnlyWhenAsked() {
+        XCTAssertFalse(IOSAudioEngine.sessionConfiguration(voiceProcessing: true, preferSpeaker: true).options.contains(.duckOthers))
+        let ducked = IOSAudioEngine.sessionConfiguration(voiceProcessing: true, preferSpeaker: false, duckOthers: true)
+        XCTAssertEqual(ducked.options, [.allowBluetoothHFP, .allowBluetoothA2DP, .duckOthers])
+    }
 }
