@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/swimble-banner/Swimble-Banner.png" alt="Swimble — Mumble voice chat. Native to macOS." width="700"/>
+  <img src="assets/swimble-banner/Swimble-Banner.png" alt="Swimble — Mumble voice chat. Native to Mac, iPhone and iPad." width="700"/>
 </p>
 
-**Swimble** is a native macOS client for standard Mumble voice servers. SwiftUI provides the interface and audio hardware integration; Rust implements the Mumble protocol, encrypted voice transport, Opus processing, and playback buffering.
+**Swimble** is a native macOS, iOS and iPadOS client for standard Mumble voice servers. SwiftUI provides the interface and audio hardware integration; Rust implements the Mumble protocol, encrypted voice transport, Opus processing, and playback buffering.
 
 [Download](https://github.com/jurek-zsl/Swimble/releases/latest) · [Screenshots & Video](MEDIA.md) · [Release history](https://github.com/jurek-zsl/Swimble/releases) · [Report an issue](https://github.com/jurek-zsl/Swimble/issues) · [Contributor to-do list](#contributing-and-to-do-list)
 
@@ -15,6 +15,25 @@
 Download the DMG, open it, and drag **Swimble** to **Applications**. The installer includes Opus, its license, a background image, and an Applications shortcut. Homebrew is not required to run the application.
 
 Published builds (1.3.1 and later) are signed with a Developer ID and notarized by Apple, with the ticket stapled, so they open without Gatekeeper warnings. Each release includes a SHA-256 checksum. Signing and notarization are described in the [release instructions](scripts/RELEASING.md).
+
+## Swimble for iPhone and iPad (beta)
+
+An iOS and iPadOS 26 app built from the same SwiftUI and Rust core, for talking on the go. It is a beta and connects to one server at a time.
+
+- Server list, public directory and `mumble://` links; channel tree with per-user volume; mute, deafen, push-to-talk and voice activation.
+- Background audio with call, Siri and route-change handling; text chat; notifications and icon badge.
+- Certificate generate, import and export (`.p12`), so a registered account on your Mac follows you to your phone.
+
+**Install:** download `Swimble-<version>-ios-unsigned.ipa` from the [latest release](https://github.com/jurek-zsl/Swimble/releases/latest). The IPA is unsigned, so install it with a sideloader such as SideStore or LiveContainer, which re-signs it with your own Apple ID. TestFlight is planned.
+
+**Build it yourself:**
+
+```sh
+./scripts/build_ios.sh unsigned                                          # sideloadable IPA
+SWIMBLE_TEAM_ID=<your Apple team ID> ./scripts/build_ios.sh testflight   # or: adhoc
+```
+
+See [scripts/RELEASING.md](scripts/RELEASING.md) for the release steps and [docs/ios-device-checklist.md](docs/ios-device-checklist.md) for the manual device checks. The iOS build is not part of CI.
 
 ## Capabilities
 
@@ -214,17 +233,6 @@ GitHub Actions runs protocol integration checks on Linux and Swift regression ch
 ```sh
 ./scripts/build_release.sh
 ```
-
-## iOS and iPadOS
-
-Swimble also builds as an iPhone and iPad app (target `SwimbleMobile`, iOS 26+) for talking on the go: server list and `mumble://` links, channel tree, mute/deafen, push-to-talk or voice activation, background audio, text chat, per-user volume, notifications, and certificate import/export. It connects to one server at a time. It is a beta: the GitHub release carries an unsigned IPA that you install with a sideloader such as SideStore or LiveContainer (they re-sign it with your own Apple ID). TestFlight is planned.
-
-```sh
-./scripts/build_ios.sh unsigned                                          # sideloadable IPA
-SWIMBLE_TEAM_ID=<your Apple team ID> ./scripts/build_ios.sh testflight   # or: adhoc
-```
-
-See [scripts/RELEASING.md](scripts/RELEASING.md) for the release steps and [docs/ios-device-checklist.md](docs/ios-device-checklist.md) for the manual device checks. The iOS build is not part of CI.
 
 ## Architecture
 
