@@ -646,6 +646,29 @@ final class OverlayHostingView<Content: View>: NSHostingView<Content> {
     }
 }
 
+final class FloatingOverlayPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    convenience init(contentRect: NSRect) {
+        self.init(
+            contentRect: contentRect,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        // The game can use an elevated window in another application's full-screen Space.
+        level = .statusBar
+        collectionBehavior = [.canJoinAllApplications, .canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        hidesOnDeactivate = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isMovableByWindowBackground = true
+        isReleasedWhenClosed = false
+    }
+}
+
 /// Window controller managing the always-on-top floating game overlay panel.
 @MainActor
 public final class FloatingOverlayManager: ObservableObject {
@@ -698,22 +721,9 @@ public final class FloatingOverlayManager: ObservableObject {
             let initialH: CGFloat = 40
             let initialOrigin = loadInitialOrigin(width: initialW, height: initialH)
 
-            let p = NSPanel(
-                contentRect: NSRect(origin: initialOrigin, size: CGSize(width: initialW, height: initialH)),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
+            let p = FloatingOverlayPanel(
+                contentRect: NSRect(origin: initialOrigin, size: CGSize(width: initialW, height: initialH))
             )
-            p.level = .floating
-            p.isFloatingPanel = true
-            p.isOpaque = false
-            p.backgroundColor = .clear
-            p.hasShadow = true
-            p.isMovableByWindowBackground = true
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            p.hidesOnDeactivate = false
-            p.becomesKeyOnlyIfNeeded = true
-            p.isReleasedWhenClosed = false
             p.contentView = hosting
             self.panel = p
         }

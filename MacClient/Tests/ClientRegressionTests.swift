@@ -1,7 +1,23 @@
+import AppKit
 import XCTest
 @testable import Swimble
 
 final class ClientRegressionTests: XCTestCase {
+    @MainActor func testGameOverlayCanJoinFullScreenAppsWithoutTakingFocus() {
+        let panel = FloatingOverlayPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 40))
+        defer { panel.close() }
+
+        XCTAssertEqual(panel.level, .statusBar)
+        XCTAssertTrue(panel.collectionBehavior.contains([
+            .canJoinAllApplications, .canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle
+        ]))
+        XCTAssertFalse(panel.hidesOnDeactivate)
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertFalse(panel.canBecomeKey)
+        XCTAssertFalse(panel.canBecomeMain)
+        XCTAssertFalse(panel.ignoresMouseEvents)
+    }
+
     func testExternalResourcesAreStrippedBeforeHTMLImport() {
         let html = #"<p>hi</p><img src="https://evil.example/a.png"><img src='//evil.example/b.png'><link rel="stylesheet" href="https://evil.example/x.css"><div style="background:url(https://evil.example/c.png)">x</div><img src="data:image/png;base64,AAAA">"#
         let out = stripExternalResources(html)
