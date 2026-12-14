@@ -2,16 +2,12 @@
 #
 # Kept separate from rust-core's own package (and its Cargo.lock) on purpose:
 # plugins must not depend on mumble_core, and CI builds rust-core with
-# `--locked`. The sample plugins under the repository's top-level examples/
-# directory are members too, so `cargo build --manifest-path
-# rust-core/sdk/Cargo.toml --workspace` builds the SDK and every Rust sample.
+# `--locked`.
 [workspace]
 resolver = "2"
 members = [
     "swimble-plugin-sys",
     "swimble-plugin",
-    "../../examples/chat-tools",
-    "../../examples/soundboard",
 ]
 
 [workspace.package]

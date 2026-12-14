@@ -28,8 +28,6 @@ export_swimble_plugin!(Hello);
 ```
 
 Build the crate as `crate-type = ["cdylib"]` and keep `panic = "unwind"`.
-See `examples/chat-tools` and `examples/soundboard`, and package with
-`scripts/package_plugin_example.sh`.
 
 ```sh
 cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace

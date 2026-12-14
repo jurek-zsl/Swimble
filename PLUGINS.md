@@ -8,7 +8,7 @@ This guide is for plugin authors. Contents:
 2. [Mumble compatibility](#2-mumble-compatibility)
 3. [Swimble Extension ABI v1](#3-swimble-extension-abi-v1)
 4. [The manifest `<swimble>` block](#4-the-manifest-swimble-block)
-5. [Rust SDK and samples](#5-rust-sdk-and-samples)
+5. [Rust SDK](#5-rust-sdk)
 6. [Recipe: one universal `.mumble_plugin`](#6-recipe-one-universal-mumble_plugin)
 
 Reference files:
@@ -19,7 +19,6 @@ Reference files:
 | [`rust-core/include/sui-1.md`](rust-core/include/sui-1.md) | The `sui/1` declarative UI schema. |
 | [`rust-core/native/MumblePlugin.h`](rust-core/native/MumblePlugin.h) | Mumble's plugin header (API 1.0/1.2), unchanged from upstream. |
 | [`rust-core/sdk/`](rust-core/sdk/README.md) | The Rust SDK (`swimble-plugin-sys`, `swimble-plugin`). |
-| [`examples/`](examples/README.md) | Three sample plugins and how to package them. |
 | [`rust-core/src/plugin_host/ARCHITECTURE.md`](rust-core/src/plugin_host/ARCHITECTURE.md) | How the host is built, for people working on Swimble itself. |
 
 ---
@@ -46,7 +45,7 @@ These properties follow from loading native code into the app. Neither Swimble n
   - **Consequence:** stop every thread, timer and callback you started in `mumble_shutdown`. Anything you leave running keeps running in a disabled plugin. By the time `on_detach` runs, host calls already return `SWIMBLE_DETACHED`, so use it only to free your own state.
   - **Global state is not reset** between disable and enable. Re-initialise it in `mumble_init`.
 - **Updating needs a restart to be clean.** Installing a new version extracts it to a new `<slug>/<version>/` folder and disables the running instance. The update keeps the user's settings, grants and enabled state, but the new library has a new hash, so the plugin does not run again until the user confirms the trust sheet for it; only then is it re-enabled from the new files. The **old image stays mapped** for the rest of the process. If you reinstall *the same version* while it is loaded, enabling it reports "restart Swimble", because the dynamic linker would hand back the old image. Tell users to restart Swimble after an update.
-- **Intel-only plugins do not load in native arm64 Swimble.** Release builds of Swimble are universal and run natively on Apple Silicon. Official Mumble for macOS up to 1.5 is x86_64-only, so many existing third-party plugins contain no arm64 code. Swimble inspects the Mach-O slices before loading and reports "Intel-only plugin cannot load in native arm64 Swimble" instead of an opaque `dlopen` error. **Ship universal binaries** (`lipo -create`, or `SWIMBLE_ARCHS="arm64 x86_64"` with the sample packaging script).
+- **Intel-only plugins do not load in native arm64 Swimble.** Release builds of Swimble are universal and run natively on Apple Silicon. Official Mumble for macOS up to 1.5 is x86_64-only, so many existing third-party plugins contain no arm64 code. Swimble inspects the Mach-O slices before loading and reports "Intel-only plugin cannot load in native arm64 Swimble" instead of an opaque `dlopen` error. **Ship universal binaries** (`lipo -create`).
 - **Safe mode.** Holding **Option** while Swimble launches skips auto-loading of enabled plugins.
 
 ---
@@ -623,7 +622,7 @@ UI is declarative JSON that Swimble renders with native SwiftUI (Liquid Glass) c
 | `status` | Window status chips. |
 | `overlay` | The floating speaker overlay; usually set through `swimble.overlay`. |
 
-Menu-like slots render only `button`, `toggle`, `menu`, `divider` and `label`. Per-connection slots are tied to a window. When you are rebound (`BINDING_CHANGED`), clear the old connection's slots and publish to the new one; `examples/hello-swimble` shows how.
+Menu-like slots render only `button`, `toggle`, `menu`, `divider` and `label`. Per-connection slots are tied to a window. When you are rebound (`BINDING_CHANGED`), clear the old connection's slots and publish to the new one.
 
 ### Threading rules
 
@@ -677,7 +676,7 @@ Paths are relative and must not escape the bundle. Mumble's installer extracts *
 
 ---
 
-## 5. Rust SDK and samples
+## 5. Rust SDK
 
 `rust-core/sdk/` is a separate Cargo workspace with its own `Cargo.lock`. It does not depend on Swimble's `mumble_core`.
 
@@ -738,39 +737,19 @@ export_swimble_plugin!(Hello);
 - The update-check exports are not emitted.
 - Capture is exposed only as `unsafe Capture::start_raw` with a raw sink, and `Video::push_pixel_buffer` is `unsafe` too.
 
-### Samples
-
-| Sample | Language | Shows |
-|---|---|---|
-| [`examples/hello-swimble`](examples/hello-swimble/hello_swimble.c) | C, one file | A tree in **every** UI slot, UI events, patches, following the binding, plain-Mumble fallback. |
-| [`examples/chat-tools`](examples/chat-tools) | Rust | `/roll`, `/shrug`, `/tableflip`, `/lenny`, `/remind` with completions, an outgoing filter expanding `:shrug:`, message cards (not displayed yet), timers, a settings schema. |
-| [`examples/soundboard`](examples/soundboard) | Rust | Generated clips through a transmitted and locally monitored audio source, named shortcuts, HUD buttons, settings. |
-
-### Build and package
+### Build
 
 ```sh
-# Test the SDK and build the Rust samples
-cargo test  --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
-cargo build --manifest-path rust-core/sdk/Cargo.toml --workspace
-
-# Build and package samples as .mumble_plugin bundles (default output: build/plugins/)
-scripts/package_plugin_example.sh chat-tools
-scripts/package_plugin_example.sh all --out /tmp/out
-SWIMBLE_ARCHS="arm64 x86_64" scripts/package_plugin_example.sh soundboard   # universal macOS dylib
+cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
 ```
 
 For your own crate:
 
 - Set `crate-type = ["cdylib"]` and depend on `swimble-plugin`.
 - On macOS, build each arch (`--target aarch64-apple-darwin` and `x86_64-apple-darwin`) and join them with `lipo -create`.
-- Zip the library with a `manifest.xml` like the one in [§4](#4-the-manifest-swimble-block). `scripts/package_plugin_example.sh` is a working template.
-
-The packaging script writes:
-
-- two entries for x86_64, `arch="x64"` and `arch="x86_64"`, naming the same library. Stock Mumble matches its build's target arch by exact string, and that string is `x64` when the compiler detects the arch but `x86_64` when the build sets `CMAKE_OSX_ARCHITECTURES` (common on macOS). Swimble treats both as synonyms;
-- an extra `arch="universal"` entry for universal builds.
-
-`rust-core/tests/sdk_samples.rs` packages every sample, installs it through the real installer, and runs it through the real plugin host (`cargo test --test sdk_samples` in `rust-core`). CI runs the SDK tests and packages all samples on Linux, and on macOS packages universal bundles and checks their architectures, manifest entries and exported symbols.
+- Zip the library with a `manifest.xml` like the one in [§4](#4-the-manifest-swimble-block). For macOS, list:
+  - two entries for x86_64, `arch="x64"` and `arch="x86_64"`, naming the same library. Stock Mumble matches its build's target arch by exact string, and that string is `x64` when the compiler detects the arch but `x86_64` when the build sets `CMAKE_OSX_ARCHITECTURES` (common on macOS). Swimble treats both as synonyms;
+  - an extra `arch="universal"` entry for universal builds.
 
 ---
 
@@ -818,6 +797,4 @@ The goal is one file that users can install in stock Mumble *or* Swimble, and th
 9. **Clean up in `mumble_shutdown`.** Stop threads, cancel timers you track, and end surfaces and streams. The plugin may be re-enabled in the same process without being reloaded.
 10. **Test both ways.**
     - In Swimble, switch the extension off in Settings ▸ Plugins: the plugin must behave exactly as in Mumble.
-    - `rust-core/tests/sdk_samples.rs` shows how to drive a bundle through the real host in a test, both attached and with the extension switched off.
 
-`examples/hello-swimble`, `chat-tools` and `soundboard` all follow this recipe. Each is a valid Mumble 1.5 plugin that logs a line, or runs its plain subset, in stock Mumble, and lights up fully in Swimble.

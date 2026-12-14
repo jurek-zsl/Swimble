@@ -18,14 +18,10 @@ jobs:
             rust-core/sdk
           cache-on-failure: true
       - run: sudo apt-get update && sudo apt-get install -y libopus-dev protobuf-compiler libssl-dev g++
-      # Plugin SDK (its own workspace and Cargo.lock) and the sample plugins:
-      # layout tests against the C headers, SDK unit tests, and release
-      # .mumble_plugin bundles of every sample. rust-core's tests/sdk_samples.rs
-      # (run below) loads the samples through the real host.
-      - name: Plugin SDK and samples
-        run: |
-          cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
-          ./scripts/package_plugin_example.sh all --out build/plugins
+      # Plugin SDK (its own workspace and Cargo.lock): layout tests against
+      # the C headers and SDK unit tests.
+      - name: Plugin SDK
+        run: cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
       - name: Start local Murmur fixture
         run: |
           docker pull mumblevoip/mumble-server:latest
@@ -74,38 +70,6 @@ jobs:
             echo "$artifact: $archs"
             [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] \
               || { echo "Missing architecture in $artifact"; exit 1; }
-          done
-      # Universal sample .mumble_plugin bundles: exercises the macOS-only
-      # packaging paths (apple --target builds, -dynamiclib for the C sample,
-      # lipo) and checks every library is universal and exports the Mumble
-      # and Swimble entry points from the Mach-O dylib.
-      - name: Package and verify universal sample plugins
-        run: |
-          set -euo pipefail
-          SWIMBLE_ARCHS="arm64 x86_64" ./scripts/package_plugin_example.sh all --out build/plugins
-          for bundle in build/plugins/*.mumble_plugin; do
-            dir="$(mktemp -d)"
-            unzip -q "$bundle" -d "$dir"
-            for arch in universal x64 x86_64 arm64; do
-              grep -q "arch=\"$arch\"" "$dir/manifest.xml" \
-                || { echo "$bundle: manifest has no arch=\"$arch\" entry"; exit 1; }
-            done
-            for lib in "$dir"/*.dylib; do
-              archs="$(lipo -archs "$lib")"
-              echo "$bundle: $(basename "$lib"): $archs"
-              [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] \
-                || { echo "Missing architecture in $lib"; exit 1; }
-              for arch in arm64 x86_64; do
-                syms="$(nm -gU -arch "$arch" "$lib")"
-                for sym in _mumble_init _mumble_getName _mumble_getAPIVersion \
-                    _mumble_registerAPIFunctions _mumble_releaseResource \
-                    _mumble_shutdown _swimble_plugin_attach _swimble_plugin_abi_version; do
-                  grep -qw -- "$sym" <<< "$syms" \
-                    || { echo "$lib ($arch) does not export $sym"; exit 1; }
-                done
-              done
-            done
-            rm -rf "$dir"
           done
       # ARCHS is passed explicitly (as build_release.sh does): with the
       # runner's Xcode the run destination otherwise yields an arm64-only app.
