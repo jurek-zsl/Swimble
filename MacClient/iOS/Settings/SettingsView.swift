@@ -66,6 +66,8 @@ struct SettingsView: View {
                         .accessibilityValue("\(Int(settings.wrappedValue.vadThresholdDb)) decibels")
                     MicLevelMeter(levelDb: engine?.inputLevelDb ?? -100,
                                   thresholdDb: settings.wrappedValue.vadThresholdDb)
+                        // The engine samples the mic level only while a meter is shown.
+                        .modifier(LevelMeteringDemand(engine: engine))
                     if engine?.isRunning != true {
                         Text("The level meter is live while you are connected to a server.")
                             .font(.footnote)
@@ -242,5 +244,30 @@ struct LicenseView: View {
         }
         .navigationTitle("Mumble License")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Holds one level-metering demand on `engine` while the view is on screen.
+/// Guarded, so a repeated `onAppear` (Form rows can get one without an
+/// `onDisappear`) never leaks a demand, and the demand follows `engine` if
+/// it changes while the view stays mounted.
+private struct LevelMeteringDemand: ViewModifier {
+    let engine: IOSAudioEngine?
+    @State private var appeared = false
+    @State private var held: IOSAudioEngine?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { appeared = true; sync() }
+            .onDisappear { appeared = false; sync() }
+            .onChange(of: engine.map { ObjectIdentifier($0) }) { sync() }
+    }
+
+    private func sync() {
+        let target = appeared ? engine : nil
+        guard target !== held else { return }
+        held?.endLevelMetering()
+        target?.beginLevelMetering()
+        held = target
     }
 }

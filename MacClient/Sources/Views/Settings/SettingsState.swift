@@ -362,6 +362,8 @@ public final class SettingsState: StoreSettings {
 
     public func apply(to store: MumbleStore) {
         ClientPreferences.shared.apply(to: store)
+        // The idle timer is a one-shot at the deadline: pick up a changed timeout.
+        store.rearmIdleTimer()
         // 1. Audio Engine updates
         store.macAudioEngine.configureFromSettings(state: self)
 

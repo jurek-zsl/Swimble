@@ -40,6 +40,13 @@ public struct AudioInputSettingsTab: View {
                         .frame(maxWidth: .infinity)
                     }
 
+                    if let problem = store.macAudioEngine.lastError ?? store.macAudioEngine.statusNote {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     Divider()
 
                     SettingsToggleRow(
@@ -106,7 +113,6 @@ public struct AudioInputSettingsTab: View {
                                     Rectangle()
                                         .fill(norm >= spkNorm ? Color.green : (norm >= silNorm ? Color.yellow : Color.red))
                                         .frame(width: max(0, norm * width))
-                                        .animation(.linear(duration: 0.05), value: norm)
                                 }
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .overlay {
@@ -115,6 +121,7 @@ public struct AudioInputSettingsTab: View {
                                 }
                             }
                             .frame(height: 18)
+                            .levelMetering(store.macAudioEngine)
 
                             // Threshold Sliders
                             HStack(spacing: 20) {

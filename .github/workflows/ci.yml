@@ -13,9 +13,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-core
+          workspaces: |
+            rust-core
+            rust-core/sdk
           cache-on-failure: true
       - run: sudo apt-get update && sudo apt-get install -y libopus-dev protobuf-compiler libssl-dev g++
+      # Plugin SDK (its own workspace and Cargo.lock): layout tests against
+      # the C headers and SDK unit tests.
+      - name: Plugin SDK
+        run: cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
       - name: Start local Murmur fixture
         run: |
           docker pull mumblevoip/mumble-server:latest
@@ -43,7 +49,9 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-core
+          workspaces: |
+            rust-core
+            rust-core/sdk
           cache-on-failure: true
       # Opus is built from source for both slices by build_opus.sh; only the
       # build tools come from Homebrew.
@@ -72,9 +80,16 @@ jobs:
             "LIBRARY_SEARCH_PATHS=$PWD/build/opus-macos26/lib $PWD/MacClient/Generated" \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             test
+      # `test` builds only the run destination's arch (arm64), so build the
+      # universal app separately with a generic destination and check that.
       - name: Verify universal app
         run: |
           set -euo pipefail
+          xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath build/ci-derived-data \
+            "LIBRARY_SEARCH_PATHS=$PWD/build/opus-macos26/lib $PWD/MacClient/Generated" \
+            build
           app="build/ci-derived-data/Build/Products/Debug/Swimble.app"
           archs="$(lipo -archs "$app/Contents/MacOS/Swimble")"
           echo "Swimble.app: $archs"

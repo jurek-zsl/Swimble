@@ -52,9 +52,10 @@ public struct UserRowView: View {
         return user.talkingState
     }
 
+    /// Fetched on demand (the first read asks the server); the row updates when it arrives.
     private var avatarImage: NSImage? {
-        guard let tex = user.texture, !tex.isEmpty else { return nil }
-        return NSImage(data: tex)
+        guard let hash = user.textureHash, let data = store.avatarData(for: user) else { return nil }
+        return AvatarImageCache.image(hash: hash, data: data)
     }
 
     @ViewBuilder
@@ -90,7 +91,7 @@ public struct UserRowView: View {
     }
 
     @ViewBuilder
-    private func commentPopoverContent(comment: String) -> some View {
+    private var commentPopoverContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 if let avatar = avatarImage {
@@ -128,7 +129,8 @@ public struct UserRowView: View {
             Divider()
 
             ScrollView(.vertical, showsIndicators: true) {
-                RichDescriptionView(rawHtml: comment, accentTint: store.accentTint)
+                LazyRichDescriptionView(rawHtml: store.comment(for: user), accentTint: store.accentTint,
+                                        retry: { _ = store.comment(for: user) })
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -139,16 +141,20 @@ public struct UserRowView: View {
     }
 
     @ViewBuilder
-    private func commentButtonView(comment: String) -> some View {
+    private var commentButtonView: some View {
+        // Decided once the comment was fetched (opening the popover fetches it).
+        let hasImages = store.cachedComment(for: user).map(containsImages) ?? false
         Button(action: { showCommentPopover.toggle() }) {
-            Image(systemName: containsImages(comment) ? "photo.badge.bubble.fill" : "text.bubble.fill")
+            Image(systemName: hasImages ? "photo.badge.bubble.fill" : "text.bubble.fill")
                 .font(.caption2)
-                .foregroundStyle(containsImages(comment) ? store.accentTint : Color.blue.opacity(0.85))
+                .foregroundStyle(hasImages ? store.accentTint : Color.blue.opacity(0.85))
         }
         .buttonStyle(.plain)
-        .help(containsImages(comment) ? "View Comment & Images" : "Comment: \(comment)")
-        .popover(isPresented: $showCommentPopover, arrowEdge: .trailing) {
-            commentPopoverContent(comment: comment)
+        .help(hasImages ? "View Comment & Images" : "View Comment")
+        .onDemandPopover(isPresented: $showCommentPopover,
+                         text: showCommentPopover ? store.comment(for: user) : nil,
+                         arrowEdge: .trailing) {
+            commentPopoverContent
         }
     }
 
@@ -237,9 +243,12 @@ public struct UserRowView: View {
 
             Spacer()
 
-            if let comment = user.comment, !comment.isEmpty {
-                commentButtonView(comment: comment)
+            if user.commentHash != nil {
+                commentButtonView
             }
+
+            // Plugin badges/icons for this user (`user_decoration` slot).
+            PluginDecorationsView(slot: "user_decoration", store: store, target: user.sessionId)
 
             statusBadgesView
         }
@@ -299,7 +308,7 @@ public struct UserRowView: View {
 
                 Divider()
 
-                if let comment = user.comment, !comment.isEmpty {
+                if user.commentHash != nil {
                     Button("View Comment & Images...") {
                         showCommentPopover = true
                     }
@@ -311,7 +320,7 @@ public struct UserRowView: View {
                     }
                 }
 
-                if (user.comment != nil && !user.comment!.isEmpty) || avatarImage != nil {
+                if user.commentHash != nil || avatarImage != nil {
                     Divider()
                 }
 
@@ -426,6 +435,11 @@ public struct UserRowView: View {
                     store.toggleSelfPrioritySpeaker()
                 }
             }
+
+            // Plugin items (`user_menu` slot), shared with the AppKit menu in UserContextMenuView.
+            if let context = PluginMenuProvider.userContext(store: store, session: user.sessionId) {
+                PluginMenuSlotView(slot: "user_menu", context: context)
+            }
         }
         .alert("Send Private Message to \(user.name)", isPresented: $showingPrivateMessageAlert) {
             TextField("Message", text: $privateMessageInput)
@@ -476,5 +490,19 @@ public struct UserRowView: View {
         if let pngData = rep.representation(using: .png, properties: [:]) {
             store.setAvatar(data: pngData)
         }
+    }
+}
+
+/// Decoded user avatars keyed by their texture hash, so row re-renders don't
+/// decode the image again.
+private enum AvatarImageCache {
+    nonisolated(unsafe) static let cache = NSCache<NSString, NSImage>()
+
+    static func image(hash: String, data: Data) -> NSImage? {
+        let key = hash as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let image = NSImage(data: data) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
     }
 }

@@ -11,11 +11,17 @@ public struct EditChannelDescriptionModal: View {
     @State private var selectedTab: Int = 0 // 0 = Edit, 1 = Preview
     @State private var isDropTargeted: Bool = false
     @State private var statusNotice: String? = nil
+    @State private var loadFailed = false
+    /// False until the current description arrived (it is fetched on demand), so
+    /// saving cannot wipe a description that was never loaded.
+    @State private var loaded: Bool
 
     public init(store: MumbleStore, channel: ChannelInfo) {
         self.store = store
         self.channel = channel
-        self._descriptionText = State(initialValue: channel.description)
+        let cached = store.cachedDescription(for: channel)
+        self._descriptionText = State(initialValue: cached ?? "")
+        self._loaded = State(initialValue: channel.descriptionHash == nil || cached != nil)
     }
 
     public var body: some View {
@@ -125,6 +131,12 @@ public struct EditChannelDescriptionModal: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .disabled(!loaded)
+                    .overlay {
+                        if !loaded {
+                            BlobEditorLoadingOverlay(failed: loadFailed) { loaded = true }
+                        }
+                    }
                 } else {
                     // Preview Tab
                     VStack(alignment: .leading, spacing: 8) {
@@ -166,6 +178,7 @@ public struct EditChannelDescriptionModal: View {
                     Button("Save Description") {
                         saveDescription()
                     }
+                    .disabled(!loaded)
                     .buttonStyle(.borderedProminent)
                     .tint(store.accentTint)
                     .keyboardShortcut(.defaultAction)
@@ -174,6 +187,15 @@ public struct EditChannelDescriptionModal: View {
             .padding(20)
         }
         .frame(width: 540, height: 400)
+        .task {
+            guard (try? await Task.sleep(for: .seconds(8))) != nil else { return }
+            if !loaded { loadFailed = true }
+        }
+        .onChange(of: store.channelDescription(for: channel), initial: true) { _, text in
+            guard !loaded, let text else { return }
+            descriptionText = text
+            loaded = true
+        }
     }
 
     private func addImageFromFile() {

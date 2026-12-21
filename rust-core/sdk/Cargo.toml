@@ -1,0 +1,29 @@
+# Swimble plugin SDK workspace.
+#
+# Kept separate from rust-core's own package (and its Cargo.lock) on purpose:
+# plugins must not depend on mumble_core, and CI builds rust-core with
+# `--locked`.
+[workspace]
+resolver = "2"
+members = [
+    "swimble-plugin-sys",
+    "swimble-plugin",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.82"
+
+[workspace.dependencies]
+serde_json = "1.0.154"
+swimble-plugin-sys = { path = "swimble-plugin-sys", version = "0.1.0" }
+swimble-plugin = { path = "swimble-plugin", version = "0.1.0" }
+
+[profile.release]
+# Keep panic = "unwind" (the default): every export of export_swimble_plugin!
+# catches panics so a bug in a plugin never unwinds into (or aborts) the host.
+lto = true
+codegen-units = 1
+strip = "debuginfo"

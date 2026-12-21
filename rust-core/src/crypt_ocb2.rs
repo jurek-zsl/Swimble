@@ -522,7 +522,10 @@ mod regression_tests {
             rx.decrypt(&pkts[i], &mut plain).unwrap();
         }
         assert_eq!(rx.good, 4);
-        assert_eq!(rx.lost, 1, "3 never arrived; 2 arrived late and is no longer lost");
+        assert_eq!(
+            rx.lost, 1,
+            "3 never arrived; 2 arrived late and is no longer lost"
+        );
         assert_eq!(rx.late, 1);
         assert!(rx.set_decrypt_nonce(&[9u8; 16]));
         assert_eq!(rx.resync, 1);

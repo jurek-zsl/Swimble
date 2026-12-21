@@ -123,7 +123,8 @@ public struct UserStatsModal: View {
         if bandwidth == 0 {
             return "0.0 kbit/s"
         }
-        let kbps = Double(bandwidth) / 1000.0
+        // Murmur reports bytes per second (Mumble shows bandwidth / 125).
+        let kbps = Double(bandwidth) * 8.0 / 1000.0
         return String(format: "%.1f kbit/s", kbps)
     }
 

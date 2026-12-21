@@ -152,6 +152,28 @@ public enum KeychainHelper {
         let legacy = deleteFromKeychain(account: bookmarkId.uuidString, service: legacyServiceServers)
         return current && legacy
     }
+    // MARK: Plugin secrets (swimble.settings)
+
+    /// Services plugins may use: `"Swimble Plugin <plugin_key>"` (set by the host).
+    /// Anything else (Swimble's own identity, passwords, tokens) is refused.
+    public static let pluginServicePrefix = "Swimble Plugin "
+    private static let pluginKeychainServicePrefix = "com.swimble.plugin."
+    private static func pluginKeychainService(_ service: String) -> String? {
+        guard service.hasPrefix(pluginServicePrefix), service.count > pluginServicePrefix.count else { return nil }
+        return pluginKeychainServicePrefix + service.dropFirst(pluginServicePrefix.count)
+    }
+    /// Thread-safe (Security framework); called from plugin host threads.
+    public static func pluginSecret(service: String, account: String) -> String? {
+        guard let keychainService = pluginKeychainService(service), !account.isEmpty,
+              let data = loadFromKeychain(account: account, service: keychainService) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    /// `nil` deletes. Returns success.
+    public static func setPluginSecret(service: String, account: String, value: String?) -> Bool {
+        guard let keychainService = pluginKeychainService(service), !account.isEmpty else { return false }
+        guard let value else { return deleteFromKeychain(account: account, service: keychainService) }
+        return saveToKeychain(account: account, service: keychainService, data: Data(value.utf8))
+    }
     private static func saveToKeychain(account: String, service: String, data: Data) -> Bool {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
         let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)

@@ -49,6 +49,7 @@ See [scripts/RELEASING.md](scripts/RELEASING.md) for the release steps and [docs
 | Connections | Bookmarks, public directory, DNS SRV, IPv4/IPv6 endpoints, `mumble://` links, automatic TCP fallback, forced TCP mode, and reconnect backoff. |
 | Identities | Client certificate generation and PKCS#12 import/export, certificate-based friends/local nicknames, system TLS trust, and explicit private-server fingerprint approval. |
 | macOS | Liquid Glass interface, menu bar controls, trackpad haptics, speaker overlay, global keyboard/mouse shortcuts, named whisper presets, and local command-line control. |
+| Plugins | Stock Mumble plugins (legacy positional, plugin API 1.0/1.2, `.mumble_plugin` bundles) with Mumble 1.5-compatible behavior, plus the optional Swimble Extension ABI for native settings pages, windows, menus, HUD items, chat commands, audio sources, and video surfaces. See the [plugin author guide](PLUGINS.md). |
 
 New installations have no default server. Startup connection is opt-in and uses the last successfully connected saved server. Existing bookmarks are preserved. Empty channels do not display a zero participant count.
 
@@ -80,7 +81,18 @@ Native Link reads the POSIX `/MumbleLink.<uid>` layout, including avatar positio
 
 Audio Output exposes near/far distance, far-distance volume, near-field spread, manual coordinates/heading/context, and source diagnostics. This is stereo positional rendering, without head tracking or HRTF processing.
 
-The plugin manager loads trusted native macOS legacy positional plugins and standalone positional plugins using Mumble API 1.2. General Mumble host API requests are not implemented and return an explicit error; plugins requiring those APIs cannot be used. Windows/Wine binaries and games that macOS does not permit a plugin to inspect are unsupported. Saved plugin paths are listed for explicit activation; they are not silently loaded at startup.
+The plugin host loads trusted native legacy positional plugins and modern Mumble plugins (API 1.0/1.2, including positional data); see [Plugins](#plugins). Windows/Wine binaries, Intel-only plugins in native Apple Silicon Swimble, and games that macOS does not permit a plugin to inspect are unsupported.
+
+## Plugins
+
+Swimble loads stock Mumble plugins: legacy positional plugins, the modern plugin API 1.0/1.2, and `.mumble_plugin` bundles or plain libraries. It presents itself to them as Mumble 1.5.0 with API 1.2.0.
+
+- **Installing:** use **Plugins ▸ Install Plugin…**, the Plugins settings tab, or drag a bundle onto a server window. Plugins in Mumble's own plugin folders are listed as "Found in Mumble".
+- **Trust:** each plugin must be trusted for its exact SHA-256 before it runs. Enabled plugins load at launch; hold Option while launching to skip them.
+- **Swimble Extension ABI:** plugins can optionally use it to add native settings pages, windows, menus, HUD items, chat commands and filters, audio sources, and video surfaces. The same binary keeps working in stock Mumble.
+- **Security:** plugins run in-process with Swimble's full privileges. Permission grants are a courtesy, not a sandbox.
+
+The [plugin author guide](PLUGINS.md) covers the compatibility notes, the extension ABI, and the Rust SDK.
 
 ## Shortcuts and local control
 

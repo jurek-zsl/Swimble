@@ -88,6 +88,7 @@ public struct AudioSettingsPopover: View {
                             }
                         }
                         .frame(height: 8)
+                        .levelMetering(audioEngine)
 
                         HStack {
                             Text("-80 dB")

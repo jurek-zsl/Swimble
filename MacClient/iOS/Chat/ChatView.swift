@@ -11,13 +11,14 @@ struct ChatView: View {
     /// Identifies this chat view to the visibility tracker.
     @State private var viewID = UUID()
 
-    private var lastIndex: Int? { store.chatMessages.indices.last }
+    private var lastId: UInt64? { store.chatEntries.last?.id }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(store.chatMessages.enumerated()), id: \.offset) { index, message in
+                    ForEach(store.chatEntries) { entry in
+                        let message = entry.message
                         let kind = ChatMessageKind(message, mySessionId: store.mySessionId)
                         ChatMessageRow(
                             message: message,
@@ -26,7 +27,7 @@ struct ChatView: View {
                             accent: store.accentTint,
                             reply: ChatTarget.reply(to: message, mySessionId: store.mySessionId)
                                 .map { target in { composer.reply(to: target) } })
-                        .id(index)
+                        .id(entry.id)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -41,13 +42,13 @@ struct ChatView: View {
                 }
             }
             .onChange(of: store.chatMessages.count) {
-                guard let lastIndex else { return }
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(lastIndex, anchor: .bottom) }
+                guard let lastId else { return }
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(lastId, anchor: .bottom) }
             }
             .task {
                 // Images size themselves after the first layout; land on the newest message.
                 try? await Task.sleep(for: .milliseconds(150))
-                if let lastIndex { proxy.scrollTo(lastIndex, anchor: .bottom) }
+                if let lastId { proxy.scrollTo(lastId, anchor: .bottom) }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

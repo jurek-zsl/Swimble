@@ -27,6 +27,10 @@ private final class StoreEventHandler: MumbleEventHandler, @unchecked Sendable {
     func onUserStatsReceived(stats: UserStatsInfo) { store?.onUserStatsReceived(stats: stats) }
     func onConnectionError(kind: ConnectionErrorKind, message: String) { store?.onConnectionError(kind: kind, message: message) }
     func onCommandFailed(command: String, reason: String) { store?.onCommandFailed(command: command, reason: reason) }
+    func onUserTextureChanged(sessionId: UInt32) { store?.onUserTextureChanged(sessionId: sessionId) }
+    func onUserCommentChanged(sessionId: UInt32) { store?.onUserCommentChanged(sessionId: sessionId) }
+    func onChannelDescriptionChanged(channelId: UInt32) { store?.onChannelDescriptionChanged(channelId: channelId) }
+    func onLocalTransmissionChanged(transmitting: Bool) { store?.onLocalTransmissionChanged(transmitting: transmitting) }
 }
 
 /// Identifies the current connection attempt/session. Callbacks capture the value
@@ -82,7 +86,9 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public let recorder = AudioRecorder()
 
     // Connection & Networking State
-    public var connectionStatus: ConnectionStatus = .disconnected
+    public var connectionStatus: ConnectionStatus = .disconnected {
+        didSet { if connectionStatus != oldValue { updateStatusTimers() } }
+    }
     public var tcpPingMs: Float = 0.0
     public var udpPingMs: Float = 0.0
     public var usingUdpTunnel: Bool = false
@@ -96,26 +102,133 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var aclChannelId: UInt32?
     private var requestedPermissions: Set<UInt32> = []
 
-    public func isListening(to id: UInt32) -> Bool { users.first { $0.sessionId == mySessionId }?.listeningChannels.contains(id) == true }
+    public func isListening(to id: UInt32) -> Bool { myListeningChannels.contains(id) }
     public func displayName(_ user: UserInfo) -> String { ClientPreferences.shared.displayName(user) }
     // Channel & User Tree
     public var channels: [ChannelInfo] = []
     public var channelTree: [ChannelTreeNode] = []
     private var channelUserCounts: [UInt32: Int] = [:]
     public var previouslyLockedChannelIds: Set<UInt32> = []
-    public var users: [UserInfo] = []
+    public var users: [UserInfo] = [] {
+        didSet { refreshSelfState() }
+    }
     public var selectedChannelId: UInt32? = nil
-    public var mySessionId: UInt32? = nil
+    public var mySessionId: UInt32? = nil {
+        didSet { refreshSelfState() }
+    }
+    /// Our own channel and listened channels, cached from `users`/`mySessionId` and only
+    /// written when they change, so views reading them don't depend on every `users` write
+    /// (talk state, other users' updates).
+    public private(set) var myChannelId: UInt32? = nil
+    public private(set) var myListeningChannels: Set<UInt32> = []
+
+    private func refreshSelfState() {
+        let me = mySessionId.flatMap { myId in users.first(where: { $0.sessionId == myId }) }
+        let channelId = me?.channelId
+        if channelId != myChannelId { myChannelId = channelId }
+        let listening = Set(me?.listeningChannels ?? [])
+        if listening != myListeningChannels { myListeningChannels = listening }
+    }
     public var pendingTargetChannelPath: [String]? = nil
+
+    // Avatars, comments and channel descriptions: like Mumble, only fetched for what a
+    // view actually shows. Each cache is observed on its own, so content arriving for
+    // one row only updates the views reading it.
+    public let avatars = BlobCache<UInt32, Data>()
+    public let comments = BlobCache<UInt32, String>()
+    public let descriptions = BlobCache<UInt32, String>()
+
+    /// The avatar bytes of `user`, or `nil` while they are not here yet (the first
+    /// call asks the server for them).
+    public func avatarData(for user: UserInfo) -> Data? {
+        avatars.value(for: user.sessionId, hash: user.textureHash, fetch: fetchAvatar)
+    }
+
+    /// The comment HTML of `user`, or `nil` while it is not here yet (the first call
+    /// asks the server for it). `user.commentHash != nil` tells whether there is one.
+    public func comment(for user: UserInfo) -> String? {
+        comments.value(for: user.sessionId, hash: user.commentHash, fetch: fetchComment)
+    }
+
+    /// The description HTML of `channel`, or `nil` while it is not here yet (the first
+    /// call asks the server for it). `channel.descriptionHash != nil` tells whether
+    /// there is one.
+    public func channelDescription(for channel: ChannelInfo) -> String? {
+        descriptions.value(for: channel.id, hash: channel.descriptionHash, fetch: fetchDescription)
+    }
+
+    /// The description of `channel` if it was already fetched; never asks the server.
+    public func cachedDescription(for channel: ChannelInfo) -> String? {
+        descriptions.cachedValue(for: channel.id, hash: channel.descriptionHash)
+    }
+
+    /// The comment of `user` if it was already fetched; never asks the server.
+    public func cachedComment(for user: UserInfo) -> String? {
+        comments.cachedValue(for: user.sessionId, hash: user.commentHash)
+    }
+
+    private var fetchAvatar: BlobCache<UInt32, Data>.Fetch {
+        { [weak self] session in
+            guard let self, let client = self.client,
+                  let hash = self.users.first(where: { $0.sessionId == session })?.textureHash else { return (nil, nil) }
+            return (hash, client.userTexture(sessionId: session))
+        }
+    }
+
+    private var fetchComment: BlobCache<UInt32, String>.Fetch {
+        { [weak self] session in
+            guard let self, let client = self.client,
+                  let hash = self.users.first(where: { $0.sessionId == session })?.commentHash else { return (nil, nil) }
+            return (hash, client.userComment(sessionId: session))
+        }
+    }
+
+    private var fetchDescription: BlobCache<UInt32, String>.Fetch {
+        { [weak self] channelId in
+            guard let self, let client = self.client,
+                  let hash = self.channels.first(where: { $0.id == channelId })?.descriptionHash else { return (nil, nil) }
+            return (hash, client.channelDescription(channelId: channelId))
+        }
+    }
 
     // Chat Activity Stream
     public var chatMessages: [ChatMessage] = [] {
         didSet {
+            syncChatIds()
             let requested = Self.platform.settings.maxChatBlockCount
             let limit = requested > 0 ? min(requested, 10000) : 10000
             if chatMessages.count > limit { chatMessages.removeFirst(chatMessages.count - limit) }
+            syncChatIds()
         }
     }
+    /// Stable identity for each `chatMessages` entry (same indices), so list rows
+    /// keep their identity when old messages are trimmed from the front.
+    @ObservationIgnored private var chatIds: [UInt64] = []
+    @ObservationIgnored private var nextChatId: UInt64 = 0
+    /// `chatMessages` paired with stable ids, for `ForEach`. Reading it tracks `chatMessages`.
+    public var chatEntries: ChatEntries { ChatEntries(ids: chatIds, messages: chatMessages) }
+
+    /// Messages are only appended at the end and removed from the front (or edited in
+    /// place, which keeps the count), so new messages get fresh ids at the end and
+    /// removed ones drop their ids from the front. Idempotent.
+    private func syncChatIds() {
+        if chatIds.count < chatMessages.count {
+            for _ in chatIds.count..<chatMessages.count {
+                nextChatId &+= 1
+                chatIds.append(nextChatId)
+            }
+        } else if chatIds.count > chatMessages.count {
+            chatIds.removeFirst(chatIds.count - chatMessages.count)
+        }
+    }
+    /// Plugin message cards (`swimble.chat` `post_card`) by the timestamp of
+    /// their placeholder line in `chatMessages`.
+    public var pluginChatCards: [UInt64: PluginChatCard] = [:]
+    private var lastPluginLineTimestamp: UInt64 = 0
+    /// Rust reports the text it actually sent, after the outgoing plugin
+    /// filters (which may rewrite or drop it), through `onChatMessage` with
+    /// our own session as sender, so the composed text is not echoed locally.
+    static let rustReportsSentChat = true
     public var unreadMessageCount = 0
     public var chatVisible = false
     public func markChatRead() {
@@ -156,6 +269,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var serverPingFailed: [String: Bool] = [:]
     public var isPingingServers: Bool = false
     private var backgroundPingTimer: Timer? = nil
+    /// Set by `shutdown()`: no status timer is armed again afterwards.
+    private var isShutDown = false
 
     // Server Connection Information
     public var connectionInfo: ServerConnectionInfo? = nil
@@ -174,6 +289,10 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     // Ignored Users for Chat
     public var ignoredTextMessageUsers: Set<UInt32> = []
     nonisolated let connectionEpoch = ConnectionEpoch()
+    /// Rust's local capture-gate edges, forwarded to the audio engine (which
+    /// owns `isTransmitting`); not tied to a connection epoch, since local
+    /// previews transmit while disconnected.
+    nonisolated let transmissionEdges = TransmissionEdgeGate()
     public var lastConnectionError: String? = nil
     private var lastCommandFailureLog = Date.distantPast
 
@@ -193,11 +312,6 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public var autoReconnectOnLaunch: Bool {
         get { Self.platform.settings.autoConnectLastUsedServer }
         set { Self.platform.settings.autoConnectLastUsedServer = newValue; Self.platform.settings.saveToUserDefaults() }
-    }
-
-    public var myChannelId: UInt32? {
-        guard let myId = mySessionId, let me = users.first(where: { $0.sessionId == myId }) else { return nil }
-        return me.channelId
     }
 
     // System Event & Channel Move Tracking
@@ -289,12 +403,18 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         // 3. Initialize Audio Engine & Global PTT
         let audioEngine = Self.platform.makeAudioEngine(client: client)
         self.audioEngine = audioEngine
+        audioEngine.onStatusMessage = { [weak self] message in
+            self?.logSystemMessage(message, icon: "exclamationmark.triangle.fill")
+        }
+        audioEngine.bindTransmissionEdges(transmissionEdges)
         audioEngine.onTransmissionChanged = { [weak self] transmitting in
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 if let myId = self.mySessionId, let idx = self.users.firstIndex(where: { $0.sessionId == myId }) {
+                    let state: TalkingState = transmitting ? (self.isWhispering ? .whisper : .talking) : .passive
+                    guard self.users[idx].isTalking != transmitting || self.users[idx].talkingState != state else { return }
                     self.users[idx].isTalking = transmitting
-                    self.users[idx].talkingState = transmitting ? (self.isWhispering ? .whisper : .talking) : .passive
+                    self.users[idx].talkingState = state
                     self.updateTreeUser(self.users[idx])
                 }
             }
@@ -380,6 +500,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         // New session boundary: drop the previous session's IDs and ignore its late callbacks.
         connectionEpoch.bump()
         resetSessionScopedState()
+        client.setPluginConnectionTitle(title: bookmark.name)
 
         client.connect(
             host: bookmark.host,
@@ -397,6 +518,9 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     /// Numeric session/channel IDs only mean something inside one connection, so every
     /// map keyed by them is dropped at a session boundary (a new server reuses the IDs).
     private func resetSessionScopedState() {
+        avatars.removeAll()
+        comments.removeAll()
+        descriptions.removeAll()
         userVolumes.removeAll()
         userLocalMutes.removeAll()
         ignoredTextMessageUsers.removeAll()
@@ -416,6 +540,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     }
 
     public func shutdown() {
+        isShutDown = true
         backgroundPingTimer?.invalidate(); backgroundPingTimer = nil
         idleTimer?.invalidate(); idleTimer = nil
         disconnect()
@@ -449,6 +574,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         self.lastKnownMyChannelId = nil
         self.pendingTargetChannelPath = nil
         pingAllBookmarks()
+        Self.platform.pluginConnectionChanged(store: self)
     }
 
     // MARK: - User Stats
@@ -563,7 +689,10 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
     public func sendChatMessage(channelId: UInt32?, message: String) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let targetId = channelId ?? selectedChannelId ?? 0
+        // `/name args` lines matching a plugin command never reach the server.
+        if Self.platform.runPluginChatCommand(store: self, channel: Int32(clamping: targetId), line: message) { return }
         client.sendChatMessage(channelId: targetId, message: message)
+        guard !Self.rustReportsSentChat else { return }
 
         // Append locally for immediate feedback
         let localMsg = ChatMessage(
@@ -595,6 +724,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         if !muted { self.isSelfDeafened = false }
         applyLocalMuteGate()
         client.setSelfMute(muted: muted)
+        pushSelfStateToPlugins()
         Self.platform.dispatchEvent(
             eventName: "You muted/deafened yourself",
             detail: muted ? "You are now muted." : "You are now unmuted.",
@@ -625,6 +755,12 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             detail: deafened ? "You are now deafened." : "You are now undeafened.",
             store: self
         )
+        pushSelfStateToPlugins()
+    }
+
+    /// Plugins see one global self mute/deaf: the focused window's.
+    private func pushSelfStateToPlugins() {
+        Self.platform.pluginSelfStateChanged(store: self)
     }
 
     public func toggleSelfMute() {
@@ -662,6 +798,32 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         userLocalMutes[sessionId] = muted
         let effectiveVol: Float = muted ? 0.0 : (userVolumes[sessionId] ?? 1.0)
         client.setUserLocalVolume(sessionId: sessionId, volumeMultiplier: effectiveVol)
+        Self.platform.pluginLocalMuteChanged(store: self, session: sessionId, muted: muted)
+    }
+
+    // MARK: - Plugin Chat Lines & Cards
+
+    /// A unique, increasing timestamp so plugin cards can be found by their line.
+    private func nextPluginLineTimestamp() -> UInt64 {
+        let now = UInt64(Date().timeIntervalSince1970 * 1000)
+        lastPluginLineTimestamp = max(now, lastPluginLineTimestamp + 1)
+        return lastPluginLineTimestamp
+    }
+
+    /// A plugin line in this window's chat (Mumble API `log`, server-action attribution).
+    @discardableResult
+    public func appendPluginChatLine(pluginName: String, html: String) -> UInt64 {
+        let timestamp = nextPluginLineTimestamp()
+        chatMessages.append(ChatMessage(senderSession: 0, senderName: pluginName, channelId: selectedChannelId ?? myChannelId,
+                                        recipientSession: nil, htmlBody: html, timestamp: timestamp))
+        return timestamp
+    }
+
+    /// A local-only plugin card; the chat shows its title until a renderer looks it up by timestamp.
+    public func appendPluginChatCard(_ card: PluginChatCard) {
+        let timestamp = appendPluginChatLine(pluginName: card.pluginName, html: (card.title ?? "Message card").htmlEscapedForPlugins)
+        pluginChatCards[timestamp] = card
+        if pluginChatCards.count > 200, let oldest = pluginChatCards.keys.min() { pluginChatCards.removeValue(forKey: oldest) }
     }
 
     // MARK: - Channel & User Administration Actions
@@ -708,7 +870,10 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
 
     public func sendUserMessage(sessionId: UInt32, message: String) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        // Plugin commands are not offered here: the command event has no
+        // session target, so a reply would go to the channel, not the PM.
         client.sendUserMessage(sessionId: sessionId, message: message)
+        guard !Self.rustReportsSentChat else { return }
         let localMsg = ChatMessage(
             senderSession: mySessionId ?? 0,
             senderName: activeBookmark?.username ?? "Me",
@@ -987,14 +1152,28 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         }
     }
 
+    /// Re-pings the bookmarks every 25 s. The pings are only used while disconnected, so
+    /// the timer only exists then (armed and disarmed from `connectionStatus` changes).
     private func startBackgroundPingTimer() {
-        self.backgroundPingTimer?.invalidate()
-        self.backgroundPingTimer = Timer.scheduledTimer(withTimeInterval: 25.0, repeats: true) { [weak self] _ in
+        guard connectionStatus == .disconnected, !isShutDown else {
+            backgroundPingTimer?.invalidate(); backgroundPingTimer = nil
+            return
+        }
+        guard backgroundPingTimer == nil else { return }
+        let timer = Timer.scheduledTimer(withTimeInterval: 25.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self = self, self.connectionStatus == .disconnected, !self.bookmarks.isEmpty else { return }
                 self.pingAllBookmarks()
             }
         }
+        timer.tolerance = 2.5
+        backgroundPingTimer = timer
+    }
+
+    /// Timers that only run in some connection states.
+    private func updateStatusTimers() {
+        startBackgroundPingTimer()
+        rearmIdleTimer()
     }
 
     // MARK: - Server Access Tokens Management
@@ -1221,16 +1400,36 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 setSelfDeaf(preIdleDeafened)
             }
             idleActionTriggered = false
+            rearmIdleTimer()
         }
     }
 
     public func startIdleMonitor() {
-        idleTimer?.invalidate()
-        idleTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.checkIdleTimeout()
+        rearmIdleTimer()
+    }
+
+    /// One-shot timer at the idle deadline (`lastActivityDate` + timeout), armed only while
+    /// connected with a timeout set and the idle action not yet taken. Activity just moves the
+    /// deadline: a timer that fires before the new deadline re-arms itself. Re-armed on
+    /// connection status changes, when the idle action is undone, and when settings are applied.
+    public func rearmIdleTimer() {
+        idleTimer?.invalidate(); idleTimer = nil
+        guard !isShutDown, connectionStatus == .connected, !idleActionTriggered else { return }
+        let timeoutMinutes = Self.platform.settings.idleActionTimeoutMinutes
+        guard timeoutMinutes > 0 else { return }
+        let deadline = lastActivityDate.addingTimeInterval(Double(timeoutMinutes * 60))
+        let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.idleTimer = nil
+                self.checkIdleTimeout()
+                self.rearmIdleTimer()
             }
         }
+        // The old 10 s poll acted up to 10 s after the deadline.
+        timer.tolerance = 5
+        RunLoop.main.add(timer, forMode: .default)
+        idleTimer = timer
     }
 
     private func checkIdleTimeout() {
@@ -1284,6 +1483,8 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 self.connect(bookmark: bm, isRetry: true)
             }
         }
+        // The delay already carries up to 1 s of random jitter.
+        reconnectTimer?.tolerance = 0.5
     }
 
     public func updateDockBadge() {
@@ -1332,6 +1533,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                     self.audioEngine.isMuted = self.isSelfMuted || self.isSelfDeafened
                 }
                 self.syncAccessTokensToClient()
+                Self.platform.pluginConnectionChanged(store: self)
                 Self.platform.dispatchEvent(
                     eventName: "Connected",
                     detail: "Connected to \(self.activeBookmark?.name ?? "Server")",
@@ -1350,6 +1552,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
                 self.mySessionId = nil
                 self.resetSessionScopedState()
                 self.previouslyLockedChannelIds.removeAll()
+                Self.platform.pluginConnectionChanged(store: self)
                 Self.platform.dispatchEvent(
                     eventName: "Disconnected",
                     detail: "Disconnected from server",
@@ -1554,6 +1757,7 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         Task { @MainActor [weak self] in
             guard let self = self, epoch == self.connectionEpoch.value else { return }
             if let idx = self.users.firstIndex(where: { $0.sessionId == sessionId }) {
+                guard self.users[idx].isTalking != isTalking || self.users[idx].talkingState != talkingState else { return }
                 let wasWhispering = self.users[idx].talkingState == .whisper
                 self.users[idx].isTalking = isTalking
                 self.users[idx].talkingState = talkingState
@@ -1571,13 +1775,20 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         Task { @MainActor [weak self] in
             guard let self = self, epoch == self.connectionEpoch.value else { return }
             if self.ignoredTextMessageUsers.contains(message.senderSession) { return }
-            if message.senderSession == self.mySessionId {
+            if !Self.rustReportsSentChat, message.senderSession == self.mySessionId {
                 if let last = self.chatMessages.last,
                    last.senderSession == message.senderSession && last.htmlBody == message.htmlBody {
                     return
                 }
             }
             self.chatMessages.append(message)
+            // The server's own CELT warning reads as if Swimble were broken;
+            // explain what it means for this client right under it.
+            if message.senderSession == 0, message.htmlBody.contains("support the CELT codec") {
+                self.logSystemMessage("Swimble uses the Opus codec, the standard in current Mumble clients. "
+                    + "Only people whose clients send the old CELT codec can't be heard, and can't hear you; "
+                    + "everyone using Opus is unaffected.")
+            }
             if message.senderSession != 0 && message.senderSession != self.mySessionId {
                 if self.chatVisible && Self.platform.isAppActive && Self.platform.pttFocusedStore === self { self.unreadMessageCount = 0 }
                 else { self.unreadMessageCount += 1 }
@@ -1617,9 +1828,11 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         let epoch = connectionEpoch.value
         Task { @MainActor [weak self] in
             guard let self = self, epoch == self.connectionEpoch.value else { return }
-            self.tcpPingMs = tcpMs
-            self.udpPingMs = udpMs
-            self.usingUdpTunnel = usingUdpTunnel
+            // Observation notifies on every write; only write what changed (UDP replies keep
+            // the TCP value, so views showing only that one are not invalidated by them).
+            if self.tcpPingMs != tcpMs { self.tcpPingMs = tcpMs }
+            if self.udpPingMs != udpMs { self.udpPingMs = udpMs }
+            if self.usingUdpTunnel != usingUdpTunnel { self.usingUdpTunnel = usingUdpTunnel }
         }
     }
 
@@ -1627,28 +1840,15 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
         let epoch = connectionEpoch.value
         Task { @MainActor [weak self] in
             guard let self = self, epoch == self.connectionEpoch.value else { return }
-            self.connectionInfo = info
+            if self.connectionInfo != info { self.connectionInfo = info }
             if !info.recordingAllowed && self.recorder.isRecording {
                 // The server changed its policy mid-session: stop and keep what was recorded so far.
                 let saved = self.recorder.stopRecording()
                 self.client.setRecordingState(recording: false)
                 self.logSystemMessage("Recording stopped: the server no longer allows recording." + (saved.map { " Saved \($0.lastPathComponent)." } ?? ""))
             }
-            let trimmed = info.welcomeText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                let alreadyHasWelcome = self.chatMessages.contains { $0.senderSession == 0 && $0.senderName == "Server" && $0.htmlBody.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed }
-                if !alreadyHasWelcome {
-                    let welcomeMsg = ChatMessage(
-                        senderSession: 0,
-                        senderName: "Server",
-                        channelId: nil,
-                        recipientSession: nil,
-                        htmlBody: trimmed,
-                        timestamp: UInt64(Date().timeIntervalSince1970 * 1000)
-                    )
-                    self.chatMessages.append(welcomeMsg)
-                }
-            }
+            // The welcome text itself arrives as a "Server" chat message from Rust (at
+            // ServerSync and when ServerConfig changes it); appending it here too showed it twice.
         }
     }
 
@@ -1675,6 +1875,35 @@ public final class MumbleStore: MumbleEventHandler, @unchecked Sendable {
             // The reason is also logged once by the status handler (via disconnectReason()).
             self.lastConnectionError = message
         }
+    }
+
+    nonisolated public func onUserTextureChanged(sessionId: UInt32) {
+        let epoch = connectionEpoch.value
+        Task { @MainActor [weak self] in
+            guard let self = self, epoch == self.connectionEpoch.value else { return }
+            self.avatars.contentChanged(sessionId, fetch: self.fetchAvatar)
+        }
+    }
+
+    nonisolated public func onUserCommentChanged(sessionId: UInt32) {
+        let epoch = connectionEpoch.value
+        Task { @MainActor [weak self] in
+            guard let self = self, epoch == self.connectionEpoch.value else { return }
+            self.comments.contentChanged(sessionId, fetch: self.fetchComment)
+        }
+    }
+
+    nonisolated public func onChannelDescriptionChanged(channelId: UInt32) {
+        let epoch = connectionEpoch.value
+        Task { @MainActor [weak self] in
+            guard let self = self, epoch == self.connectionEpoch.value else { return }
+            self.descriptions.contentChanged(channelId, fetch: self.fetchDescription)
+        }
+    }
+
+    /// Audio worker thread; the engine applies it on the main actor.
+    nonisolated public func onLocalTransmissionChanged(transmitting: Bool) {
+        transmissionEdges.post(transmitting)
     }
 
     nonisolated public func onCommandFailed(command: String, reason: String) {
@@ -1707,4 +1936,22 @@ extension RegisteredUser: Identifiable {
 
 extension BanEntryInfo: Identifiable {
     public var id: String { "\(ip)/\(mask)-\(hash)-\(start)" }
+}
+
+/// A chat message with a stable identity (see `MumbleStore.chatEntries`).
+public struct ChatEntry: Identifiable {
+    public let id: UInt64
+    public let message: ChatMessage
+}
+
+/// `chatMessages` paired with their stable ids, without copying either array.
+public struct ChatEntries: RandomAccessCollection {
+    let ids: [UInt64]
+    let messages: [ChatMessage]
+
+    public var startIndex: Int { 0 }
+    public var endIndex: Int { messages.count }
+    public subscript(position: Int) -> ChatEntry {
+        ChatEntry(id: ids[position], message: messages[position])
+    }
 }

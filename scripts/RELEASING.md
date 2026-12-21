@@ -63,9 +63,9 @@ never commit certificates, private keys, passwords, or API keys. A failed signin
 or notarization step fails the build rather than falling back to ad hoc signing.
 Without these variables, the output remains explicitly ad hoc signed.
 
-The app entitlement permits user-selected native positional plugins signed by
-other developers. General plugin host APIs are unavailable. Review this policy
-when changing plugin support.
+The app entitlement permits loading user-selected native plugins signed by
+other developers. Swimble hosts the Mumble plugin API and its own extension API
+(see PLUGINS.md). Review this policy when changing plugin support.
 
 ## Release verification
 

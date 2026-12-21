@@ -1,17 +1,47 @@
 import Foundation
 
-public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
-    case audioInput = "Audio Input"
-    case audioOutput = "Audio Output"
-    case userInterface = "User Interface"
-    case shortcuts = "Shortcuts"
-    case network = "Network"
-    case messages = "Messages"
-    case overlay = "Overlay"
-    case tokens = "Access Tokens"
-    case certificates = "Certificates"
+/// Settings sections. Built-in tabs plus the Plugins tab and one page per
+/// plugin that has a settings page (`swimble.settings` schema or a `settings` tree).
+public enum SettingsTab: Hashable, Identifiable, Sendable, CaseIterable {
+    case audioInput
+    case audioOutput
+    case userInterface
+    case shortcuts
+    case network
+    case messages
+    case overlay
+    case tokens
+    case certificates
+    case plugins
+    /// The settings page of the plugin with this key.
+    case pluginPage(String)
 
-    public var id: String { rawValue }
+    /// Built-in tabs (plugin pages are listed dynamically).
+    public static let allCases: [SettingsTab] = [
+        .audioInput, .audioOutput, .userInterface, .shortcuts, .network, .messages, .overlay, .tokens, .certificates, .plugins,
+    ]
+
+    public var id: String {
+        if case .pluginPage(let key) = self { return "plugin:\(key)" }
+        return rawValue
+    }
+
+    /// Display name of built-in tabs; the plugin key for plugin pages (use `title`).
+    public var rawValue: String {
+        switch self {
+        case .audioInput: return "Audio Input"
+        case .audioOutput: return "Audio Output"
+        case .userInterface: return "User Interface"
+        case .shortcuts: return "Shortcuts"
+        case .network: return "Network"
+        case .messages: return "Messages"
+        case .overlay: return "Overlay"
+        case .tokens: return "Access Tokens"
+        case .certificates: return "Certificates"
+        case .plugins: return "Plugins"
+        case .pluginPage(let key): return key
+        }
+    }
 
     public var iconName: String {
         switch self {
@@ -24,6 +54,8 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .overlay: return "pip.fill"
         case .tokens: return "key.fill"
         case .certificates: return "person.badge.shield.checkmark.fill"
+        case .plugins: return "puzzlepiece.extension.fill"
+        case .pluginPage: return "puzzlepiece.extension"
         }
     }
 

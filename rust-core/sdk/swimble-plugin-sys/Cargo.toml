@@ -1,0 +1,12 @@
+[package]
+name = "swimble-plugin-sys"
+description = "Raw #[repr(C)] bindings of the Mumble plugin API 1.2 and the Swimble Extension ABI v1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -3,18 +3,22 @@ import Foundation
 @MainActor
 final class LocalControl {
     static let shared = LocalControl()
-    private var timer: Timer?
+    private var started = false
     private(set) var status = ""
     func start() {
-        guard timer == nil else { return }
+        guard !started else { return }
+        started = true
         status = startLocalControl()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            Task { @MainActor in
-                let commands = takeLocalCommands()
-                guard let store = GlobalPTT.shared.activeStore ?? MumbleStore.activeStores.first(where: { $0.connectionStatus == .connected }) else { return }
-                for command in commands { self.execute(command, store: store) }
-            }
-        }
+        // Rust calls the listener from its socket thread whenever a command is
+        // queued (and once at registration if any are already waiting), so the
+        // queue is drained on demand instead of by a polling timer.
+        setLocalCommandListener(listener: LocalCommandRelay())
+    }
+    fileprivate func drain() {
+        let commands = takeLocalCommands()
+        guard !commands.isEmpty else { return }
+        guard let store = GlobalPTT.shared.activeStore ?? MumbleStore.activeStores.first(where: { $0.connectionStatus == .connected }) else { return }
+        for command in commands { execute(command, store: store) }
     }
     private func execute(_ command: String, store: MumbleStore) {
         switch command {
@@ -33,5 +37,11 @@ final class LocalControl {
                 if parts[0] == "listen" { store.client.setChannelListening(channelId: id, listening: !store.isListening(to: id)) }
             }
         }
+    }
+}
+
+private final class LocalCommandRelay: LocalCommandListener, Sendable {
+    func onLocalCommandsAvailable() {
+        Task { @MainActor in LocalControl.shared.drain() }
     }
 }

@@ -260,329 +260,43 @@ private class CustomPasteTextField: NSTextField {
 }
 
 /// Detail view displaying the active channel's header, rich chat stream, and compose field.
+/// Split into child views so each observes only what it shows: typing, ping updates and
+/// talk-state changes don't re-run the (potentially large) chat list.
 public struct ChatAndActivityView: View {
     @Bindable public var store: MumbleStore
     @Binding public var showConnectSheet: Bool
-    @State private var composeText: String = ""
-    @State private var showPingPopover: Bool = false
     @State private var stagedImage: NSImage? = nil
     @State private var stagedImageDimensions: String = ""
     @State private var isDropTargeted: Bool = false
     @State private var isFieldFocused: Bool = true
     @State private var pasteKeyMonitor: Any? = nil
-    @State private var showChannelDescPopover: Bool = false
-    private let bottomAnchorId = "chat_bottom_anchor"
 
     public init(store: MumbleStore, showConnectSheet: Binding<Bool>) {
         self.store = store
         self._showConnectSheet = showConnectSheet
     }
 
-    private var activeChannelName: String {
-        let cid = store.selectedChannelId ?? store.myChannelId
-        if let ch = store.channels.first(where: { $0.id == cid }) {
-            return ch.name
-        }
-        return store.activeBookmark?.name ?? "Server Activity"
-    }
-
-    private var filteredChatMessages: [ChatMessage] {
-        store.chatMessages
-    }
-
-    @ViewBuilder
-    private var chatStreamView: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if filteredChatMessages.isEmpty {
-                        VStack(spacing: 10) {
-                            Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.tertiary)
-                            Text("No messages in \(activeChannelName) yet")
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                            Text("Type a message below to start chatting.")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else {
-                        ForEach(Array(filteredChatMessages.enumerated()), id: \.offset) { index, msg in
-                            ChatMessageRow(message: msg, accentTint: store.accentTint)
-                                .id("msg_\(index)")
-                        }
-
-                        // Explicit anchor at the absolute bottom of the chat stream
-                        Color.clear
-                            .frame(height: 1)
-                            .id(bottomAnchorId)
-                    }
-                }
-                .padding(20)
-            }
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: filteredChatMessages.count) { _, _ in
-                scrollToBottom(proxy: proxy, animated: true)
-            }
-            .onChange(of: filteredChatMessages.last?.htmlBody) { _, _ in
-                scrollToBottom(proxy: proxy, animated: true)
-            }
-            .onAppear { store.chatVisible = true; store.markChatRead(); scrollToBottom(proxy: proxy, animated: false) }
-            .onDisappear { store.chatVisible = false }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.markChatRead() }
-        }
-    }
-
-    @ViewBuilder
-    private func channelDescriptionPopover(ch: ChannelInfo) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: "folder.fill")
-                    .foregroundStyle(store.accentTint)
-                Text(ch.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer()
-                Button {
-                    showChannelDescPopover = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-
-            Divider()
-
-            ScrollView(.vertical, showsIndicators: true) {
-                RichDescriptionView(rawHtml: ch.description, accentTint: store.accentTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(14)
-        .frame(minWidth: 360, idealWidth: 420, maxWidth: 520)
-        .frame(minHeight: 120, maxHeight: 460)
-        .lineLimit(nil)
-    }
-
     public var body: some View {
         VStack(spacing: 0) {
-            // Header Bar
-            HStack(spacing: 10) {
-                // Speaker or Channel icon
-                Image(systemName: store.isViewingCurrentChannel ? "speaker.wave.2.fill" : "number")
-                    .foregroundStyle(store.isViewingCurrentChannel ? Color.green : Color.secondary)
-                    .font(.title3)
-
-                // Channel Name (untruncated with high layout priority)
-                Text(activeChannelName)
-                    .font(.title3.bold())
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(10)
-                    .help(activeChannelName)
-
-                // Voice Connected Status Badge
-                if store.isViewingCurrentChannel {
-                    Text("VOICE CONNECTED")
-                        .font(.system(size: 9, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(Color.green.opacity(0.15), in: Capsule())
-                        .foregroundStyle(.green)
-                }
-
-                // Description / Image Icon placed on top
-                let cid = store.selectedChannelId ?? store.myChannelId
-                if let channelId = cid,
-                   let ch = store.channels.first(where: { $0.id == channelId }),
-                   !ch.description.isEmpty {
-                    let hasImages = containsImages(ch.description)
-                    Button(action: { showChannelDescPopover.toggle() }) {
-                        Image(systemName: hasImages ? "photo.badge.checkmark" : "info.circle")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(hasImages ? store.accentTint : Color.secondary)
-                            .padding(5)
-                            .background(Color.secondary.opacity(0.12), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(hasImages ? "View channel description & images" : "View channel description")
-                    .popover(isPresented: $showChannelDescPopover) {
-                        channelDescriptionPopover(ch: ch)
-                    }
-                }
-
-                Spacer(minLength: 16)
-
-                // Join Channel Action if viewing another channel
-                if !store.isViewingCurrentChannel, let selId = store.selectedChannelId {
-                    Button(action: {
-                        withAnimation {
-                            store.joinChannel(channelId: selId)
-                        }
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.right.circle.fill")
-                            Text("Join Channel")
-                                .font(.subheadline.bold())
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(store.accentTint)
-                    .help("Join this voice channel")
-                }
-
-                // Live Ping Popover Button
-                Button(action: { showPingPopover.toggle() }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "bolt.fill")
-                            .font(.caption2)
-                            .foregroundStyle(store.usingUdpTunnel ? Color.orange : Color.green)
-
-                        Text("\(Int(store.tcpPingMs)) ms")
-                            .font(.caption.monospacedDigit().bold())
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.secondary.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("Connection latency & packet statistics")
-                .popover(isPresented: $showPingPopover) {
-                    PingStatsPopover(store: store)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: 48)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.6))
+            ChatHeaderView(store: store)
 
             Divider()
 
             // Chat Message Stream
-            chatStreamView
+            ChatStreamView(store: store)
 
             Divider()
 
             // Docked Voice Controls & Compose Field
-            VStack(spacing: 12) {
-                // Docked Voice HUD centered cleanly above the compose bar
-                FloatingVoiceHUD(store: store)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                // Staged image preview card if attached
-                if let img = stagedImage {
-                    HStack(spacing: 12) {
-                        Image(nsImage: img)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(store.accentTint.opacity(0.4), lineWidth: 1)
-                            )
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "photo.badge.checkmark")
-                                    .foregroundStyle(store.accentTint)
-                                    .font(.caption)
-                                Text("Attached Image")
-                                    .font(.subheadline.bold())
-                            }
-                            Text(stagedImageDimensions.isEmpty ? "Ready to send" : stagedImageDimensions)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            stagedImage = nil
-                            stagedImageDimensions = ""
-                        }) {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                                .font(.title3)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Remove attached image")
-                    }
-                    .padding(8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(Color.secondary.opacity(0.1))
-                            .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
-                    )
+            ChatComposeBar(
+                store: store,
+                stagedImage: $stagedImage,
+                stagedImageDimensions: $stagedImageDimensions,
+                isFieldFocused: $isFieldFocused,
+                onStageImage: { img in
+                    stageImage(img)
                 }
-
-                // Message Compose Field
-                HStack(spacing: 10) {
-                    // Attachment Menu Button
-                    Menu {
-                        Button(action: chooseImageFile) {
-                            Label("Choose Image File...", systemImage: "photo")
-                        }
-                        Button(action: pasteImageFromClipboard) {
-                            Label("Paste Image from Clipboard", systemImage: "doc.on.clipboard")
-                        }
-                    } label: {
-                        Image(systemName: stagedImage != nil ? "paperclip.circle.fill" : "paperclip")
-                            .font(.system(size: 18))
-                            .foregroundStyle(stagedImage != nil ? store.accentTint : Color.secondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Attach an image (or drop / paste)")
-
-                    HStack(spacing: 8) {
-                        ChatInputField(
-                            text: $composeText,
-                            placeholder: stagedImage != nil ? "Add a caption (optional)..." : "Message \(activeChannelName)...",
-                            isFocused: $isFieldFocused,
-                            onPasteImage: { img in
-                                stageImage(img)
-                            },
-                            onSubmit: {
-                                submitMessage()
-                            }
-                        )
-                        .frame(minHeight: 22)
-
-                        if !composeText.isEmpty {
-                            Button(action: { composeText = "" }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                                    .font(.system(size: 13))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-
-                    Button(action: submitMessage) {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle((composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stagedImage == nil) ? Color.secondary.opacity(0.4) : store.accentTint)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stagedImage == nil)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.85))
+            )
         }
         .onAppear {
             setupPasteMonitor()
@@ -595,7 +309,9 @@ public struct ChatAndActivityView: View {
                 stageImage(img)
                 return true
             }
-            return false
+            // This inner destination swallows the drop, so forward plugin
+            // bundles/libraries to the window-level installer here.
+            return PluginInstallFlow.handleDrop(urls)
         } isTargeted: { targeted in
             withAnimation(.easeInOut(duration: 0.15)) {
                 isDropTargeted = targeted
@@ -670,22 +386,373 @@ public struct ChatAndActivityView: View {
         }
     }
 
+    private func stageImage(_ img: NSImage) {
+        stagedImage = img
+        stagedImageDimensions = "\(Int(img.size.width)) × \(Int(img.size.height)) px"
+        isFieldFocused = true
+    }
+}
+
+@MainActor
+private func chatActiveChannelName(_ store: MumbleStore) -> String {
+    let cid = store.selectedChannelId ?? store.myChannelId
+    if let ch = store.channels.first(where: { $0.id == cid }) {
+        return ch.name
+    }
+    return store.activeBookmark?.name ?? "Server Activity"
+}
+
+/// Channel header bar: name, voice status, description, join button and ping.
+private struct ChatHeaderView: View {
+    @Bindable var store: MumbleStore
+    @State private var showPingPopover: Bool = false
+    @State private var showChannelDescPopover: Bool = false
+
+    @ViewBuilder
+    private func channelDescriptionPopover(ch: ChannelInfo) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: "folder.fill")
+                    .foregroundStyle(store.accentTint)
+                Text(ch.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    showChannelDescPopover = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Divider()
+
+            ScrollView(.vertical, showsIndicators: true) {
+                LazyRichDescriptionView(rawHtml: store.channelDescription(for: ch), accentTint: store.accentTint,
+                                        retry: { _ = store.channelDescription(for: ch) })
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(14)
+        .frame(minWidth: 360, idealWidth: 420, maxWidth: 520)
+        .frame(minHeight: 120, maxHeight: 460)
+        .lineLimit(nil)
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            // Speaker or Channel icon
+            Image(systemName: store.isViewingCurrentChannel ? "speaker.wave.2.fill" : "number")
+                .foregroundStyle(store.isViewingCurrentChannel ? Color.green : Color.secondary)
+                .font(.title3)
+
+            // Channel Name (untruncated with high layout priority)
+            Text(chatActiveChannelName(store))
+                .font(.title3.bold())
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(10)
+                .help(chatActiveChannelName(store))
+
+            // Voice Connected Status Badge
+            if store.isViewingCurrentChannel {
+                Text("VOICE CONNECTED")
+                    .font(.system(size: 9, weight: .bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(Color.green.opacity(0.15), in: Capsule())
+                    .foregroundStyle(.green)
+            }
+
+            // Description / Image Icon placed on top
+            let cid = store.selectedChannelId ?? store.myChannelId
+            if let channelId = cid,
+               let ch = store.channels.first(where: { $0.id == channelId }),
+               ch.descriptionHash != nil {
+                let hasImages = store.cachedDescription(for: ch).map(containsImages) ?? false
+                Button(action: { showChannelDescPopover.toggle() }) {
+                    Image(systemName: hasImages ? "photo.badge.checkmark" : "info.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(hasImages ? store.accentTint : Color.secondary)
+                        .padding(5)
+                        .background(Color.secondary.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(hasImages ? "View channel description & images" : "View channel description")
+                .onDemandPopover(isPresented: $showChannelDescPopover,
+                                 text: showChannelDescPopover ? store.channelDescription(for: ch) : nil) {
+                    channelDescriptionPopover(ch: ch)
+                }
+            }
+
+            Spacer(minLength: 16)
+
+            // Join Channel Action if viewing another channel
+            if !store.isViewingCurrentChannel, let selId = store.selectedChannelId {
+                Button(action: {
+                    withAnimation {
+                        store.joinChannel(channelId: selId)
+                    }
+                }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.right.circle.fill")
+                        Text("Join Channel")
+                            .font(.subheadline.bold())
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(store.accentTint)
+                .help("Join this voice channel")
+            }
+
+            // Live Ping Popover Button
+            Button(action: { showPingPopover.toggle() }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "bolt.fill")
+                        .font(.caption2)
+                        .foregroundStyle(store.usingUdpTunnel ? Color.orange : Color.green)
+
+                    Text("\(Int(store.tcpPingMs)) ms")
+                        .font(.caption.monospacedDigit().bold())
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color.secondary.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Connection latency & packet statistics")
+            .popover(isPresented: $showPingPopover) {
+                PingStatsPopover(store: store)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 48)
+        .background(Color(NSColor.windowBackgroundColor).opacity(0.6))
+    }
+}
+
+/// The scrolling message list. Observes only the chat stream (and accent tint).
+private struct ChatStreamView: View {
+    let store: MumbleStore
+    private let bottomAnchorId = "chat_bottom_anchor"
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if store.chatMessages.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.tertiary)
+                            Text("No messages in \(chatActiveChannelName(store)) yet")
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                            Text("Type a message below to start chatting.")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                    } else {
+                        ForEach(store.chatEntries) { entry in
+                            ChatMessageRow(message: entry.message, accentTint: store.accentTint)
+                        }
+
+                        // Explicit anchor at the absolute bottom of the chat stream
+                        Color.clear
+                            .frame(height: 1)
+                            .id(bottomAnchorId)
+                    }
+                }
+                .padding(20)
+            }
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: store.chatMessages.count) { _, _ in
+                scrollToBottom(proxy: proxy, animated: true)
+            }
+            .onChange(of: store.chatMessages.last?.htmlBody) { _, _ in
+                scrollToBottom(proxy: proxy, animated: true)
+            }
+            .onAppear { store.chatVisible = true; store.markChatRead(); scrollToBottom(proxy: proxy, animated: false) }
+            .onDisappear { store.chatVisible = false }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.markChatRead() }
+        }
+    }
+
+    private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool = true) {
+        guard !store.chatMessages.isEmpty else { return }
+        // Initial immediate dispatch
+        DispatchQueue.main.async {
+            if animated {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(bottomAnchorId, anchor: .bottom)
+                }
+            } else {
+                proxy.scrollTo(bottomAnchorId, anchor: .bottom)
+            }
+        }
+        // Follow-up pass to guarantee scroll position after SwiftUI view measuring and image rendering
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            if animated {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    proxy.scrollTo(bottomAnchorId, anchor: .bottom)
+                }
+            } else {
+                proxy.scrollTo(bottomAnchorId, anchor: .bottom)
+            }
+        }
+    }
+}
+
+/// Voice HUD, staged image preview and the compose field. Owns the draft text so
+/// typing only re-renders this bar.
+private struct ChatComposeBar: View {
+    @Bindable var store: MumbleStore
+    @Binding var stagedImage: NSImage?
+    @Binding var stagedImageDimensions: String
+    @Binding var isFieldFocused: Bool
+    let onStageImage: (NSImage) -> Void
+    @State private var composeText: String = ""
+
+    private var isSendDisabled: Bool {
+        composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stagedImage == nil
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            // Plugin capture chips ("<Plugin>: sharing [Stop]"), only while sharing
+            CaptureChipView()
+
+            // Docked Voice HUD centered cleanly above the compose bar
+            FloatingVoiceHUD(store: store)
+                .frame(maxWidth: .infinity, alignment: .center)
+
+            // Staged image preview card if attached
+            if let img = stagedImage {
+                HStack(spacing: 12) {
+                    Image(nsImage: img)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 48, height: 48)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(store.accentTint.opacity(0.4), lineWidth: 1)
+                        )
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "photo.badge.checkmark")
+                                .foregroundStyle(store.accentTint)
+                                .font(.caption)
+                            Text("Attached Image")
+                                .font(.subheadline.bold())
+                        }
+                        Text(stagedImageDimensions.isEmpty ? "Ready to send" : stagedImageDimensions)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        stagedImage = nil
+                        stagedImageDimensions = ""
+                    }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove attached image")
+                }
+                .padding(8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.secondary.opacity(0.1))
+                        .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
+                )
+            }
+
+            // Message Compose Field
+            HStack(spacing: 10) {
+                // Attachment Menu Button
+                Menu {
+                    Button(action: chooseImageFile) {
+                        Label("Choose Image File...", systemImage: "photo")
+                    }
+                    Button(action: pasteImageFromClipboard) {
+                        Label("Paste Image from Clipboard", systemImage: "doc.on.clipboard")
+                    }
+                } label: {
+                    Image(systemName: stagedImage != nil ? "paperclip.circle.fill" : "paperclip")
+                        .font(.system(size: 18))
+                        .foregroundStyle(stagedImage != nil ? store.accentTint : Color.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Attach an image (or drop / paste)")
+
+                HStack(spacing: 8) {
+                    ChatInputField(
+                        text: $composeText,
+                        placeholder: stagedImage != nil ? "Add a caption (optional)..." : "Message \(chatActiveChannelName(store))...",
+                        isFocused: $isFieldFocused,
+                        onPasteImage: { img in
+                            onStageImage(img)
+                        },
+                        onSubmit: {
+                            submitMessage()
+                        }
+                    )
+                    .frame(minHeight: 22)
+
+                    if !composeText.isEmpty {
+                        Button(action: { composeText = "" }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                                .font(.system(size: 13))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+
+                Button(action: submitMessage) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(isSendDisabled ? Color.secondary.opacity(0.4) : store.accentTint)
+                }
+                .buttonStyle(.plain)
+                .disabled(isSendDisabled)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(Color(NSColor.windowBackgroundColor).opacity(0.85))
+    }
+
     private func chooseImageFile() {
         if let img = ChatImageHelper.pickImageFile() {
-            stageImage(img)
+            onStageImage(img)
         }
     }
 
     private func pasteImageFromClipboard() {
         if let img = ChatImageHelper.loadImageFromPasteboard() {
-            stageImage(img)
+            onStageImage(img)
         }
-    }
-
-    private func stageImage(_ img: NSImage) {
-        stagedImage = img
-        stagedImageDimensions = "\(Int(img.size.width)) × \(Int(img.size.height)) px"
-        isFieldFocused = true
     }
 
     private func submitMessage() {
@@ -711,30 +778,6 @@ public struct ChatAndActivityView: View {
         stagedImage = nil
         stagedImageDimensions = ""
         isFieldFocused = true
-    }
-
-    private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool = true) {
-        guard !filteredChatMessages.isEmpty else { return }
-        // Initial immediate dispatch
-        DispatchQueue.main.async {
-            if animated {
-                withAnimation(.easeOut(duration: 0.2)) {
-                    proxy.scrollTo(bottomAnchorId, anchor: .bottom)
-                }
-            } else {
-                proxy.scrollTo(bottomAnchorId, anchor: .bottom)
-            }
-        }
-        // Follow-up pass to guarantee scroll position after SwiftUI view measuring and image rendering
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            if animated {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    proxy.scrollTo(bottomAnchorId, anchor: .bottom)
-                }
-            } else {
-                proxy.scrollTo(bottomAnchorId, anchor: .bottom)
-            }
-        }
     }
 }
 
@@ -931,7 +974,7 @@ struct RemoteChatImageView: View {
     @State private var loadedImage: NSImage? = nil
     @State private var isLoading: Bool = true
     @State private var loadFailed: Bool = false
-    private var settings = SettingsState.shared
+    private let settings = SettingsState.shared
     private var blocked: Bool { settings.doNotEmbedExternalImages }
 
     // Explicit: the private defaulted properties above make the synthesized
@@ -1051,10 +1094,7 @@ struct SystemEventPillView: View {
     let accentTint: Color
 
     private var timeString: String {
-        let date = Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        ChatTimeFormat.seconds.string(from: Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0))
     }
 
     private var iconName: String {
@@ -1175,10 +1215,7 @@ struct ServerWelcomeCardView: View {
     let accentTint: Color
 
     private var timeString: String {
-        let date = Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        ChatTimeFormat.seconds.string(from: Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0))
     }
 
     private var isPreformatted: Bool {
@@ -1293,23 +1330,7 @@ struct ChatMessageRow: View {
     }
 
     private var timeString: String {
-        let date = Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0)
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        return formatter.string(from: date)
-    }
-
-    private var dataUriImages: [NSImage] {
-        extractDataUriImages(from: message.htmlBody)
-    }
-
-    private var remoteImageUrls: [URL] {
-        extractRemoteImageUrls(from: message.htmlBody)
-    }
-
-    private var cleanAttributedText: AttributedString {
-        let stripped = cleanChatMessageText(from: message.htmlBody)
-        return parseChatMessageBody(stripped)
+        ChatTimeFormat.short.string(from: Date(timeIntervalSince1970: Double(message.timestamp) / 1000.0))
     }
 
     var body: some View {
@@ -1318,6 +1339,7 @@ struct ChatMessageRow: View {
         } else if isServerWelcome {
             ServerWelcomeCardView(message: message, accentTint: accentTint)
         } else {
+            let render = ChatRender.render(for: message.htmlBody)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(message.senderName)
@@ -1329,17 +1351,17 @@ struct ChatMessageRow: View {
                         .foregroundStyle(.tertiary)
                 }
 
-                if !cleanAttributedText.characters.isEmpty {
-                    Text(cleanAttributedText)
+                if !render.text.characters.isEmpty {
+                    Text(render.text)
                         .font(.system(size: 13.5, weight: .regular))
                         .lineSpacing(3)
                         .textSelection(.enabled)
                 }
 
                 // Inline Base64 Data URI Images (from classic Mumble & Swimble users)
-                if !dataUriImages.isEmpty {
+                if !render.images.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(dataUriImages.enumerated()), id: \.offset) { _, nsImg in
+                        ForEach(Array(render.images.enumerated()), id: \.offset) { _, nsImg in
                             Image(nsImage: nsImg)
                                 .resizable()
                                 .scaledToFit()
@@ -1373,9 +1395,9 @@ struct ChatMessageRow: View {
                 }
 
                 // Remote HTTP(S) Images
-                if !remoteImageUrls.isEmpty {
+                if !render.remoteURLs.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(remoteImageUrls, id: \.self) { url in
+                        ForEach(render.remoteURLs, id: \.self) { url in
                             RemoteChatImageView(url: url) { selectedImg in
                                 previewImageItem = IdentifiableImage(image: selectedImg)
                             }
@@ -1388,6 +1410,51 @@ struct ChatMessageRow: View {
                 ImagePreviewModal(image: item.image)
             }
         }
+    }
+}
+
+/// Shared time formatters for chat rows (creating a DateFormatter per render is costly).
+private enum ChatTimeFormat {
+    nonisolated(unsafe) static let seconds: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+    nonisolated(unsafe) static let short: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeStyle = .short
+        return formatter
+    }()
+}
+
+/// A user chat message body parsed once: cleaned rich text, inline data-URI images and
+/// remote image URLs. Cached by the full HTML body so row re-renders (scrolling, list
+/// updates) don't redo the regex cleanup, HTML import and image decoding.
+final class ChatRender {
+    let text: AttributedString
+    let images: [NSImage]
+    let remoteURLs: [URL]
+
+    private init(htmlBody: String) {
+        text = parseChatMessageBody(cleanChatMessageText(from: htmlBody))
+        images = extractDataUriImages(from: htmlBody)
+        remoteURLs = extractRemoteImageUrls(from: htmlBody)
+    }
+
+    nonisolated(unsafe) private static let cache: NSCache<NSString, ChatRender> = {
+        let cache = NSCache<NSString, ChatRender>()
+        cache.countLimit = 500
+        return cache
+    }()
+
+    static func render(for htmlBody: String) -> ChatRender {
+        let key = htmlBody as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        let render = ChatRender(htmlBody: htmlBody)
+        cache.setObject(render, forKey: key)
+        return render
     }
 }
 
@@ -1544,10 +1611,12 @@ func parseChatMessageBody(_ raw: String, isPreformatted: Bool? = nil) -> Attribu
     return (try? AttributedString(nsAttr, including: \.swiftUI)) ?? AttributedString(nsAttr.string)
 }
 
+// Matches data:image/...;base64,<base64data> in src="...", src='...', src=..., href="...", or raw
+nonisolated(unsafe) private let dataUriImageRegex = try? NSRegularExpression(
+    pattern: #"(?:data:image\/[^;,]+(?:;[^;,]+)*;base64,)([A-Za-z0-9+\/=\s%]+)"#, options: [.caseInsensitive])
+
 func extractDataUriImages(from text: String) -> [NSImage] {
-    // Matches data:image/...;base64,<base64data> in src="...", src='...', src=..., href="...", or raw
-    let pattern = #"(?:data:image\/[^;,]+(?:;[^;,]+)*;base64,)([A-Za-z0-9+\/=\s%]+)"#
-    guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+    guard let regex = dataUriImageRegex else {
         return []
     }
     let nsString = text as NSString
@@ -1583,12 +1652,21 @@ func extractDataUriImages(from text: String) -> [NSImage] {
     }
 }
 
+// Pattern A: <img ... src="url" ...> or <img ... src='url' ...>
+nonisolated(unsafe) private let remoteImgTagRegex = try? NSRegularExpression(
+    pattern: #"(?i)<img\b[^>]*?\bsrc\s*=\s*["\'](https?:\/\/[^"\']+)["\']"#)
+// Pattern B: Markdown image: ![...](https://...)
+nonisolated(unsafe) private let remoteMarkdownImageRegex = try? NSRegularExpression(
+    pattern: #"!\[.*?\]\((https?:\/\/[^\s\)]+)\)"#)
+// Pattern C: Standalone image URLs ending with image extensions (plus optional query string)
+nonisolated(unsafe) private let remoteImageUrlRegex = try? NSRegularExpression(
+    pattern: #"(?i)https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|gif|webp|heic|bmp)(?:\?[^\s"'<>]*)?"#)
+
 func extractRemoteImageUrls(from text: String) -> [URL] {
     var urls: [URL] = []
 
     // Pattern A: <img ... src="url" ...> or <img ... src='url' ...>
-    let imgTagPattern = #"(?i)<img\b[^>]*?\bsrc\s*=\s*["\'](https?:\/\/[^"\']+)["\']"#
-    if let imgRegex = try? NSRegularExpression(pattern: imgTagPattern) {
+    if let imgRegex = remoteImgTagRegex {
         let ns = text as NSString
         let matches = imgRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
         for m in matches where m.numberOfRanges > 1 {
@@ -1599,8 +1677,7 @@ func extractRemoteImageUrls(from text: String) -> [URL] {
     }
 
     // Pattern B: Markdown image: ![...](https://...)
-    let mdPattern = #"!\[.*?\]\((https?:\/\/[^\s\)]+)\)"#
-    if let mdRegex = try? NSRegularExpression(pattern: mdPattern) {
+    if let mdRegex = remoteMarkdownImageRegex {
         let ns = text as NSString
         let matches = mdRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
         for m in matches where m.numberOfRanges > 1 {
@@ -1611,8 +1688,7 @@ func extractRemoteImageUrls(from text: String) -> [URL] {
     }
 
     // Pattern C: Standalone image URLs ending with image extensions (plus optional query string)
-    let urlPattern = #"(?i)https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|gif|webp|heic|bmp)(?:\?[^\s"'<>]*)?"#
-    if let urlRegex = try? NSRegularExpression(pattern: urlPattern) {
+    if let urlRegex = remoteImageUrlRegex {
         let ns = text as NSString
         let matches = urlRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
         for m in matches {
@@ -1628,21 +1704,24 @@ func extractRemoteImageUrls(from text: String) -> [URL] {
 }
 
 
+private let externalResourcePatterns = [
+    #"(?is)<script\b.*?</script\s*>"#,
+    #"(?is)<(iframe|object|embed|video|audio)\b.*?(</\1\s*>|/>|>)"#,
+    #"(?i)<(link|source|track|meta\s+http-equiv)\b[^>]*>"#,
+    #"(?i)<img\b[^>]*?\bsrc\s*=\s*["']?\s*(https?:|//|ftp:|file:)[^>]*>"#,
+    #"(?i)@import\s+[^;]+;?"#,
+    #"(?i)url\(\s*["']?\s*(https?:|//|ftp:|file:)[^)]*\)"#,
+]
+nonisolated(unsafe) private let externalResourceRegexes = externalResourcePatterns.compactMap {
+    try? NSRegularExpression(pattern: $0)
+}
+
 /// Removes markup that makes the HTML importer touch the network (external images, stylesheets,
 /// frames, media, CSS url()/@import). Remote images are shown separately by `RemoteChatImageView`,
 /// which honors "Block External Remote Images". Local `data:` images are left alone.
 func stripExternalResources(_ html: String) -> String {
-    let patterns = [
-        #"(?is)<script\b.*?</script\s*>"#,
-        #"(?is)<(iframe|object|embed|video|audio)\b.*?(</\1\s*>|/>|>)"#,
-        #"(?i)<(link|source|track|meta\s+http-equiv)\b[^>]*>"#,
-        #"(?i)<img\b[^>]*?\bsrc\s*=\s*["']?\s*(https?:|//|ftp:|file:)[^>]*>"#,
-        #"(?i)@import\s+[^;]+;?"#,
-        #"(?i)url\(\s*["']?\s*(https?:|//|ftp:|file:)[^)]*\)"#,
-    ]
     var out = html
-    for pattern in patterns {
-        guard let re = try? NSRegularExpression(pattern: pattern) else { continue }
+    for re in externalResourceRegexes {
         out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
     }
     return out

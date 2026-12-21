@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Interactive button style providing tactile spring press feedback and enforcing
@@ -36,6 +37,89 @@ public struct HUDCapsuleButtonStyle: ButtonStyle {
     }
 }
 
+/// Holds a level-metering demand on `engine` while the view is on screen
+/// (and, with `whileWindowVisible`, while its window is not fully occluded or
+/// minimized), so the 15 Hz meter timer runs only while someone can see it.
+struct LevelMeteringModifier: ViewModifier {
+    let engine: MacAudioEngine
+    var whileWindowVisible = false
+    @State private var appeared = false
+    @State private var windowVisible = true
+    /// The engine holding this view's demand. `engine` can change while the
+    /// view stays mounted (e.g. Settings follows the active server window),
+    /// so the demand moves with it instead of staying on the old engine.
+    @State private var held: MacAudioEngine?
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if whileWindowVisible {
+                    WindowVisibilityReader { visible in
+                        windowVisible = visible
+                        sync()
+                    }
+                }
+            }
+            .onAppear { appeared = true; sync() }
+            .onDisappear { appeared = false; sync() }
+            .onChange(of: ObjectIdentifier(engine)) { sync() }
+    }
+
+    private func sync() {
+        let target = appeared && windowVisible ? engine : nil
+        guard target !== held else { return }
+        held?.endLevelMetering()
+        target?.beginLevelMetering()
+        held = target
+    }
+}
+
+extension View {
+    func levelMetering(_ engine: MacAudioEngine, whileWindowVisible: Bool = false) -> some View {
+        modifier(LevelMeteringModifier(engine: engine, whileWindowVisible: whileWindowVisible))
+    }
+}
+
+/// Reports whether the hosting window is visible on screen
+/// (`NSWindow.didChangeOcclusionStateNotification`).
+private struct WindowVisibilityReader: NSViewRepresentable {
+    let onChange: @MainActor (Bool) -> Void
+
+    func makeNSView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: ReaderView, context: Context) { view.onChange = onChange }
+
+    final class ReaderView: NSView {
+        var onChange: (@MainActor (Bool) -> Void)?
+        private weak var observedWindow: NSWindow?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observedWindow {
+                NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: observedWindow)
+            }
+            observedWindow = window
+            if let window {
+                NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged),
+                                                       name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            }
+            occlusionChanged()
+        }
+
+        @objc private func occlusionChanged() {
+            let visible = window?.occlusionState.contains(.visible) ?? false
+            // Outside SwiftUI's view update (this can run during one).
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.onChange?(visible) }
+            }
+        }
+    }
+}
+
 /// Dedicated subview for live VAD audio level metering.
 /// Isolates observation of `audioEngine.inputLevelDb` (~15-30Hz updates) so the parent
 /// HUD and its voice control buttons do NOT constantly re-evaluate and abort in-flight clicks.
@@ -56,6 +140,7 @@ private struct VadLevelMeterView: View {
             }
         }
         .frame(width: 44, height: 4)
+        .levelMetering(audioEngine, whileWindowVisible: true)
     }
 }
 
@@ -227,6 +312,43 @@ public struct FloatingVoiceHUD: View {
                 .glassEffectID("deafenButton", in: glassNamespace)
                 .help(store.isSelfDeafened ? "Undeafen Audio (Cmd+Shift+D)" : "Deafen Audio (Cmd+Shift+D)")
 
+                // 3b. Plugin contributions: `hud:<conn>` trees (Liquid Glass
+                // controls inside this container), capture chips and the
+                // indicator for plugins bound to this window.
+                let pluginConn = store.pluginConnection
+                if let pluginConn {
+                    PluginSlotStack(slot: PluginSlotKey.connectionSlot("hud", conn: pluginConn), axis: .horizontal, spacing: 8)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                // One chip per plugin, whatever number of streams it declared.
+                ForEach(PluginCenter.shared.captureChipGroups) { group in
+                    PluginCaptureChipView(group: group)
+                        .fixedSize()
+                        .glassEffectID("pluginChip:\(group.id)", in: glassNamespace)
+                }
+                let boundPlugins = PluginBoundIndicator.names(conn: pluginConn)
+                if !boundPlugins.isEmpty {
+                    Menu {
+                        Section("Using this window") {
+                            ForEach(boundPlugins, id: \.self) { name in
+                                Text(name)
+                            }
+                        }
+                        Divider()
+                        Button("Plugin Settings…") {
+                            store.selectedSettingsTab = .plugins
+                            openSettings()
+                        }
+                    } label: {
+                        PluginBoundIndicator(names: boundPlugins)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .glassEffectID("pluginBound", in: glassNamespace)
+                }
+
                 // 4. Audio Settings Gear Button
                 Button(action: {
                     store.selectedSettingsTab = .general
@@ -272,5 +394,6 @@ public struct FloatingVoiceHUD: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.isWhispering)
         .animation(.spring(response: 0.28, dampingFraction: 0.75), value: audioEngine.isPushToTalk)
         .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.connectionStatus)
+        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: PluginCenter.shared.captureChips)
     }
 }

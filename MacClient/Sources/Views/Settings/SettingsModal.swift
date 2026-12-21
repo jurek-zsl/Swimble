@@ -2,98 +2,12 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-/// Comprehensive Settings dialog supporting Audio Input, Audio Output, User Interface,
-/// Shortcuts, Network, Messages, Overlay, Access Tokens, and Certificates with persistence footer controls.
-public struct SettingsModal: View {
-    @Bindable public var store: MumbleStore
-    @Binding public var isPresented: Bool
-    @State public var selectedTab: SettingsTab = .audioInput
-
-    @State private var newTokenText: String = ""
-
-    public init(store: MumbleStore, isPresented: Binding<Bool>, initialTab: SettingsTab = .audioInput) {
-        self.store = store
-        self._isPresented = isPresented
-        self._selectedTab = State(initialValue: initialTab)
-    }
-
-    public var body: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(SettingsTab.allCases, selection: $selectedTab) { tab in
-                Label(tab.rawValue, systemImage: tab.iconName)
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.vertical, 2)
-                    .tag(tab)
-            }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 220)
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            VStack(spacing: 0) {
-                // Header Bar
-                HStack {
-                    HStack(spacing: 8) {
-                        Image(systemName: selectedTab.iconName)
-                            .font(.title3)
-                            .foregroundStyle(store.accentTint)
-                        Text(selectedTab.rawValue)
-                            .font(.title3.bold())
-                    }
-
-                    Spacer()
-
-                    Button("Close") {
-                        isPresented = false
-                    }
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(Color(NSColor.windowBackgroundColor).opacity(0.85))
-
-                Divider()
-
-                // Content View for Selected Tab
-                Group {
-                    switch selectedTab {
-                    case .audioInput:
-                        AudioInputSettingsTab(store: store)
-                    case .audioOutput:
-                        AudioOutputSettingsTab(store: store)
-                    case .userInterface:
-                        UserInterfaceSettingsTab(store: store)
-                    case .shortcuts:
-                        ShortcutsSettingsTab(store: store)
-                    case .network:
-                        NetworkSettingsTab(store: store)
-                    case .messages:
-                        MessagesSettingsTab(store: store)
-                    case .overlay:
-                        OverlaySettingsTab(store: store)
-                    case .tokens:
-                        AccessTokensSettingsTab(store: store, newTokenText: $newTokenText)
-                    case .certificates:
-                        CertificatesSettingsTab(store: store)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                Divider()
-
-                // 8. Settings Footer Actions
-                SettingsFooterView(store: store, currentTab: selectedTab) {
-                    isPresented = false
-                }
-            }
-        }
-        .toolbar(removing: .sidebarToggle)
-        .frame(minWidth: 840, idealWidth: 900, minHeight: 620, idealHeight: 680)
-        .modifier(AudioPreviewLifecycle(store: store, tab: selectedTab))
-        .onDisappear {
-            SettingsState.shared.apply(to: store)
-        }
+/// Plugin page titles come from the plugin host (macOS only).
+extension SettingsTab {
+    /// Sidebar and header title (plugin pages show the plugin's name).
+    @MainActor public var title: String {
+        if case .pluginPage(let key) = self { return PluginCenter.shared.displayName(for: key) }
+        return rawValue
     }
 }
 

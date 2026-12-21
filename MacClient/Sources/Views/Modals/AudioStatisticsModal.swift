@@ -161,8 +161,9 @@ public struct AudioStatisticsModal: View {
             }
         }
         .frame(width: 580, height: 600)
-        .onAppear { spectrum.beginObserving(); store.client.setAudioDiagnostics(enabled: true); store.macAudioEngine.beginPreview() }
-        .onDisappear { spectrum.endObserving(); store.client.setAudioDiagnostics(enabled: false); store.macAudioEngine.endPreview() }
+        // The meter timer also feeds the spectrum analyzer.
+        .onAppear { spectrum.beginObserving(); store.client.setAudioDiagnostics(enabled: true); store.macAudioEngine.beginLevelMetering(); store.macAudioEngine.beginPreview() }
+        .onDisappear { spectrum.endObserving(); store.client.setAudioDiagnostics(enabled: false); store.macAudioEngine.endLevelMetering(); store.macAudioEngine.endPreview() }
     }
 }
 

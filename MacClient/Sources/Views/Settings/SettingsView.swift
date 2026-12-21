@@ -32,11 +32,18 @@ public struct SettingsView: View {
 
     public var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(SettingsTab.allCases, selection: $store.selectedSettingsTab) { tab in
-                Label(tab.rawValue, systemImage: tab.iconName)
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.vertical, 2)
-                    .tag(tab)
+            List(selection: $store.selectedSettingsTab) {
+                ForEach(SettingsTab.allCases) { tab in
+                    sidebarRow(tab)
+                }
+                let pluginPages = PluginCenter.shared.pluginsWithSettingsPage
+                if !pluginPages.isEmpty {
+                    Section("Plugin Settings") {
+                        ForEach(pluginPages, id: \.key) { info in
+                            sidebarRow(.pluginPage(info.key))
+                        }
+                    }
+                }
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 220)
@@ -49,7 +56,7 @@ public struct SettingsView: View {
                         Image(systemName: store.selectedSettingsTab.iconName)
                             .font(.title3)
                             .foregroundStyle(store.accentTint)
-                        Text(store.selectedSettingsTab.rawValue)
+                        Text(store.selectedSettingsTab.title)
                             .font(.title3.bold())
                     }
                     Spacer()
@@ -81,6 +88,10 @@ public struct SettingsView: View {
                         AccessTokensSettingsTab(store: store, newTokenText: $newTokenText)
                     case .certificates:
                         CertificatesSettingsTab(store: store)
+                    case .plugins:
+                        PluginSettingsPane(store: store)
+                    case .pluginPage(let key):
+                        PluginSettingsPageView(store: store, pluginKey: key)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,10 +106,19 @@ public struct SettingsView: View {
         }
         .toolbar(removing: .sidebarToggle)
         .background(RemoveSettingsToolbar())
+        .pluginTrustSheet(origin: .settings)
+        .pluginUpdateSheet(origin: .settings)
         .frame(minWidth: 840, idealWidth: 900, minHeight: 620, idealHeight: 680)
         .modifier(AudioPreviewLifecycle(store: store, tab: store.selectedSettingsTab))
         .onDisappear {
             SettingsState.shared.apply(to: store)
         }
+    }
+
+    private func sidebarRow(_ tab: SettingsTab) -> some View {
+        Label(tab.title, systemImage: tab.iconName)
+            .font(.system(size: 13, weight: .medium))
+            .padding(.vertical, 2)
+            .tag(tab)
     }
 }

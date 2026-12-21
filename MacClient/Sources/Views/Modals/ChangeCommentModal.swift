@@ -10,6 +10,26 @@ public struct ChangeCommentModal: View {
     @State private var selectedTab: Int = 0 // 0 = Edit, 1 = Preview
     @State private var isDropTargeted: Bool = false
     @State private var statusNotice: String? = nil
+    @State private var loadFailed = false
+    /// False until the current comment arrived, so saving cannot wipe one that was
+    /// never loaded.
+    @State private var loaded = false
+
+    private struct CommentState: Equatable {
+        var ready: Bool
+        var text: String?
+    }
+
+    /// Own comment: ready with no text when there is none, not ready while fetching.
+    private var myCommentState: CommentState {
+        guard let myId = store.mySessionId,
+              let me = store.users.first(where: { $0.sessionId == myId }) else {
+            return CommentState(ready: false, text: nil)
+        }
+        guard me.commentHash != nil else { return CommentState(ready: true, text: nil) }
+        let text = store.comment(for: me)
+        return CommentState(ready: text != nil, text: text)
+    }
 
     public init(store: MumbleStore) {
         self.store = store
@@ -121,6 +141,12 @@ public struct ChangeCommentModal: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .disabled(!loaded)
+                    .overlay {
+                        if !loaded {
+                            BlobEditorLoadingOverlay(failed: loadFailed) { loaded = true }
+                        }
+                    }
                 } else {
                     // Preview Tab
                     VStack(alignment: .leading, spacing: 8) {
@@ -161,6 +187,7 @@ public struct ChangeCommentModal: View {
                     Button("Save Comment") {
                         saveComment()
                     }
+                    .disabled(!loaded)
                     .buttonStyle(.borderedProminent)
                     .tint(store.accentTint)
                     .keyboardShortcut(.defaultAction)
@@ -169,12 +196,15 @@ public struct ChangeCommentModal: View {
             .padding(20)
         }
         .frame(width: 540, height: 400)
-        .onAppear {
-            if let myId = store.mySessionId,
-               let me = store.users.first(where: { $0.sessionId == myId }),
-               let c = me.comment {
-                commentText = c
-            }
+        .task {
+            guard (try? await Task.sleep(for: .seconds(8))) != nil else { return }
+            if !loaded { loadFailed = true }
+        }
+        .onChange(of: myCommentState, initial: true) { _, state in
+            // The comment is fetched on demand: fill it in once it is here.
+            guard !loaded, state.ready else { return }
+            commentText = state.text ?? ""
+            loaded = true
         }
     }
 
