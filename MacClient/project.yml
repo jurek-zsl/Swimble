@@ -1,6 +1,7 @@
 name: Swimble
 options:
   bundleIdPrefix: com.swimble
+  xcodeVersion: "14.3"
   deploymentTarget:
     macOS: "26.0"
 targets:
@@ -30,6 +31,9 @@ targets:
         CFBundleShortVersionString: "1.4.0"
         CFBundleVersion: "8"
         NSMicrophoneUsageDescription: "Swimble requires microphone access for voice chat."
+        NSCameraUsageDescription: "Swimble uses the camera only when a plugin you enabled shares your camera."
+        NSAudioCaptureUsageDescription: "Swimble captures system audio only when a plugin you enabled shares your audio."
+        NSScreenCaptureUsageDescription: "Swimble records the screen only when a plugin you enabled shares your screen."
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         CFBundleURLTypes:
@@ -42,6 +46,14 @@ targets:
       - sdk: CoreAudio.framework
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
+      - sdk: UserNotifications.framework
+      # Plugin media services (swimble.video / swimble.capture).
+      - sdk: ScreenCaptureKit.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreVideo.framework
+      - sdk: IOSurface.framework
+      # System Picture in Picture for plugin video.
+      - sdk: AVKit.framework
       - framework: Generated/libmumble_core.a
         embed: false
     settings:
@@ -81,6 +93,11 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGNING_ALLOWED: "YES"
+        # Hardened runtime works with ad-hoc signing. The entitlements keep
+        # microphone/camera access and disable library validation so
+        # third-party plugin libraries (other or no Team ID) can load.
+        ENABLE_HARDENED_RUNTIME: "YES"
+        CODE_SIGN_ENTITLEMENTS: Swimble.entitlements
 
   SwimbleTests:
     type: bundle.unit-test

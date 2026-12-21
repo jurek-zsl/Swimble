@@ -14,6 +14,7 @@ pub const TYPE_BAN_LIST: u16 = 10;
 pub const TYPE_TEXT_MESSAGE: u16 = 11;
 pub const TYPE_PERMISSION_DENIED: u16 = 12;
 pub const TYPE_ACL: u16 = 13;
+pub const TYPE_QUERY_USERS: u16 = 14;
 pub const TYPE_CRYPT_SETUP: u16 = 15;
 pub const TYPE_USER_LIST: u16 = 18;
 pub const TYPE_VOICE_TARGET: u16 = 19;
@@ -21,6 +22,8 @@ pub const TYPE_PERMISSION_QUERY: u16 = 20;
 pub const TYPE_USER_STATS: u16 = 22;
 pub const TYPE_REQUEST_BLOB: u16 = 23;
 pub const TYPE_SERVER_CONFIG: u16 = 24;
+/// `PluginDataTransmission` (Mumble 1.4+).
+pub const TYPE_PLUGIN_DATA: u16 = 26;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawPacket {
@@ -64,11 +67,13 @@ pub async fn write_raw_packet<W: AsyncWriteExt + Unpin>(
     type_id: u16,
     payload: &[u8],
 ) -> std::io::Result<()> {
-    let mut header = [0u8; 6];
-    header[0..2].copy_from_slice(&type_id.to_be_bytes());
-    header[2..6].copy_from_slice(&(payload.len() as u32).to_be_bytes());
-    writer.write_all(&header).await?;
-    writer.write_all(payload).await?;
+    // One write per frame: over TLS each write becomes its own record, so a
+    // separate header write would double the records and syscalls.
+    let mut frame = Vec::with_capacity(6 + payload.len());
+    frame.extend_from_slice(&type_id.to_be_bytes());
+    frame.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    frame.extend_from_slice(payload);
+    writer.write_all(&frame).await?;
     writer.flush().await?;
     Ok(())
 }
@@ -85,6 +90,34 @@ pub async fn write_proto_packet<W: AsyncWriteExt + Unpin, M: prost::Message>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn message_type_ids_match_mumble() {
+        // Mumble.proto message order (MessageHandler.h).
+        assert_eq!(TYPE_QUERY_USERS, 14);
+        assert_eq!(TYPE_CRYPT_SETUP, 15);
+        assert_eq!(TYPE_SERVER_CONFIG, 24);
+        assert_eq!(TYPE_PLUGIN_DATA, 26);
+    }
+    #[tokio::test]
+    async fn plugin_data_frame_roundtrips() {
+        use prost::Message;
+        let msg = crate::proto::PluginDataTransmission {
+            sender_session: Some(3),
+            receiver_sessions: vec![4, 5],
+            data: Some(b"hello".to_vec()),
+            data_id: Some("swimble.test".into()),
+        };
+        let mut buf = Vec::new();
+        write_proto_packet(&mut buf, TYPE_PLUGIN_DATA, &msg)
+            .await
+            .unwrap();
+        let p = read_packet(&mut &buf[..]).await.unwrap();
+        assert_eq!(p.type_id, TYPE_PLUGIN_DATA);
+        assert_eq!(
+            crate::proto::PluginDataTransmission::decode(&p.payload[..]).unwrap(),
+            msg
+        );
+    }
     #[tokio::test]
     async fn oversized_frame_is_rejected_before_reading_payload() {
         let bytes = [0u8, 0, 255, 255, 255, 255];

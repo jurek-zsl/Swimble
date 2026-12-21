@@ -105,19 +105,19 @@ final class UserContextMenuNSView: NSView {
 
             menu.addItem(NSMenuItem.separator())
 
-            if let comment = user.comment, !comment.isEmpty {
+            if user.commentHash != nil {
                 let commentItem = NSMenuItem(title: "View Comment & Images...", action: #selector(handleComment), keyEquivalent: "")
                 commentItem.target = self
                 menu.addItem(commentItem)
             }
 
-            if let tex = user.texture, !tex.isEmpty {
+            if user.textureHash != nil {
                 let avatarItem = NSMenuItem(title: "View Full Avatar...", action: #selector(handleAvatar), keyEquivalent: "")
                 avatarItem.target = self
                 menu.addItem(avatarItem)
             }
 
-            if (user.comment != nil && !user.comment!.isEmpty) || (user.texture != nil && !user.texture!.isEmpty) {
+            if user.commentHash != nil || user.textureHash != nil {
                 menu.addItem(NSMenuItem.separator())
             }
 
@@ -221,11 +221,16 @@ final class UserContextMenuNSView: NSView {
             setAvatarItem.target = self
             menu.addItem(setAvatarItem)
 
-            if let tex = user.texture, !tex.isEmpty {
+            if user.textureHash != nil {
                 let removeAvatarItem = NSMenuItem(title: "Remove Avatar", action: #selector(handleRemoveAvatar), keyEquivalent: "")
                 removeAvatarItem.target = self
                 menu.addItem(removeAvatarItem)
             }
+        }
+
+        // Plugin items (`user_menu` slot), shared with UserRowView's SwiftUI menu.
+        if let context = PluginMenuProvider.userContext(store: store, session: user.sessionId) {
+            PluginNSMenuBuilder.append(to: menu, slot: "user_menu", context: context)
         }
 
         return menu

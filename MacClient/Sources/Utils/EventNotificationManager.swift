@@ -34,8 +34,10 @@ public final class EventNotificationManager {
             return
         }
 
-        // 1. Console (System message in chat)
-        if item.console {
+        // 1. Console (System message in chat). A text message is already in the chat
+        // itself, so it gets no extra "Text message received: …" line.
+        let isTextMessage = eventName == "Text message received" || eventName == "Private text message received"
+        if item.console && !isTextMessage {
             if eventName == "You muted/deafened yourself" {
                 let icon = detail.contains("unmuted") ? "mic.fill" : (detail.contains("undeafened") ? "speaker.wave.2.fill" : (detail.contains("deafened") ? "speaker.slash.fill" : "mic.slash.fill"))
                 store.logSystemMessage(detail, icon: icon)

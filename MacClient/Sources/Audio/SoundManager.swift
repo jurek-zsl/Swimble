@@ -127,6 +127,21 @@ public final class SoundManager {
         playMute(isMuted: true)
     }
 
+    /// Sounds started by plugins (Mumble API `playSample`), retained while they play.
+    private var pluginSamples: [NSSound] = []
+
+    /// Plays a plugin sample at `volume` (0...1). Returns false if the file cannot be played.
+    /// Plugin samples ignore the audio-cue switches: the plugin was enabled by the user.
+    @discardableResult
+    public func playSample(path: String, volume: Float) -> Bool {
+        guard !path.isEmpty, let sound = NSSound(contentsOfFile: path, byReference: true) else { return false }
+        sound.volume = max(0, min(1, volume))
+        pluginSamples.removeAll { !$0.isPlaying }
+        if pluginSamples.count >= 8 { pluginSamples.removeFirst().stop() }
+        pluginSamples.append(sound)
+        return sound.play()
+    }
+
     public func playSound(filePath: String?) {
         guard let path = filePath, !path.isEmpty else { return }
         if let sound = NSSound(contentsOfFile: path, byReference: true) {

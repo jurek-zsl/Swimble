@@ -16,6 +16,16 @@ public protocol StorePlatform: AnyObject {
     func playWhisperCue()
     func playPrioritySpeakerCue(isActive: Bool)
     func speak(_ text: String)
+
+    // Plugin host hooks. Plugins exist on macOS only; the defaults do nothing.
+    /// The store connected, synchronized or disconnected.
+    func pluginConnectionChanged(store: MumbleStore)
+    /// A plugin slash command in the chat composer; true when it was handled.
+    func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool
+    /// The store's own mute/deaf state changed.
+    func pluginSelfStateChanged(store: MumbleStore)
+    /// The user locally muted or unmuted another user.
+    func pluginLocalMuteChanged(store: MumbleStore, session: UInt32, muted: Bool)
 }
 
 extension StorePlatform {
@@ -23,6 +33,11 @@ extension StorePlatform {
     public func dispatchEvent(eventName: String, detail: String, store: MumbleStore) {
         dispatchEvent(eventName: eventName, detail: detail, store: store, ttsOverride: nil, soundNameOverride: nil)
     }
+
+    public func pluginConnectionChanged(store: MumbleStore) {}
+    public func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool { false }
+    public func pluginSelfStateChanged(store: MumbleStore) {}
+    public func pluginLocalMuteChanged(store: MumbleStore, session: UInt32, muted: Bool) {}
 }
 
 extension MumbleStore {

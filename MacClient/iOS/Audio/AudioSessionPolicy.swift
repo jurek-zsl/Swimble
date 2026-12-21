@@ -51,9 +51,14 @@ struct AudioSessionPolicy {
         self.wasMutedBeforeInterruption = wasMutedBeforeInterruption
     }
 
-    /// True while a dropped connection may still come back; the engine runs a
-    /// 1-second `.tick` timer only in this state.
+    /// True while a dropped connection may still come back.
     var isInReconnectWindow: Bool { connectionLostAt != nil }
+
+    /// When the reconnect window ends (`nil` outside it): the engine sends one
+    /// `.tick` at this time instead of polling.
+    var reconnectWindowDeadline: Date? {
+        connectionLostAt.map { $0.addingTimeInterval(Self.backgroundReconnectWindow) }
+    }
 
     mutating func handle(_ event: AudioSessionEvent) -> [AudioSessionAction] {
         switch event {

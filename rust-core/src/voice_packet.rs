@@ -121,16 +121,16 @@ pub struct ClientVoicePacket {
 
 /// Mumble 1.5+ uses a one-byte message type followed by protobuf, including
 /// voice tunneled over TCP. Older servers retain the legacy Opus framing.
-pub fn encode_client_voice_versioned(packet: &ClientVoicePacket, modern: bool) -> Vec<u8> {
+pub fn encode_client_voice_versioned(packet: ClientVoicePacket, modern: bool) -> Vec<u8> {
     if !modern {
-        return encode_client_voice(packet);
+        return encode_client_voice(&packet);
     }
     let message = crate::udp_proto::Audio {
         header: Some(crate::udp_proto::audio::Header::Target(
             packet.target as u32,
         )),
         frame_number: packet.sequence,
-        opus_data: packet.opus_payload.clone(),
+        opus_data: packet.opus_payload,
         positional_data: packet
             .positional_data
             .filter(|p| p.iter().all(|x| x.is_finite()))
@@ -347,7 +347,7 @@ mod tests {
             opus_payload: vec![1, 2, 3],
             positional_data: Some([1.0, 2.0, 3.0]),
         };
-        let encoded = encode_client_voice_versioned(&packet, true);
+        let encoded = encode_client_voice_versioned(packet, true);
         assert_eq!(encoded[0], 0);
         let mut audio = crate::udp_proto::Audio::decode(&encoded[1..]).unwrap();
         assert_eq!(

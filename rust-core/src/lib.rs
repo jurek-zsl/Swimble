@@ -17,6 +17,8 @@ pub mod crypt_ocb2;
 pub mod dns;
 pub mod framing;
 pub mod ping;
+mod plugin_ffi;
+pub mod plugin_host;
 pub mod plugins;
 pub mod positional;
 pub mod rpc;
@@ -102,7 +104,9 @@ pub struct ChannelInfo {
     pub id: u32,
     pub parent_id: Option<u32>,
     pub name: String,
-    pub description: String,
+    /// SHA-1 (lower-case hex) of the channel description, `None` without one.
+    /// The text is fetched on demand with `MumbleClient::channel_description`.
+    pub description_hash: Option<String>,
     pub position: i32,
     pub is_temporary: bool,
     pub is_enter_restricted: bool,
@@ -124,12 +128,16 @@ pub struct UserInfo {
     pub is_self_deafened: bool,
     pub is_priority_speaker: bool,
     pub is_recording: bool,
-    pub comment: Option<String>,
+    /// SHA-1 (lower-case hex) of the user's comment, `None` without one. The
+    /// text is fetched on demand with `MumbleClient::user_comment`.
+    pub comment_hash: Option<String>,
     pub user_id: Option<u32>,
     pub is_talking: bool,
     pub talking_state: TalkingState,
     pub cert_hash: Option<String>,
-    pub texture: Option<Vec<u8>>,
+    /// SHA-1 (lower-case hex) of the user's avatar, `None` without one. The
+    /// bytes are fetched on demand with `MumbleClient::user_texture`.
+    pub texture_hash: Option<String>,
     pub listening_channels: Vec<u32>,
 }
 
@@ -290,6 +298,21 @@ pub trait MumbleEventHandler: Send + Sync {
     fn on_connection_error(&self, kind: ConnectionErrorKind, message: String);
     /// A control command could not be queued for sending (queue full or no connection).
     fn on_command_failed(&self, command: String, reason: String);
+    /// Avatar bytes of `session_id` arrived or were dropped; read them with
+    /// `MumbleClient::user_texture`.
+    fn on_user_texture_changed(&self, session_id: u32);
+    /// The comment of `session_id` arrived or was dropped; read it with
+    /// `MumbleClient::user_comment`.
+    fn on_user_comment_changed(&self, session_id: u32);
+    /// The description of `channel_id` arrived or was dropped; read it with
+    /// `MumbleClient::channel_description`.
+    fn on_channel_description_changed(&self, channel_id: u32);
+    /// The local capture gate opened (`true`) or closed (`false`): the
+    /// microphone started or stopped transmitting (or, with no connection,
+    /// would have). Called on the audio worker thread on every edge only,
+    /// including a final `false` when audio deactivates mid-transmission;
+    /// independent of the connection, so local loopback previews see it too.
+    fn on_local_transmission_changed(&self, transmitting: bool);
 }
 
 /// Forwards events only while `generation` still equals the generation this
@@ -308,20 +331,96 @@ impl GatedHandler {
 }
 
 impl MumbleEventHandler for GatedHandler {
-    fn on_server_identity_challenge(&self, c: ServerIdentityChallenge) { if self.live() { self.inner.on_server_identity_challenge(c) } }
-    fn on_channel_acl_received(&self, a: ChannelAcl) { if self.live() { self.inner.on_channel_acl_received(a) } }
-    fn on_connection_status_changed(&self, s: ConnectionStatus) { if self.live() { self.inner.on_connection_status_changed(s) } }
-    fn on_channels_updated(&self, c: Vec<ChannelInfo>) { if self.live() { self.inner.on_channels_updated(c) } }
-    fn on_users_updated(&self, u: Vec<UserInfo>) { if self.live() { self.inner.on_users_updated(u) } }
-    fn on_user_talking_changed(&self, s: u32, t: bool, st: TalkingState) { if self.live() { self.inner.on_user_talking_changed(s, t, st) } }
-    fn on_chat_message(&self, m: ChatMessage) { if self.live() { self.inner.on_chat_message(m) } }
-    fn on_ping_updated(&self, t: f32, u: f32, tun: bool) { if self.live() { self.inner.on_ping_updated(t, u, tun) } }
-    fn on_server_connection_info_updated(&self, i: ServerConnectionInfo) { if self.live() { self.inner.on_server_connection_info_updated(i) } }
-    fn on_registered_users_updated(&self, u: Vec<RegisteredUser>) { if self.live() { self.inner.on_registered_users_updated(u) } }
-    fn on_ban_list_updated(&self, b: Vec<BanEntryInfo>) { if self.live() { self.inner.on_ban_list_updated(b) } }
-    fn on_user_stats_received(&self, s: UserStatsInfo) { if self.live() { self.inner.on_user_stats_received(s) } }
-    fn on_connection_error(&self, k: ConnectionErrorKind, m: String) { if self.live() { self.inner.on_connection_error(k, m) } }
-    fn on_command_failed(&self, c: String, r: String) { if self.live() { self.inner.on_command_failed(c, r) } }
+    fn on_server_identity_challenge(&self, c: ServerIdentityChallenge) {
+        if self.live() {
+            self.inner.on_server_identity_challenge(c)
+        }
+    }
+    fn on_channel_acl_received(&self, a: ChannelAcl) {
+        if self.live() {
+            self.inner.on_channel_acl_received(a)
+        }
+    }
+    fn on_connection_status_changed(&self, s: ConnectionStatus) {
+        if self.live() {
+            self.inner.on_connection_status_changed(s)
+        }
+    }
+    fn on_channels_updated(&self, c: Vec<ChannelInfo>) {
+        if self.live() {
+            self.inner.on_channels_updated(c)
+        }
+    }
+    fn on_users_updated(&self, u: Vec<UserInfo>) {
+        if self.live() {
+            self.inner.on_users_updated(u)
+        }
+    }
+    fn on_user_talking_changed(&self, s: u32, t: bool, st: TalkingState) {
+        if self.live() {
+            self.inner.on_user_talking_changed(s, t, st)
+        }
+    }
+    fn on_chat_message(&self, m: ChatMessage) {
+        if self.live() {
+            self.inner.on_chat_message(m)
+        }
+    }
+    fn on_ping_updated(&self, t: f32, u: f32, tun: bool) {
+        if self.live() {
+            self.inner.on_ping_updated(t, u, tun)
+        }
+    }
+    fn on_server_connection_info_updated(&self, i: ServerConnectionInfo) {
+        if self.live() {
+            self.inner.on_server_connection_info_updated(i)
+        }
+    }
+    fn on_registered_users_updated(&self, u: Vec<RegisteredUser>) {
+        if self.live() {
+            self.inner.on_registered_users_updated(u)
+        }
+    }
+    fn on_ban_list_updated(&self, b: Vec<BanEntryInfo>) {
+        if self.live() {
+            self.inner.on_ban_list_updated(b)
+        }
+    }
+    fn on_user_stats_received(&self, s: UserStatsInfo) {
+        if self.live() {
+            self.inner.on_user_stats_received(s)
+        }
+    }
+    fn on_connection_error(&self, k: ConnectionErrorKind, m: String) {
+        if self.live() {
+            self.inner.on_connection_error(k, m)
+        }
+    }
+    fn on_command_failed(&self, c: String, r: String) {
+        if self.live() {
+            self.inner.on_command_failed(c, r)
+        }
+    }
+    fn on_user_texture_changed(&self, session_id: u32) {
+        if self.live() {
+            self.inner.on_user_texture_changed(session_id)
+        }
+    }
+    fn on_user_comment_changed(&self, session_id: u32) {
+        if self.live() {
+            self.inner.on_user_comment_changed(session_id)
+        }
+    }
+    fn on_channel_description_changed(&self, channel_id: u32) {
+        if self.live() {
+            self.inner.on_channel_description_changed(channel_id)
+        }
+    }
+    fn on_local_transmission_changed(&self, transmitting: bool) {
+        if self.live() {
+            self.inner.on_local_transmission_changed(transmitting)
+        }
+    }
 }
 
 #[derive(uniffi::Record, Clone, Debug, Default)]
@@ -346,33 +445,57 @@ mod gate_tests {
     impl MumbleEventHandler for Count {
         fn on_server_identity_challenge(&self, _: ServerIdentityChallenge) {}
         fn on_channel_acl_received(&self, _: ChannelAcl) {}
-        fn on_connection_status_changed(&self, _: ConnectionStatus) { self.0.fetch_add(1, Ordering::SeqCst); }
-        fn on_channels_updated(&self, _: Vec<ChannelInfo>) { self.0.fetch_add(1, Ordering::SeqCst); }
+        fn on_connection_status_changed(&self, _: ConnectionStatus) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+        fn on_channels_updated(&self, _: Vec<ChannelInfo>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
         fn on_users_updated(&self, _: Vec<UserInfo>) {}
         fn on_user_talking_changed(&self, _: u32, _: bool, _: TalkingState) {}
-        fn on_chat_message(&self, _: ChatMessage) { self.0.fetch_add(1, Ordering::SeqCst); }
+        fn on_chat_message(&self, _: ChatMessage) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
         fn on_ping_updated(&self, _: f32, _: f32, _: bool) {}
         fn on_server_connection_info_updated(&self, _: ServerConnectionInfo) {}
         fn on_registered_users_updated(&self, _: Vec<RegisteredUser>) {}
         fn on_ban_list_updated(&self, _: Vec<BanEntryInfo>) {}
         fn on_user_stats_received(&self, _: UserStatsInfo) {}
-        fn on_connection_error(&self, _: ConnectionErrorKind, _: String) { self.0.fetch_add(1, Ordering::SeqCst); }
+        fn on_connection_error(&self, _: ConnectionErrorKind, _: String) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
         fn on_command_failed(&self, _: String, _: String) {}
+        fn on_user_texture_changed(&self, _: u32) {}
+        fn on_user_comment_changed(&self, _: u32) {}
+        fn on_channel_description_changed(&self, _: u32) {}
+        fn on_local_transmission_changed(&self, _: bool) {}
     }
 
     #[test]
     fn events_of_a_replaced_connection_are_dropped() {
         let inner = Arc::new(Count::default());
         let current = Arc::new(AtomicU64::new(1));
-        let old = GatedHandler { inner: inner.clone(), current: current.clone(), mine: 1 };
+        let old = GatedHandler {
+            inner: inner.clone(),
+            current: current.clone(),
+            mine: 1,
+        };
         old.on_connection_status_changed(ConnectionStatus::Connected);
         assert_eq!(inner.0.load(Ordering::SeqCst), 1);
         current.store(2, Ordering::SeqCst); // a newer connect()/disconnect() happened
         old.on_connection_status_changed(ConnectionStatus::Disconnected);
         old.on_channels_updated(vec![]);
         old.on_connection_error(ConnectionErrorKind::Io, "late".into());
-        assert_eq!(inner.0.load(Ordering::SeqCst), 1, "stale session must not reach the UI");
-        let new = GatedHandler { inner: inner.clone(), current, mine: 2 };
+        assert_eq!(
+            inner.0.load(Ordering::SeqCst),
+            1,
+            "stale session must not reach the UI"
+        );
+        let new = GatedHandler {
+            inner: inner.clone(),
+            current,
+            mine: 2,
+        };
         new.on_channels_updated(vec![]);
         assert_eq!(inner.0.load(Ordering::SeqCst), 2);
     }

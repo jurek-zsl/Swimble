@@ -24,6 +24,8 @@ final class IOSAudioEngine: VoiceAudioEngine {
                                                                  wasMutedBeforeInterruption: false)
     @ObservationIgnored private var meterTimer: Timer?
     @ObservationIgnored private var reconnectTimer: Timer?
+    /// Deadline `reconnectTimer` is armed for.
+    @ObservationIgnored private var reconnectTimerDeadline: Date?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The store wants audio (between `start()` and `stop()`/`.stopEngine`).
     @ObservationIgnored private var shouldRun = false
@@ -34,10 +36,49 @@ final class IOSAudioEngine: VoiceAudioEngine {
     @ObservationIgnored private var applyingSessionMute = false
 
     private(set) var isRunning = false
+    /// Pushed by Rust on every capture-gate edge (`onLocalTransmissionChanged`).
     private(set) var isTransmitting = false
+    /// Sampled at 15 Hz only while a meter view demands it
+    /// (`beginLevelMetering()`), written only on a new 0.5 dB step.
     private(set) var inputLevelDb: Float = -100
     var lastError: String?
     var onTransmissionChanged: (@Sendable (Bool) -> Void)?
+    @ObservationIgnored private var transmissionEdges: TransmissionEdgeGate?
+    @ObservationIgnored private var levelMeteringDemand = 0
+    @ObservationIgnored private var levelStep: Float = .nan
+
+    func bindTransmissionEdges(_ edges: TransmissionEdgeGate) {
+        transmissionEdges = edges
+        edges.setHandler { [weak self] transmitting in
+            // Edges from before the last stop are dropped by the gate; a late
+            // `true` while stopped is ignored (the worker's `false` follows).
+            guard let self, self.isRunning || !transmitting else { return }
+            self.setTransmitting(transmitting)
+        }
+    }
+
+    func beginLevelMetering() { levelMeteringDemand += 1; updateMeterTimer() }
+    func endLevelMetering() { levelMeteringDemand = max(0, levelMeteringDemand - 1); updateMeterTimer() }
+
+    private func updateMeterTimer() {
+        let wanted = isRunning && levelMeteringDemand > 0
+        guard wanted != (meterTimer != nil) else { return }
+        guard wanted else { meterTimer?.invalidate(); meterTimer = nil; return }
+        let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.meterTick() }
+        }
+        timer.tolerance = 0.01
+        meterTimer = timer
+        meterTick()
+    }
+
+    private func meterTick() {
+        let micDb = client.audioMetrics().micDb
+        let step = (micDb * 2).rounded() / 2
+        guard step != levelStep else { return }
+        levelStep = step
+        inputLevelDb = micDb
+    }
 
     var isMuted = false {
         didSet {
@@ -242,20 +283,27 @@ final class IOSAudioEngine: VoiceAudioEngine {
         updateReconnectTimer()
     }
 
+    /// One-shot timer at the end of the reconnect window (the old 1 s poll acted
+    /// up to 1 s after it). If it fires before the policy agrees the window is over,
+    /// it re-arms for the same deadline.
     private func updateReconnectTimer() {
-        if policy.isInReconnectWindow {
-            guard reconnectTimer == nil else { return }
-            reconnectTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.perform(self.policy.handle(.tick(now: Date())))
-                    self.updateReconnectTimer()
-                }
+        let deadline = policy.reconnectWindowDeadline
+        if deadline == reconnectTimerDeadline && (deadline == nil || reconnectTimer != nil) { return }
+        reconnectTimer?.invalidate()
+        reconnectTimer = nil
+        reconnectTimerDeadline = deadline
+        guard let deadline else { return }
+        let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.reconnectTimer = nil
+                self.perform(self.policy.handle(.tick(now: Date())))
+                self.updateReconnectTimer()
             }
-        } else {
-            reconnectTimer?.invalidate()
-            reconnectTimer = nil
         }
+        timer.tolerance = 0.5
+        RunLoop.main.add(timer, forMode: .default)
+        reconnectTimer = timer
     }
 
     // MARK: - Graph
@@ -299,19 +347,13 @@ final class IOSAudioEngine: VoiceAudioEngine {
         isRunning = true
         lastError = tapInstalled ? nil : "Microphone unavailable; listening only."
         swimble_audio_active(endpoint.handle, true)
-        meterTimer?.invalidate()
-        meterTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let metrics = self.client.audioMetrics()
-                self.inputLevelDb = metrics.micDb
-                self.setTransmitting(metrics.transmitting)
-            }
-        }
+        updateMeterTimer()
     }
 
     private func stopGraph() {
         meterTimer?.invalidate(); meterTimer = nil
+        // Before deactivating Rust: edges posted until now belong to this run.
+        transmissionEdges?.invalidate()
         guard isRunning else { swimble_audio_active(endpoint.handle, false); return }
         engine.stop()
         swimble_audio_active(endpoint.handle, false)
@@ -320,6 +362,7 @@ final class IOSAudioEngine: VoiceAudioEngine {
         isRunning = false
         setTransmitting(false)
         inputLevelDb = -100
+        levelStep = .nan
     }
 
     private func tearDownNodes() {
@@ -392,6 +435,7 @@ final class IOSAudioEngine: VoiceAudioEngine {
     /// graph without touching it and build a fresh engine.
     private func rebuildAfterMediaServicesReset() {
         meterTimer?.invalidate(); meterTimer = nil
+        transmissionEdges?.invalidate()
         swimble_audio_active(endpoint.handle, false)
         sourceNode = nil
         tapInstalled = false

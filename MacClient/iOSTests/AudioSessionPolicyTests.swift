@@ -97,6 +97,27 @@ final class AudioSessionPolicyTests: XCTestCase {
         XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(500))), [])
     }
 
+    /// The engine arms one timer at this deadline instead of ticking every second.
+    func testReconnectWindowDeadlineTracksTheWindow() {
+        var policy = connectedPolicy()
+        let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        XCTAssertNil(policy.reconnectWindowDeadline)
+
+        _ = policy.handle(.connectionLost(at: t0, willReconnect: true))
+        XCTAssertEqual(policy.reconnectWindowDeadline, t0.addingTimeInterval(120))
+        // A failed retry does not move it.
+        _ = policy.handle(.connectionLost(at: t0.addingTimeInterval(60), willReconnect: true))
+        XCTAssertEqual(policy.reconnectWindowDeadline, t0.addingTimeInterval(120))
+        // A tick at the deadline closes the window.
+        XCTAssertEqual(policy.handle(.tick(now: t0.addingTimeInterval(120))), [.stopEngine])
+        XCTAssertNil(policy.reconnectWindowDeadline)
+
+        var reconnected = connectedPolicy()
+        _ = reconnected.handle(.connectionLost(at: t0, willReconnect: true))
+        _ = reconnected.handle(.reconnected)
+        XCTAssertNil(reconnected.reconnectWindowDeadline)
+    }
+
     func testReconnectWithinWindowKeepsEngine() {
         var policy = connectedPolicy()
         let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)

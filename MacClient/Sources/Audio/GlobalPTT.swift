@@ -282,6 +282,17 @@ public final class GlobalPTT: @unchecked Sendable {
         }
     }
 
+    /// User bindings for plugin-declared shortcut actions: plugin key → action id → key.
+    /// Plugins never see raw keys; presses are forwarded through PluginCenter.
+    public var pluginShortcutBindings: [String: [String: PTTKeybind]] = [:] {
+        didSet {
+            if let data = PluginShortcutMapping.encode(pluginShortcutBindings) {
+                UserDefaults.standard.set(data, forKey: "Swimble_PluginShortcuts")
+            }
+        }
+    }
+    private var pressedPluginActions: Set<PluginActionRef> = []
+
     public var onToggleMute: (@MainActor @Sendable () -> Void)?
     public var onToggleDeafen: (@MainActor @Sendable () -> Void)?
     public var onWhisperChanged: (@MainActor @Sendable (Bool) -> Void)?
@@ -339,6 +350,7 @@ public final class GlobalPTT: @unchecked Sendable {
         onToggleOverlay = { [weak store] in if let store { FloatingOverlayManager.shared.toggle(store: store) } }
         if localMonitor == nil { startMonitoring() }
         syncWithSettings(state: SettingsState.shared)
+        PluginCenter.shared.focusDidChange(to: store)
     }
     private var lastToggleTimes: [KeybindAction: Date] = [:]
 
@@ -378,6 +390,7 @@ public final class GlobalPTT: @unchecked Sendable {
             self.overlayToggleKeybind = nil
         }
 
+        self.pluginShortcutBindings = PluginShortcutMapping.decode(UserDefaults.standard.data(forKey: "Swimble_PluginShortcuts"))
         self.isAccessibilityTrusted = Self.checkAccessibility(prompt: false)
     }
 
@@ -584,6 +597,7 @@ public final class GlobalPTT: @unchecked Sendable {
         let firstPress = isDown ? pressedKeys.insert(keyCode).inserted : false
         if !isDown { pressedKeys.remove(keyCode) }
         handleAdvancedShortcuts(keyCode: keyCode, flags: modifierFlags, down: isDown, firstPress: firstPress)
+        handlePluginShortcuts(keyCode: keyCode, flags: modifierFlags, down: isDown, firstPress: firstPress)
 
         // 1. Push-to-Talk Handling
         if let engine = audioEngine, engine.isPushToTalk {
@@ -696,6 +710,40 @@ public final class GlobalPTT: @unchecked Sendable {
                     group: preset.group.isEmpty ? nil : preset.group, links: preset.links, children: preset.children))
             }
             store.setWhispering(down, targetId: UInt8(id)); store.audioEngine.setPushToTalkActive(down)
+        }
+    }
+
+    // MARK: - Plugin Shortcuts
+
+    /// Bind (or clear with nil) a plugin action and tell the host.
+    public func setPluginShortcut(_ keybind: PTTKeybind?, pluginKey: String, actionId: String) {
+        var actions = pluginShortcutBindings[pluginKey] ?? [:]
+        actions[actionId] = keybind
+        pluginShortcutBindings[pluginKey] = actions.isEmpty ? nil : actions
+        PluginCenter.shared.pushShortcutBindings(pluginKey: pluginKey)
+    }
+
+    public func removePluginShortcuts(pluginKey: String) {
+        pluginShortcutBindings.removeValue(forKey: pluginKey)
+        pressedPluginActions = pressedPluginActions.filter { $0.pluginKey != pluginKey }
+    }
+
+    /// Presses go to every action bound to the combination; releases go to
+    /// the actions this key started (the host drops releases of non-hold actions).
+    private func handlePluginShortcuts(keyCode: UInt16, flags: UInt, down: Bool, firstPress: Bool) {
+        guard !pluginShortcutBindings.isEmpty || !pressedPluginActions.isEmpty else { return }
+        if down {
+            guard firstPress else { return }
+            for action in PluginShortcutMapping.actions(bindings: pluginShortcutBindings, keyCode: keyCode, flags: flags) {
+                pressedPluginActions.insert(action)
+                PluginCenter.shared.shortcutPressed(action, pressed: true)
+            }
+        } else {
+            let released = pressedPluginActions.filter { pluginShortcutBindings[$0.pluginKey]?[$0.actionId]?.keyCode == keyCode }
+            for action in released.sorted(by: { ($0.pluginKey, $0.actionId) < ($1.pluginKey, $1.actionId) }) {
+                pressedPluginActions.remove(action)
+                PluginCenter.shared.shortcutPressed(action, pressed: false)
+            }
         }
     }
 

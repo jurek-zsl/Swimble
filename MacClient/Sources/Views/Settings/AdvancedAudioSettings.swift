@@ -19,7 +19,6 @@ struct AudioQualitySettings: View {
 struct PositionalAudioSettings: View {
     @Bindable var store: MumbleStore
     @Bindable private var preferences = ClientPreferences.shared
-    @State private var pluginStatus = ""
     @State private var diagnostics = ""
     var body: some View {
         SettingsCard {
@@ -41,26 +40,34 @@ struct PositionalAudioSettings: View {
                 }
             }
             DisclosureGroup("Native game plugins") {
-                ForEach(preferences.pluginPaths, id: \.self) { path in
+                let center = PluginCenter.shared
+                if center.positionalPlugins.isEmpty {
+                    Text("No positional plugins installed.").font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(center.positionalPlugins, id: \.key) { info in
                     HStack {
-                        Text(URL(fileURLWithPath: path).lastPathComponent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(info.name)
+                            if let error = info.error {
+                                Text(error).font(.caption).foregroundStyle(.red).lineLimit(2)
+                            } else {
+                                Text(info.loaded ? "Running" : (info.enabled ? "Enabled" : "Off")).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
-                        Button("Enable") { pluginStatus = store.client.loadPositionalPlugin(path: path) }
-                        Button("Remove") { store.client.unloadPositionalPlugin(); preferences.pluginPaths.removeAll { $0 == path } }
+                        Toggle("Enabled", isOn: Binding(get: { info.enabled }, set: { on in
+                            Task { await center.setEnabled(info.key, on, origin: .settings) }
+                        }))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
                     }
                 }
                 HStack {
-                    Button("Add Plugin…") {
-                        let panel = NSOpenPanel(); panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
-                        if panel.runModal() == .OK, let url = panel.url {
-                            pluginStatus = store.client.loadPositionalPlugin(path: url.path)
-                            if pluginStatus.hasPrefix("Loaded"), !preferences.pluginPaths.contains(url.path) { preferences.pluginPaths.append(url.path) }
-                        }
-                    }
-                    Button("Unlink Plugin") { store.client.unloadPositionalPlugin(); pluginStatus = "Plugin unlinked." }
+                    Button("Add Plugin…") { PluginInstallFlow.presentOpenPanel(origin: .settings) }
+                        .disabled(!center.isAvailable)
+                    Button("Manage Plugins…") { store.selectedSettingsTab = .plugins }
                 }
-                Text("Load trusted native macOS Mumble positional plugins. Windows binaries and game processes that macOS does not permit reading cannot be used.").font(.caption).foregroundStyle(.secondary)
-                if !pluginStatus.isEmpty { Text(pluginStatus).font(.caption).textSelection(.enabled) }
+                Text("Positional plugins are managed with all other plugins in Settings ▸ Plugins. Windows binaries and game processes that macOS does not permit reading cannot be used.").font(.caption).foregroundStyle(.secondary)
             }
             Button("Refresh Positioning Diagnostics") { diagnostics = store.client.positioningDiagnostics() }
             if !diagnostics.isEmpty { Text(diagnostics).font(.caption.monospaced()).textSelection(.enabled) }

@@ -254,9 +254,16 @@ public struct FloatingOverlayPillView: View {
             )
     }
 
+    /// `overlay` plugin contributions shown in the expanded card (top + bottom).
+    private var pluginContributionCount: Int {
+        PluginOverlayContributionsView.entries(store: store, placement: "top").count
+            + PluginOverlayContributionsView.entries(store: store, placement: "bottom").count
+    }
+
     public var body: some View {
         mainContent
             .onAppear {
+                FloatingOverlayManager.shared.pluginContributionHeight = CGFloat(pluginContributionCount) * FloatingOverlayManager.pluginContributionRowHeight
                 FloatingOverlayManager.shared.updateLayout(
                     isConnected: store.connectionStatus == .connected,
                     isCollapsed: isCollapsed,
@@ -279,6 +286,14 @@ public struct FloatingOverlayPillView: View {
                         memberCount: newCount
                     )
                 }
+            }
+            .onChange(of: pluginContributionCount) { _, count in
+                FloatingOverlayManager.shared.pluginContributionHeight = CGFloat(count) * FloatingOverlayManager.pluginContributionRowHeight
+                FloatingOverlayManager.shared.updateLayout(
+                    isConnected: store.connectionStatus == .connected,
+                    isCollapsed: isCollapsed,
+                    memberCount: channelMembers.count
+                )
             }
             .onChange(of: settings.showFpsCounter) { _, _ in
                 FloatingOverlayManager.shared.updateLayout(
@@ -519,12 +534,18 @@ public struct FloatingOverlayPillView: View {
                     .opacity(0.3)
                     .padding(.horizontal, 6)
 
+                // Plugin contributions (`swimble.overlay`, placement "top")
+                PluginOverlayContributionsView(store: store, placement: "top")
+
                 // Channel Members
                 if channelMembers.count > 7 {
                     ScrollView(.vertical, showsIndicators: true) {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(channelMembers) { member in
-                                ChannelMemberOverlayRow(member: member)
+                                HStack(spacing: 2) {
+                                    ChannelMemberOverlayRow(member: member)
+                                    PluginOverlayUserBadges(store: store, session: member.id)
+                                }
                             }
                         }
                     }
@@ -534,12 +555,18 @@ public struct FloatingOverlayPillView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(channelMembers) { member in
-                            ChannelMemberOverlayRow(member: member)
+                            HStack(spacing: 2) {
+                                ChannelMemberOverlayRow(member: member)
+                                PluginOverlayUserBadges(store: store, session: member.id)
+                            }
                         }
                     }
                     .padding(.horizontal, 4)
                     .padding(.bottom, 6)
                 }
+
+                // Plugin contributions (`swimble.overlay`, placement "bottom")
+                PluginOverlayContributionsView(store: store, placement: "bottom")
             }
             .frame(width: overlayWidth)
             .glassEffect(
@@ -678,6 +705,9 @@ public final class FloatingOverlayManager: ObservableObject {
     @Published public private(set) var isVisible: Bool = false
 
     private var initialMouseOffset: CGPoint? = nil
+    /// Extra height of the expanded card for plugin `overlay` contributions.
+    public var pluginContributionHeight: CGFloat = 0
+    public static let pluginContributionRowHeight: CGFloat = 30
     private let userDefaultsXKey = "Swimble_Overlay_Position_X"
     private let userDefaultsYKey = "Swimble_Overlay_Position_Y"
 
@@ -753,9 +783,9 @@ public final class FloatingOverlayManager: ObservableObject {
             let rowHeight: CGFloat = 26
             let headerAndPadding: CGFloat = 58
             if memberCount > 7 {
-                targetHeight = 270
+                targetHeight = 270 + pluginContributionHeight
             } else {
-                targetHeight = max(84, headerAndPadding + CGFloat(memberCount) * rowHeight)
+                targetHeight = max(84, headerAndPadding + CGFloat(memberCount) * rowHeight) + pluginContributionHeight
             }
         }
 

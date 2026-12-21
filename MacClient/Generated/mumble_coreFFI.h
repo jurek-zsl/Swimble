@@ -341,6 +341,223 @@ typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod13)(uint64_t, Rust
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD14
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD14
+typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod14)(uint64_t, uint32_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD15
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD15
+typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod15)(uint64_t, uint32_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD16
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD16
+typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod16)(uint64_t, uint32_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD17
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER_METHOD17
+typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod17)(uint64_t, int8_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceLocalCommandListenerMethod0)(uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD0
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod0)(uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD1
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod1)(uint64_t, RustBuffer, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD2
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD2
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod2)(uint64_t, RustBuffer, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD3
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD3
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod3)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD4
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD4
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod4)(uint64_t, RustBuffer, uint64_t, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD5
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD5
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod5)(uint64_t, RustBuffer, uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD6
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD6
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod6)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD7
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD7
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod7)(uint64_t, int32_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD8
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD8
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod8)(uint64_t, int32_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD9
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD9
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod9)(uint64_t, RustBuffer, float, int8_t* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD10
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD10
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod10)(uint64_t, RustBuffer, RustBuffer, RustBuffer* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD11
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD11
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod11)(uint64_t, RustBuffer, RustBuffer, RustBuffer, int8_t* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD12
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD12
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod12)(uint64_t, RustBuffer, RustBuffer* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD13
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD13
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod13)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD14
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD14
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod14)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD15
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD15
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod15)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD16
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD16
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod16)(uint64_t, RustBuffer, uint64_t, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD17
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD17
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod17)(uint64_t, RustBuffer, uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD18
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD18
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod18)(uint64_t, RustBuffer, RustBuffer, int8_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD19
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD19
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod19)(uint64_t, RustBuffer, uint64_t, int32_t, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD20
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD20
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod20)(uint64_t, RustBuffer, uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD21
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD21
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod21)(uint64_t, RustBuffer, int32_t, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD22
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD22
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod22)(uint64_t, RustBuffer, int8_t* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD23
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD23
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod23)(uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD24
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD24
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod24)(uint64_t, RustBuffer, int32_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD25
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE_METHOD25
+typedef void (*UniffiCallbackInterfacePluginUiDelegateMethod25)(uint64_t, RustBuffer, uint64_t, RustBuffer, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_MUMBLE_EVENT_HANDLER
 typedef struct UniffiVTableCallbackInterfaceMumbleEventHandler {
@@ -360,7 +577,54 @@ typedef struct UniffiVTableCallbackInterfaceMumbleEventHandler {
     UniffiCallbackInterfaceMumbleEventHandlerMethod11 _Nonnull onUserStatsReceived;
     UniffiCallbackInterfaceMumbleEventHandlerMethod12 _Nonnull onConnectionError;
     UniffiCallbackInterfaceMumbleEventHandlerMethod13 _Nonnull onCommandFailed;
+    UniffiCallbackInterfaceMumbleEventHandlerMethod14 _Nonnull onUserTextureChanged;
+    UniffiCallbackInterfaceMumbleEventHandlerMethod15 _Nonnull onUserCommentChanged;
+    UniffiCallbackInterfaceMumbleEventHandlerMethod16 _Nonnull onChannelDescriptionChanged;
+    UniffiCallbackInterfaceMumbleEventHandlerMethod17 _Nonnull onLocalTransmissionChanged;
 } UniffiVTableCallbackInterfaceMumbleEventHandler;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER
+typedef struct UniffiVTableCallbackInterfaceLocalCommandListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceLocalCommandListenerMethod0 _Nonnull onLocalCommandsAvailable;
+} UniffiVTableCallbackInterfaceLocalCommandListener;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_PLUGIN_UI_DELEGATE
+typedef struct UniffiVTableCallbackInterfacePluginUiDelegate {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfacePluginUiDelegateMethod0 _Nonnull pluginsChanged;
+    UniffiCallbackInterfacePluginUiDelegateMethod1 _Nonnull uiTreeChanged;
+    UniffiCallbackInterfacePluginUiDelegateMethod2 _Nonnull openWindow;
+    UniffiCallbackInterfacePluginUiDelegateMethod3 _Nonnull closeWindow;
+    UniffiCallbackInterfacePluginUiDelegateMethod4 _Nonnull showPrompt;
+    UniffiCallbackInterfacePluginUiDelegateMethod5 _Nonnull cancelPrompt;
+    UniffiCallbackInterfacePluginUiDelegateMethod6 _Nonnull postNotification;
+    UniffiCallbackInterfacePluginUiDelegateMethod7 _Nonnull postChatLine;
+    UniffiCallbackInterfacePluginUiDelegateMethod8 _Nonnull postChatCard;
+    UniffiCallbackInterfacePluginUiDelegateMethod9 _Nonnull playSample;
+    UniffiCallbackInterfacePluginUiDelegateMethod10 _Nonnull keychainGet;
+    UniffiCallbackInterfacePluginUiDelegateMethod11 _Nonnull keychainSet;
+    UniffiCallbackInterfacePluginUiDelegateMethod12 _Nonnull verifyCodeSignature;
+    UniffiCallbackInterfacePluginUiDelegateMethod13 _Nonnull applySetting;
+    UniffiCallbackInterfacePluginUiDelegateMethod14 _Nonnull settingsSchemaChanged;
+    UniffiCallbackInterfacePluginUiDelegateMethod15 _Nonnull shortcutsChanged;
+    UniffiCallbackInterfacePluginUiDelegateMethod16 _Nonnull captureRequest;
+    UniffiCallbackInterfacePluginUiDelegateMethod17 _Nonnull captureStop;
+    UniffiCallbackInterfacePluginUiDelegateMethod18 _Nonnull setCaptureChip;
+    UniffiCallbackInterfacePluginUiDelegateMethod19 _Nonnull surfaceCreated;
+    UniffiCallbackInterfacePluginUiDelegateMethod20 _Nonnull surfaceEnded;
+    UniffiCallbackInterfacePluginUiDelegateMethod21 _Nonnull pluginActionAttributed;
+    UniffiCallbackInterfacePluginUiDelegateMethod22 _Nonnull openUrl;
+    UniffiCallbackInterfacePluginUiDelegateMethod23 _Nonnull chatCommandsChanged;
+    UniffiCallbackInterfacePluginUiDelegateMethod24 _Nonnull requestBind;
+    UniffiCallbackInterfacePluginUiDelegateMethod25 _Nonnull requestPermissions;
+} UniffiVTableCallbackInterfacePluginUiDelegate;
 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CLONE_MUMBLECLIENT
@@ -401,6 +665,11 @@ uint64_t uniffi_mumble_core_fn_method_mumbleclient_audio_port_handle(uint64_t pt
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_BAN_USER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_BAN_USER
 void uniffi_mumble_core_fn_method_mumbleclient_ban_user(uint64_t ptr, uint32_t session_id, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_CHANNEL_DESCRIPTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_CHANNEL_DESCRIPTION
+RustBuffer uniffi_mumble_core_fn_method_mumbleclient_channel_description(uint64_t ptr, uint32_t channel_id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_CLEAR_COMMENT_AND_DISCONNECT
@@ -526,6 +795,11 @@ RustBuffer uniffi_mumble_core_fn_method_mumbleclient_load_positional_plugin(uint
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_MOVE_USER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_MOVE_USER
 void uniffi_mumble_core_fn_method_mumbleclient_move_user(uint64_t ptr, uint32_t session_id, uint32_t channel_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
+RustBuffer uniffi_mumble_core_fn_method_mumbleclient_plugin_connection_id(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_POSITIONING_DIAGNOSTICS
@@ -673,6 +947,11 @@ void uniffi_mumble_core_fn_method_mumbleclient_set_comment(uint64_t ptr, RustBuf
 void uniffi_mumble_core_fn_method_mumbleclient_set_loopback_mode(uint64_t ptr, uint32_t mode, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_PLUGIN_CONNECTION_TITLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_PLUGIN_CONNECTION_TITLE
+void uniffi_mumble_core_fn_method_mumbleclient_set_plugin_connection_title(uint64_t ptr, RustBuffer title, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_RECORDING_STATE
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_RECORDING_STATE
 void uniffi_mumble_core_fn_method_mumbleclient_set_recording_state(uint64_t ptr, int8_t recording, RustCallStatus *_Nonnull out_status
@@ -728,9 +1007,395 @@ void uniffi_mumble_core_fn_method_mumbleclient_stop_recording(uint64_t ptr, Rust
 void uniffi_mumble_core_fn_method_mumbleclient_unload_positional_plugin(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_USER_COMMENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_USER_COMMENT
+RustBuffer uniffi_mumble_core_fn_method_mumbleclient_user_comment(uint64_t ptr, uint32_t session_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_USER_TEXTURE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_USER_TEXTURE
+RustBuffer uniffi_mumble_core_fn_method_mumbleclient_user_texture(uint64_t ptr, uint32_t session_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CLONE_PLUGINMANAGERFFI
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CLONE_PLUGINMANAGERFFI
+uint64_t uniffi_mumble_core_fn_clone_pluginmanagerffi(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FREE_PLUGINMANAGERFFI
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FREE_PLUGINMANAGERFFI
+void uniffi_mumble_core_fn_free_pluginmanagerffi(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CONSTRUCTOR_PLUGINMANAGERFFI_NEW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CONSTRUCTOR_PLUGINMANAGERFFI_NEW
+uint64_t uniffi_mumble_core_fn_constructor_pluginmanagerffi_new(RustCallStatus *_Nonnull out_status
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_BIND_TO_CONNECTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_BIND_TO_CONNECTION
+void uniffi_mumble_core_fn_method_pluginmanagerffi_bind_to_connection(uint64_t ptr, RustBuffer key, int32_t conn_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_BOOTSTRAP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_BOOTSTRAP
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_bootstrap(uint64_t ptr, RustBuffer legacy_paths, int8_t safe_mode
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CAPTURE_ENDED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CAPTURE_ENDED
+void uniffi_mumble_core_fn_method_pluginmanagerffi_capture_ended(uint64_t ptr, RustBuffer plugin_key, uint64_t stream, int32_t status, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CAPTURE_STARTED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CAPTURE_STARTED
+void uniffi_mumble_core_fn_method_pluginmanagerffi_capture_started(uint64_t ptr, RustBuffer plugin_key, uint64_t stream, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CHAT_COMMANDS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CHAT_COMMANDS
+RustBuffer uniffi_mumble_core_fn_method_pluginmanagerffi_chat_commands(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CHECK_FOR_UPDATES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_CHECK_FOR_UPDATES
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_check_for_updates(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_DISABLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_DISABLE
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_disable(uint64_t ptr, RustBuffer key
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_DROPPED_EVENT_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_DROPPED_EVENT_COUNT
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_dropped_event_count(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_ENABLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_ENABLE
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_enable(uint64_t ptr, RustBuffer key
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_INSTALL
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_INSTALL
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_install(uint64_t ptr, RustBuffer path
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_INSTALL_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_INSTALL_UPDATE
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_install_update(uint64_t ptr, RustBuffer key, RustBuffer path
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_LIST_PLUGINS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_LIST_PLUGINS
+RustBuffer uniffi_mumble_core_fn_method_pluginmanagerffi_list_plugins(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_MIC_ACTIVATION_OVERRIDE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_MIC_ACTIVATION_OVERRIDE
+int8_t uniffi_mumble_core_fn_method_pluginmanagerffi_mic_activation_override(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_PERMISSION_RESULT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_PERMISSION_RESULT
+void uniffi_mumble_core_fn_method_pluginmanagerffi_permission_result(uint64_t ptr, RustBuffer plugin_key, uint64_t request, RustBuffer granted, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_PROMPT_RESULT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_PROMPT_RESULT
+void uniffi_mumble_core_fn_method_pluginmanagerffi_prompt_result(uint64_t ptr, RustBuffer plugin_key, uint64_t request, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REMOVE
+uint64_t uniffi_mumble_core_fn_method_pluginmanagerffi_remove(uint64_t ptr, RustBuffer key
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REPLACE_LOCAL_MUTES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REPLACE_LOCAL_MUTES
+void uniffi_mumble_core_fn_method_pluginmanagerffi_replace_local_mutes(uint64_t ptr, int32_t conn_id, RustBuffer sessions, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REPORT_KEY_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_REPORT_KEY_EVENT
+void uniffi_mumble_core_fn_method_pluginmanagerffi_report_key_event(uint64_t ptr, uint16_t kvk, int8_t pressed, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_RUN_CHAT_COMMAND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_RUN_CHAT_COMMAND
+int8_t uniffi_mumble_core_fn_method_pluginmanagerffi_run_chat_command(uint64_t ptr, int32_t conn_id, int32_t channel, RustBuffer line, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_APP_FOREGROUND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_APP_FOREGROUND
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_app_foreground(uint64_t ptr, int8_t foreground, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_BINDING
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_BINDING
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_binding(uint64_t ptr, RustBuffer key, RustBuffer policy, int8_t follow_focus, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_CAPTURE_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_CAPTURE_DEVICES
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_capture_devices(uint64_t ptr, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_DELEGATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_DELEGATE
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_delegate(uint64_t ptr, uint64_t delegate, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_FOCUSED_CONNECTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_FOCUSED_CONNECTION
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_focused_connection(uint64_t ptr, RustBuffer conn_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_GRANTS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_GRANTS
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_grants(uint64_t ptr, RustBuffer key, RustBuffer grants, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_LOCAL_MUTE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_LOCAL_MUTE
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_local_mute(uint64_t ptr, int32_t conn_id, uint32_t session, int8_t muted, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_POSITIONAL_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_POSITIONAL_SETTINGS
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_positional_settings(uint64_t ptr, double min_distance, double max_distance, double bloom, double min_volume, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SAFE_MODE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SAFE_MODE
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_safe_mode(uint64_t ptr, int8_t enabled, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SELF_MUTE_DEAF
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SELF_MUTE_DEAF
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_self_mute_deaf(uint64_t ptr, int8_t muted, int8_t deafened, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SHORTCUT_BINDINGS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SHORTCUT_BINDINGS
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_shortcut_bindings(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SWITCHES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_SWITCHES
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_switches(uint64_t ptr, RustBuffer key, int8_t positional, int8_t keyboard, int8_t audio_hooks, int8_t extension, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_TRANSMISSION_MODE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_TRANSMISSION_MODE
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_transmission_mode(uint64_t ptr, int32_t mode, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_VAD_THRESHOLDS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_VAD_THRESHOLDS
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_vad_thresholds(uint64_t ptr, double silence, double speech, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_VOICE_HOLD
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SET_VOICE_HOLD
+void uniffi_mumble_core_fn_method_pluginmanagerffi_set_voice_hold(uint64_t ptr, int64_t frames, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_CHANGED
+void uniffi_mumble_core_fn_method_pluginmanagerffi_settings_changed(uint64_t ptr, RustBuffer plugin_key, RustBuffer keys, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_USER_SET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_USER_SET
+void uniffi_mumble_core_fn_method_pluginmanagerffi_settings_user_set(uint64_t ptr, RustBuffer plugin_key, RustBuffer key, RustBuffer value_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_VALUES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SETTINGS_VALUES
+RustBuffer uniffi_mumble_core_fn_method_pluginmanagerffi_settings_values(uint64_t ptr, RustBuffer plugin_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SHORTCUT_PRESSED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SHORTCUT_PRESSED
+void uniffi_mumble_core_fn_method_pluginmanagerffi_shortcut_pressed(uint64_t ptr, RustBuffer plugin_key, RustBuffer action, int8_t pressed, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SURFACE_VISIBILITY
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_SURFACE_VISIBILITY
+void uniffi_mumble_core_fn_method_pluginmanagerffi_surface_visibility(uint64_t ptr, RustBuffer plugin_key, uint64_t surface, int8_t visible, uint32_t width, uint32_t height, double scale, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_TRUST
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_TRUST
+void uniffi_mumble_core_fn_method_pluginmanagerffi_trust(uint64_t ptr, RustBuffer key, RustBuffer sha256, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_UI_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_UI_EVENT
+void uniffi_mumble_core_fn_method_pluginmanagerffi_ui_event(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_UI_SNAPSHOT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINMANAGERFFI_UI_SNAPSHOT
+RustBuffer uniffi_mumble_core_fn_method_pluginmanagerffi_ui_snapshot(uint64_t ptr, RustBuffer plugin_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CLONE_PLUGINUIDELEGATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_CLONE_PLUGINUIDELEGATE
+uint64_t uniffi_mumble_core_fn_clone_pluginuidelegate(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FREE_PLUGINUIDELEGATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FREE_PLUGINUIDELEGATE
+void uniffi_mumble_core_fn_free_pluginuidelegate(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_PLUGINUIDELEGATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_PLUGINUIDELEGATE
+void uniffi_mumble_core_fn_init_callback_vtable_pluginuidelegate(const UniffiVTableCallbackInterfacePluginUiDelegate* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLUGINS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLUGINS_CHANGED
+void uniffi_mumble_core_fn_method_pluginuidelegate_plugins_changed(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_UI_TREE_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_UI_TREE_CHANGED
+void uniffi_mumble_core_fn_method_pluginuidelegate_ui_tree_changed(uint64_t ptr, RustBuffer plugin_key, RustBuffer slot, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_OPEN_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_OPEN_WINDOW
+void uniffi_mumble_core_fn_method_pluginuidelegate_open_window(uint64_t ptr, RustBuffer plugin_key, RustBuffer window_id, RustBuffer options_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CLOSE_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CLOSE_WINDOW
+void uniffi_mumble_core_fn_method_pluginuidelegate_close_window(uint64_t ptr, RustBuffer plugin_key, RustBuffer window_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SHOW_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SHOW_PROMPT
+void uniffi_mumble_core_fn_method_pluginuidelegate_show_prompt(uint64_t ptr, RustBuffer plugin_key, uint64_t request, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CANCEL_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CANCEL_PROMPT
+void uniffi_mumble_core_fn_method_pluginuidelegate_cancel_prompt(uint64_t ptr, RustBuffer plugin_key, uint64_t request, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_NOTIFICATION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_NOTIFICATION
+void uniffi_mumble_core_fn_method_pluginuidelegate_post_notification(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_CHAT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_CHAT_LINE
+void uniffi_mumble_core_fn_method_pluginuidelegate_post_chat_line(uint64_t ptr, int32_t conn, RustBuffer plugin_key, RustBuffer html, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_CHAT_CARD
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_POST_CHAT_CARD
+void uniffi_mumble_core_fn_method_pluginuidelegate_post_chat_card(uint64_t ptr, int32_t conn, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLAY_SAMPLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLAY_SAMPLE
+int8_t uniffi_mumble_core_fn_method_pluginuidelegate_play_sample(uint64_t ptr, RustBuffer path, float volume, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_KEYCHAIN_GET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_KEYCHAIN_GET
+RustBuffer uniffi_mumble_core_fn_method_pluginuidelegate_keychain_get(uint64_t ptr, RustBuffer service, RustBuffer account, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_KEYCHAIN_SET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_KEYCHAIN_SET
+int8_t uniffi_mumble_core_fn_method_pluginuidelegate_keychain_set(uint64_t ptr, RustBuffer service, RustBuffer account, RustBuffer value, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_VERIFY_CODE_SIGNATURE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_VERIFY_CODE_SIGNATURE
+RustBuffer uniffi_mumble_core_fn_method_pluginuidelegate_verify_code_signature(uint64_t ptr, RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_APPLY_SETTING
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_APPLY_SETTING
+void uniffi_mumble_core_fn_method_pluginuidelegate_apply_setting(uint64_t ptr, RustBuffer key, RustBuffer value_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SETTINGS_SCHEMA_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SETTINGS_SCHEMA_CHANGED
+void uniffi_mumble_core_fn_method_pluginuidelegate_settings_schema_changed(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SHORTCUTS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SHORTCUTS_CHANGED
+void uniffi_mumble_core_fn_method_pluginuidelegate_shortcuts_changed(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CAPTURE_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CAPTURE_REQUEST
+void uniffi_mumble_core_fn_method_pluginuidelegate_capture_request(uint64_t ptr, RustBuffer plugin_key, uint64_t stream, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CAPTURE_STOP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CAPTURE_STOP
+void uniffi_mumble_core_fn_method_pluginuidelegate_capture_stop(uint64_t ptr, RustBuffer plugin_key, uint64_t stream, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SET_CAPTURE_CHIP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SET_CAPTURE_CHIP
+void uniffi_mumble_core_fn_method_pluginuidelegate_set_capture_chip(uint64_t ptr, RustBuffer plugin_key, RustBuffer json, int8_t active, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SURFACE_CREATED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SURFACE_CREATED
+void uniffi_mumble_core_fn_method_pluginuidelegate_surface_created(uint64_t ptr, RustBuffer plugin_key, uint64_t surface, int32_t conn, RustBuffer json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SURFACE_ENDED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_SURFACE_ENDED
+void uniffi_mumble_core_fn_method_pluginuidelegate_surface_ended(uint64_t ptr, RustBuffer plugin_key, uint64_t surface, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLUGIN_ACTION_ATTRIBUTED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_PLUGIN_ACTION_ATTRIBUTED
+void uniffi_mumble_core_fn_method_pluginuidelegate_plugin_action_attributed(uint64_t ptr, RustBuffer plugin_key, int32_t conn, RustBuffer summary, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_OPEN_URL
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_OPEN_URL
+int8_t uniffi_mumble_core_fn_method_pluginuidelegate_open_url(uint64_t ptr, RustBuffer url, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CHAT_COMMANDS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_CHAT_COMMANDS_CHANGED
+void uniffi_mumble_core_fn_method_pluginuidelegate_chat_commands_changed(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_REQUEST_BIND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_REQUEST_BIND
+void uniffi_mumble_core_fn_method_pluginuidelegate_request_bind(uint64_t ptr, RustBuffer plugin_key, int32_t conn, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_REQUEST_PERMISSIONS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_PLUGINUIDELEGATE_REQUEST_PERMISSIONS
+void uniffi_mumble_core_fn_method_pluginuidelegate_request_permissions(uint64_t ptr, RustBuffer plugin_key, uint64_t request, RustBuffer caps, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_MUMBLEEVENTHANDLER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_MUMBLEEVENTHANDLER
 void uniffi_mumble_core_fn_init_callback_vtable_mumbleeventhandler(const UniffiVTableCallbackInterfaceMumbleEventHandler* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_LOCALCOMMANDLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_LOCALCOMMANDLISTENER
+void uniffi_mumble_core_fn_init_callback_vtable_localcommandlistener(const UniffiVTableCallbackInterfaceLocalCommandListener* _Nonnull vtable
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_EXPORT_IDENTITY_TO_PKCS12
@@ -761,6 +1426,11 @@ uint64_t uniffi_mumble_core_fn_func_resolve_mumble_srv(RustBuffer host, uint16_t
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_PING_MUMBLE_SERVER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_PING_MUMBLE_SERVER
 uint64_t uniffi_mumble_core_fn_func_ping_mumble_server(RustBuffer host, uint16_t port, uint64_t timeout_ms
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_SET_LOCAL_COMMAND_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_SET_LOCAL_COMMAND_LISTENER
+void uniffi_mumble_core_fn_func_set_local_command_listener(uint64_t listener, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_FUNC_START_LOCAL_CONTROL
@@ -1071,6 +1741,12 @@ uint16_t uniffi_mumble_core_checksum_func_ping_mumble_server(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_FUNC_SET_LOCAL_COMMAND_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_FUNC_SET_LOCAL_COMMAND_LISTENER
+uint16_t uniffi_mumble_core_checksum_func_set_local_command_listener(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_FUNC_START_LOCAL_CONTROL
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_FUNC_START_LOCAL_CONTROL
 uint16_t uniffi_mumble_core_checksum_func_start_local_control(void
@@ -1110,6 +1786,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_audio_port_handle(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_BAN_USER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_BAN_USER
 uint16_t uniffi_mumble_core_checksum_method_mumbleclient_ban_user(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_CHANNEL_DESCRIPTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_CHANNEL_DESCRIPTION
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_channel_description(void
 
 );
 #endif
@@ -1260,6 +1942,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_load_positional_plugin(
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_MOVE_USER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_MOVE_USER
 uint16_t uniffi_mumble_core_checksum_method_mumbleclient_move_user(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_plugin_connection_id(void
 
 );
 #endif
@@ -1437,6 +2125,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_loopback_mode(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_PLUGIN_CONNECTION_TITLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_PLUGIN_CONNECTION_TITLE
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_plugin_connection_title(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_RECORDING_STATE
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_RECORDING_STATE
 uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_recording_state(void
@@ -1503,9 +2197,435 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_unload_positional_plugi
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_USER_COMMENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_USER_COMMENT
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_user_comment(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_USER_TEXTURE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_USER_TEXTURE
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_user_texture(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_BIND_TO_CONNECTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_BIND_TO_CONNECTION
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_bind_to_connection(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_BOOTSTRAP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_BOOTSTRAP
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_bootstrap(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CAPTURE_ENDED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CAPTURE_ENDED
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_capture_ended(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CAPTURE_STARTED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CAPTURE_STARTED
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_capture_started(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CHAT_COMMANDS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CHAT_COMMANDS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_chat_commands(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CHECK_FOR_UPDATES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_CHECK_FOR_UPDATES
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_check_for_updates(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_DISABLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_DISABLE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_disable(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_DROPPED_EVENT_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_DROPPED_EVENT_COUNT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_dropped_event_count(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_ENABLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_ENABLE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_enable(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_INSTALL
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_INSTALL
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_install(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_INSTALL_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_INSTALL_UPDATE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_install_update(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_LIST_PLUGINS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_LIST_PLUGINS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_list_plugins(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_MIC_ACTIVATION_OVERRIDE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_MIC_ACTIVATION_OVERRIDE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_mic_activation_override(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_PERMISSION_RESULT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_PERMISSION_RESULT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_permission_result(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_PROMPT_RESULT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_PROMPT_RESULT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_prompt_result(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REMOVE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_remove(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REPLACE_LOCAL_MUTES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REPLACE_LOCAL_MUTES
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_replace_local_mutes(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REPORT_KEY_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_REPORT_KEY_EVENT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_report_key_event(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_RUN_CHAT_COMMAND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_RUN_CHAT_COMMAND
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_run_chat_command(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_APP_FOREGROUND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_APP_FOREGROUND
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_app_foreground(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_BINDING
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_BINDING
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_binding(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_CAPTURE_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_CAPTURE_DEVICES
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_capture_devices(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_DELEGATE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_DELEGATE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_delegate(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_FOCUSED_CONNECTION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_FOCUSED_CONNECTION
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_focused_connection(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_GRANTS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_GRANTS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_grants(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_LOCAL_MUTE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_LOCAL_MUTE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_local_mute(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_POSITIONAL_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_POSITIONAL_SETTINGS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_positional_settings(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SAFE_MODE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SAFE_MODE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_safe_mode(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SELF_MUTE_DEAF
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SELF_MUTE_DEAF
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_self_mute_deaf(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SHORTCUT_BINDINGS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SHORTCUT_BINDINGS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_shortcut_bindings(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SWITCHES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_SWITCHES
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_switches(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_TRANSMISSION_MODE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_TRANSMISSION_MODE
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_transmission_mode(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_VAD_THRESHOLDS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_VAD_THRESHOLDS
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_vad_thresholds(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_VOICE_HOLD
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SET_VOICE_HOLD
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_set_voice_hold(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_settings_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_USER_SET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_USER_SET
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_settings_user_set(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_VALUES
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SETTINGS_VALUES
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_settings_values(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SHORTCUT_PRESSED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SHORTCUT_PRESSED
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_shortcut_pressed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SURFACE_VISIBILITY
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_SURFACE_VISIBILITY
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_surface_visibility(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_TRUST
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_TRUST
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_trust(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_UI_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_UI_EVENT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_ui_event(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_UI_SNAPSHOT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINMANAGERFFI_UI_SNAPSHOT
+uint16_t uniffi_mumble_core_checksum_method_pluginmanagerffi_ui_snapshot(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLUGINS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLUGINS_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_plugins_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_UI_TREE_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_UI_TREE_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_ui_tree_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_OPEN_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_OPEN_WINDOW
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_open_window(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CLOSE_WINDOW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CLOSE_WINDOW
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_close_window(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SHOW_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SHOW_PROMPT
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_show_prompt(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CANCEL_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CANCEL_PROMPT
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_cancel_prompt(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_NOTIFICATION
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_NOTIFICATION
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_post_notification(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_CHAT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_CHAT_LINE
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_post_chat_line(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_CHAT_CARD
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_POST_CHAT_CARD
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_post_chat_card(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLAY_SAMPLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLAY_SAMPLE
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_play_sample(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_KEYCHAIN_GET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_KEYCHAIN_GET
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_keychain_get(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_KEYCHAIN_SET
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_KEYCHAIN_SET
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_keychain_set(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_VERIFY_CODE_SIGNATURE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_VERIFY_CODE_SIGNATURE
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_verify_code_signature(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_APPLY_SETTING
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_APPLY_SETTING
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_apply_setting(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SETTINGS_SCHEMA_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SETTINGS_SCHEMA_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_settings_schema_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SHORTCUTS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SHORTCUTS_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_shortcuts_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CAPTURE_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CAPTURE_REQUEST
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_capture_request(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CAPTURE_STOP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CAPTURE_STOP
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_capture_stop(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SET_CAPTURE_CHIP
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SET_CAPTURE_CHIP
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_set_capture_chip(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SURFACE_CREATED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SURFACE_CREATED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_surface_created(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SURFACE_ENDED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_SURFACE_ENDED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_surface_ended(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLUGIN_ACTION_ATTRIBUTED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_PLUGIN_ACTION_ATTRIBUTED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_plugin_action_attributed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_OPEN_URL
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_OPEN_URL
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_open_url(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CHAT_COMMANDS_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_CHAT_COMMANDS_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_chat_commands_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_REQUEST_BIND
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_REQUEST_BIND
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_request_bind(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_REQUEST_PERMISSIONS
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_PLUGINUIDELEGATE_REQUEST_PERMISSIONS
+uint16_t uniffi_mumble_core_checksum_method_pluginuidelegate_request_permissions(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_CONSTRUCTOR_MUMBLECLIENT_NEW
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_CONSTRUCTOR_MUMBLECLIENT_NEW
 uint16_t uniffi_mumble_core_checksum_constructor_mumbleclient_new(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_CONSTRUCTOR_PLUGINMANAGERFFI_NEW
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_CONSTRUCTOR_PLUGINMANAGERFFI_NEW
+uint16_t uniffi_mumble_core_checksum_constructor_pluginmanagerffi_new(void
 
 );
 #endif
@@ -1590,6 +2710,36 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_connection_err
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_COMMAND_FAILED
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_COMMAND_FAILED
 uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_command_failed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_USER_TEXTURE_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_USER_TEXTURE_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_user_texture_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_USER_COMMENT_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_USER_COMMENT_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_user_comment_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_CHANNEL_DESCRIPTION_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_CHANNEL_DESCRIPTION_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_channel_description_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_LOCAL_TRANSMISSION_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_LOCAL_TRANSMISSION_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_local_transmission_changed(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_LOCALCOMMANDLISTENER_ON_LOCAL_COMMANDS_AVAILABLE
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_LOCALCOMMANDLISTENER_ON_LOCAL_COMMANDS_AVAILABLE
+uint16_t uniffi_mumble_core_checksum_method_localcommandlistener_on_local_commands_available(void
 
 );
 #endif

@@ -186,6 +186,7 @@ public struct AudioWizardModal: View {
                     }
                 }
                 .frame(height: 16)
+                .levelMetering(audioEngine)
 
                 HStack {
                     Text("-80 dB (Silent)")

@@ -41,6 +41,24 @@ final class MacStorePlatform: StorePlatform {
     func speak(_ text: String) {
         TTSEngine.shared.speakEvent(text)
     }
+
+    func pluginConnectionChanged(store: MumbleStore) {
+        PluginCenter.shared.connectionChanged(store: store)
+    }
+
+    func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool {
+        PluginCenter.shared.runChatCommand(store: store, channel: channel, line: line)
+    }
+
+    /// Plugins see one global self mute/deaf: the focused window's.
+    func pluginSelfStateChanged(store: MumbleStore) {
+        let focused = GlobalPTT.shared.activeStore
+        if focused === store || focused == nil { HostMirror.shared.pushSelfState(from: store) }
+    }
+
+    func pluginLocalMuteChanged(store: MumbleStore, session: UInt32, muted: Bool) {
+        PluginCenter.shared.localMuteChanged(store: store, session: session, muted: muted)
+    }
 }
 
 extension MacAudioEngine: VoiceAudioEngine {}
