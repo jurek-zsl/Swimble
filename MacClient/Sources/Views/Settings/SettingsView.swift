@@ -91,7 +91,10 @@ public struct SettingsView: View {
                     case .plugins:
                         PluginSettingsPane(store: store)
                     case .pluginPage(let key):
+                        // A new identity per plugin: the fields keep typed
+                        // text in @State, which must not move to another one.
                         PluginSettingsPageView(store: store, pluginKey: key)
+                            .id(key)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
