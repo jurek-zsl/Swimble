@@ -92,7 +92,7 @@ Swimble loads stock Mumble plugins: legacy positional plugins, the modern plugin
 - **Swimble Extension ABI:** plugins can optionally use it to add native settings pages, windows, menus, HUD items, chat commands and filters, audio sources, and video surfaces. The same binary keeps working in stock Mumble.
 - **Security:** plugins run in-process with Swimble's full privileges. Permission grants are a courtesy, not a sandbox.
 
-The [plugin author guide](PLUGINS.md) covers the compatibility notes, the extension ABI, the Rust SDK, and sample plugins.
+The [plugin author guide](PLUGINS.md) covers the compatibility notes, the extension ABI, and the Rust SDK.
 
 ## Shortcuts and local control
 
