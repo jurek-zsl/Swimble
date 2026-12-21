@@ -59,6 +59,11 @@ jobs:
       - run: ./scripts/check_versions.py
       - run: ./scripts/build_opus.sh
       - run: ./scripts/build_bridge.sh
+      # The plugin host, loader and media bridge have macOS-only code and tests.
+      # Unit tests only: the integration tests need the Murmur fixture, which
+      # runs in the Linux job.
+      - name: Rust unit tests
+        run: cargo test --manifest-path rust-core/Cargo.toml --locked --lib -- --test-threads=1
       - name: Verify universal artifacts
         run: |
           set -euo pipefail

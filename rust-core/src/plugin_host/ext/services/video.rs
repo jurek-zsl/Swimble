@@ -1137,6 +1137,9 @@ mod tests {
         );
         #[cfg(target_os = "macos")]
         {
+            // `end_all` closed the first instance: it cannot create surfaces.
+            let inst = new_instance(PluginId(9131), "video-no-bridge", SWIMBLE_CAP_VIDEO);
+            let host = inst.as_host_ptr();
             let (_, id) = create(host, -1, "{}");
             assert_eq!(push(host, id, &p, 4, 2, 0, 1), SWIMBLE_UNSUPPORTED);
             end_all(inst);
