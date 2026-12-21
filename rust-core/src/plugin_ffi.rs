@@ -538,8 +538,9 @@ impl PluginManagerFfi {
         out
     }
 
-    /// Install a `.mumble_plugin` bundle or plain library (extraction,
-    /// hashing and a validation load run off the caller's thread).
+    /// Install a `.mumble_plugin` bundle or plain library (extraction and
+    /// hashing run off the caller's thread). None of the plugin's code runs:
+    /// that waits until the user trusted its hash and it is enabled.
     ///
     /// Installing a new version of an already installed plugin (same record
     /// key, or same `<slug>/` install folder) updates that record in place:
@@ -1018,8 +1019,6 @@ fn install_update_into(
     let current = manager()
         .with_records(|s| s.get(key).cloned())?
         .ok_or_else(|| PluginError::NotFound(key.to_string()))?;
-    // Never loads the download: its code must not run before the user
-    // trusts the new hash (see `bundle::stage_update`).
     let staged = bundle::stage_update(source, plugins_dir)?;
     let target = previous_record(&staged, plugins_dir)?;
     if target.as_ref().map(|r| r.key.as_str()) != Some(key) {
@@ -1036,10 +1035,11 @@ fn install_update_into(
     }
     // A plugin that keeps answering "update" for the version it already
     // runs (or offers an older one) must not replace its own loaded files.
+    // (`bundle_version` is only a placeholder without a manifest version.)
     let installed = current
-        .bundle_version
+        .version
         .as_deref()
-        .or(current.version.as_deref());
+        .or(current.bundle_version.as_deref());
     if let Some(installed) = installed {
         if compare_versions(staged.version(), installed) != std::cmp::Ordering::Greater {
             let name = current.name.clone().unwrap_or_else(|| key.to_string());
@@ -1060,19 +1060,19 @@ fn install_staged(
 ) -> Result<PluginInfo, PluginError> {
     let m = manager();
     let previous = previous_record(&staged, plugins_dir)?;
-    let probed = staged.probed();
     let installed = bundle::commit(staged)?;
     let mut rec = installed.record;
     let mut reenable = false;
     if let Some(old) = &previous {
-        if !probed {
-            // Not loaded yet (update): keep what the old version reported
-            // until the next enable refreshes it.
-            rec.author = rec.author.take().or_else(|| old.author.clone());
-            rec.description = rec.description.take().or_else(|| old.description.clone());
-            if old.name.is_some() {
-                rec.name = old.name.clone();
-            }
+        // Not loaded yet: keep what the old version reported until the next
+        // enable refreshes it.
+        rec.author = old.author.clone();
+        rec.description = old.description.clone();
+        if old.name.is_some() {
+            rec.name = old.name.clone();
+        }
+        if rec.version.is_none() && rec.lib_sha256 == old.lib_sha256 {
+            rec.version = old.version.clone();
         }
         // Keep the user's decisions; the new hash still has to be trusted.
         rec.key = old.key.clone();
@@ -1682,6 +1682,69 @@ mod tests {
     }
 
     #[test]
+    fn plugin_details_are_read_only_after_the_hash_is_trusted() {
+        let _g = fake_lock();
+        let records_dir = fresh_records();
+        let plugins = records_dir.path().join("Plugins");
+        let work = tempfile::tempdir().unwrap();
+        let marker = work.path().join("constructor-ran");
+        let define = format!("CTOR_MARKER=\"{}\"", marker.display());
+        let lib = build(
+            "probe_plugin.c",
+            "ffi_details",
+            &["PLUGIN_NAME=\"Details\"", &define],
+        );
+        let i = install_into(&lib, &plugins).unwrap();
+        // Only what the file itself says until the user trusts it.
+        assert_eq!(i.name, "ffi_details");
+        assert_eq!((i.version, i.author, i.description), (None, None, None));
+        assert!(matches!(
+            enable_and_note(&i.key),
+            Err(HostError::TrustRequired { .. })
+        ));
+        assert!(!marker.exists(), "code ran before the hash was trusted");
+
+        manager()
+            .with_records(|s| {
+                let r = s.get_mut(&i.key).unwrap();
+                r.trusted_sha256 = r.lib_sha256.clone();
+            })
+            .unwrap();
+        enable_and_note(&i.key).unwrap();
+        assert!(marker.exists());
+        let i = info(&i.key);
+        assert_eq!(i.name, "Details");
+        assert_eq!(i.version.as_deref(), Some("2.3.4"));
+        assert_eq!(i.author.as_deref(), Some("Fixture Author"));
+        assert_eq!(i.description.as_deref(), Some("A fixture."));
+        remove_from(&i.key, Some(&plugins)).unwrap();
+    }
+
+    #[test]
+    fn enabling_keeps_the_version_of_the_bundle_manifest() {
+        let _g = fake_lock();
+        let records_dir = fresh_records();
+        let plugins = records_dir.path().join("Plugins");
+        let work = tempfile::tempdir().unwrap();
+        // The library itself reports 2.3.4.
+        let lib = build("probe_plugin.c", "ffi_manifest_version", &[]);
+        let src = work.path().join("v.mumble_plugin");
+        write_bundle(&src, &lib, "7.0.0");
+        let key = install_into(&src, &plugins).unwrap().key;
+        manager()
+            .with_records(|s| {
+                let r = s.get_mut(&key).unwrap();
+                r.trusted_sha256 = r.lib_sha256.clone();
+            })
+            .unwrap();
+        enable_and_note(&key).unwrap();
+        let i = info(&key);
+        assert_eq!(i.version.as_deref(), Some("7.0.0"));
+        assert_eq!(i.author.as_deref(), Some("Fixture Author"));
+        remove_from(&key, Some(&plugins)).unwrap();
+    }
+
+    #[test]
     fn bootstrap_auto_loads_enabled_plugins_unless_safe_mode() {
         let _g = fake_lock();
         let _dir = fresh_records();
@@ -1979,7 +2042,7 @@ mod tests {
         let r = install_update_into(&key, &other, &plugins);
         match r {
             Err(PluginError::InvalidArgument(msg)) => {
-                assert!(msg.contains("not an update of IuOne"), "{msg}")
+                assert!(msg.contains("not an update of Update Test"), "{msg}")
             }
             other => panic!("expected InvalidArgument, got {other:?}"),
         }

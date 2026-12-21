@@ -8,6 +8,8 @@
  *   PARTIAL_POSITIONAL   export only init/fetch positional (Mumble drops all three)
  *   WITH_SWIMBLE         export swimble_plugin_abi_version + swimble_plugin_attach
  *   ONLY_ABI_VERSION     export only swimble_plugin_abi_version
+ *   CTOR_MARKER="path"   create this file from the static constructor, so a
+ *                        test can tell whether any code of the library ran
  *
  * It never needs the host: probe must not call mumble_init, which the
  * fixture_* counters let tests verify.
@@ -15,6 +17,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include "MumblePlugin.h"
 
@@ -32,7 +35,13 @@ static int g_ctor_calls;
 static int g_released;
 static char g_author[] = "Fixture Author";
 
-__attribute__((constructor)) static void fixture_ctor(void) { g_ctor_calls++; }
+__attribute__((constructor)) static void fixture_ctor(void) {
+	g_ctor_calls++;
+#ifdef CTOR_MARKER
+	FILE *f = fopen(CTOR_MARKER, "w");
+	if (f) fclose(f);
+#endif
+}
 
 EXPORT int fixture_init_calls(void) { return g_init_calls; }
 EXPORT int fixture_ctor_calls(void) { return g_ctor_calls; }

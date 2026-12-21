@@ -1807,8 +1807,9 @@ public protocol PluginManagerFfiProtocol: AnyObject, Sendable {
     func enable(key: String) async throws
 
     /**
-     * Install a `.mumble_plugin` bundle or plain library (extraction,
-     * hashing and a validation load run off the caller's thread).
+     * Install a `.mumble_plugin` bundle or plain library (extraction and
+     * hashing run off the caller's thread). None of the plugin's code runs:
+     * that waits until the user trusted its hash and it is enabled.
      *
      * Installing a new version of an already installed plugin (same record
      * key, or same `<slug>/` install folder) updates that record in place:
@@ -2211,8 +2212,9 @@ open func enable(key: String)async throws   {
 }
 
     /**
-     * Install a `.mumble_plugin` bundle or plain library (extraction,
-     * hashing and a validation load run off the caller's thread).
+     * Install a `.mumble_plugin` bundle or plain library (extraction and
+     * hashing run off the caller's thread). None of the plugin's code runs:
+     * that waits until the user trusted its hash and it is enabled.
      *
      * Installing a new version of an already installed plugin (same record
      * key, or same `<slug>/` install folder) updates that record in place:
@@ -8151,7 +8153,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_pluginmanagerffi_enable() != 3434) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_pluginmanagerffi_install() != 35066) {
+    if (uniffi_mumble_core_checksum_method_pluginmanagerffi_install() != 11847) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_pluginmanagerffi_install_update() != 34143) {

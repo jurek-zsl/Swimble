@@ -858,6 +858,7 @@ impl PluginManager {
         if kind == loader::PluginKind::Legacy {
             return self.enable_legacy(&rec, &lib);
         }
+        let info = loader::read_info(symbols, kind)?;
         let granted = ext::abi::names_to_caps(&rec.grants);
         let plugin = self.activate(Activation {
             key: rec.key.clone(),
@@ -882,6 +883,17 @@ impl PluginManager {
                 r.features = features;
                 if !plugin.name.is_empty() {
                     r.name = Some(plugin.name.clone());
+                }
+                // Installing never loads the library, so this is the first
+                // time its own details are known. A manifest `<version>`
+                // (then equal to `bundle_version`) wins, as in Mumble.
+                r.author = info.author;
+                r.description = info.description;
+                if r.version.is_none() || r.version != r.bundle_version {
+                    r.version = info
+                        .version
+                        .filter(|v| *v != mumble_ffi::MUMBLE_VERSION_UNKNOWN)
+                        .map(|v| format!("{}.{}.{}", v.major, v.minor, v.patch));
                 }
                 if let Some(caps) = requested {
                     r.requested_caps = caps;

@@ -27,9 +27,9 @@ new `plugin_ffi` surface.
 | `records.rs` | done | `plugins.json` store, atomic save, legacy-path migration. |
 | `host_mirror.rs` | done | Lock-free copies of Swift-owned values. |
 | `keycodes.rs` | done | `kVK_*` → `MUMBLE_KC_*`. |
-| `loader.rs` | done | `dlopen` once per realpath+inode (replaced-on-disk detection), `classify` (Mumble symbol rules, positional all-or-nothing), Mach-O/ELF arch check, validation `probe` (no init). |
+| `loader.rs` | done | `dlopen` once per realpath+inode (replaced-on-disk detection), `classify` (Mumble symbol rules, positional all-or-nothing), Mach-O/ELF arch check, `read_info` (metadata, no init). Only a trusted enable opens a library. |
 | `api_v1.rs` | done | Negotiation, both tables, all 38 entry points with exact error codes; `validate_plugin_data` shared with `swimble.net`. Write-backs are optimistic (mirror + delegate). |
-| `bundle.rs` | done | `.mumble_plugin` manifest + `<swimble>` block, zip-safe install with owner markers, `installed_dir`/`remove_installed`, Mumble-folder scan. |
+| `bundle.rs` | done | `.mumble_plugin` manifest + `<swimble>` block, zip-safe install with owner markers (never loads the library), `installed_dir`/`remove_installed`, Mumble-folder scan. |
 | `positional.rs` | done | Poller on plugin-main (modern + legacy sources), lock-free publish/read, context/identity on change. |
 | `audio_hooks.rs` | done | Audio hooks for the bound connection with a per-plugin time budget. |
 | `legacy.rs` | done | `getMumblePlugin`/`getMumblePlugin2` through `native/legacy_plugin.cpp`. Enabled from the plugin list via `PluginManager::enable` (legacy entries, positional only) or path-loaded via `crate::plugins`. |
@@ -140,7 +140,7 @@ editing them.
 
 | WS | Owner files | Implements | Depends on (already available) |
 |---|---|---|---|
-| **A. Loader & bundles** | `loader.rs`, `bundle.rs`, `legacy.rs`, new `native/legacy_plugin.cpp`, `tests/fixtures/*plugin*.c` | `loader::{open, resolve, check_architecture, probe}`, `bundle::{parse_manifest, select_library, install, scan_mumble_plugin_dirs}`, `legacy::load` | `PluginSymbols`, `PluginKind`, `Library`, `ProbeInfo`, `Manifest*`, `Installed`, `PluginRecord`, `records::sha256_file` |
+| **A. Loader & bundles** | `loader.rs`, `bundle.rs`, `legacy.rs`, new `native/legacy_plugin.cpp`, `tests/fixtures/*plugin*.c` | `loader::{open, resolve, check_architecture, read_info}`, `bundle::{parse_manifest, select_library, install, scan_mumble_plugin_dirs}`, `legacy::load` | `PluginSymbols`, `PluginKind`, `Library`, `ProbeInfo`, `Manifest*`, `Installed`, `PluginRecord`, `records::sha256_file` |
 | **B. Mumble API** | `api_v1.rs`, `tests/plugin_api.rs` | The 35 stubbed entry points with exact error codes | `manager()`, `resolve_*connection`, `curator`, `mirror`, `HostConnection`, `delegate()` (`apply_setting`, `post_chat_line`, `play_sample`), `ext::services::net::charge` |
 | **C. Client integration** | `client.rs`, `framing.rs`, `state.rs` | `impl HostConnection` for the per-connection client state; `ConnectionRegistry::register/retire` tied to the generation counter; `HostEvent` posting at sync/ChannelState/UserState/UserRemove/talking/teardown with Mumble's initial-sync order; plugin-data type 26 send/receive; server cert SHA-1 hex; server version; blob-fetched flags; `post_and_flush` on teardown | `HostConnection`, `ConnSnapshot`, `ServerAction`, `TextTarget`, `HostEvent`, `EventSink::post`, `ext::services::chat::{filter_incoming, filter_outgoing}` |
 | **D. Positional & audio** | `positional.rs`, `audio_hooks.rs`, `audio_mixer.rs`, `audio_io.rs`, removal of `plugins.rs`/`plugin_host.cpp` modern path | Poller, three-phase render, audio hooks with budget, own audio thread | `PluginSymbols`, `LoadedPlugin`, `positional::{publish, current}`, `ext::services::audio::{mix_local, mix_transmitted}` |

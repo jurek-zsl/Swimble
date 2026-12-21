@@ -51,13 +51,14 @@ pub struct PluginRecord {
     pub bundle_version: Option<String>,
     /// Discovered read-only in Mumble's own plugin folder.
     pub found_in_mumble: bool,
-    /// Display name cached from the last load/probe.
+    /// Display name: from the manifest or file name at install, then cached
+    /// from the last load.
     pub name: Option<String>,
-    /// Plugin version ("1.2.3") cached from the last probe/load.
+    /// Plugin version ("1.2.3"): the manifest's, else cached from the last load.
     pub version: Option<String>,
-    /// Author cached from the last probe/load.
+    /// Author cached from the last load.
     pub author: Option<String>,
-    /// Description cached from the last probe/load.
+    /// Description cached from the last load.
     pub description: Option<String>,
     /// Capability names the plugin requests: the bundle manifest's
     /// `<permission>` entries at install, refreshed from

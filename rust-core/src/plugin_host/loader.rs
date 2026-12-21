@@ -16,12 +16,14 @@
 //!   otherwise `getMumblePlugin` present → [`PluginKind::Legacy`]; otherwise
 //!   [`HostError::Load`]. Every optional `mumble_*` export is resolved into
 //!   [`PluginSymbols`]. Resolution must not call any plugin function.
-//! * [`probe`] — open + resolve + read name/version/author/description/API
-//!   version/features *without* calling `mumble_init` (validation load used by
-//!   the installer and the Plugins tab). The metadata getters (and the
-//!   legacy `getMumblePlugin` validation) run on plugin-main like every other
-//!   call into a plugin; `dlopen` itself (and so the library's static
-//!   constructors) runs on the caller's thread.
+//! * [`read_info`] — name/version/author/description/API version/features of
+//!   an opened modern plugin, *without* calling `mumble_init`. The getters
+//!   run on plugin-main like every other call into a plugin; `dlopen` itself
+//!   (and so the library's static constructors) runs on the caller's thread.
+//!
+//! Opening a library already runs its code, so only `PluginManager::enable`
+//! does it, after checking that the user trusts the file's hash. Installing
+//! only calls [`check_architecture`].
 //!
 //! Positional functions follow Mumble's all-or-nothing rule: unless
 //! `initPositionalData`, `fetchPositionalData` and `shutdownPositionalData`
@@ -146,7 +148,7 @@ impl std::fmt::Debug for PluginSymbols {
     }
 }
 
-/// Metadata read by a validation load (no `mumble_init`).
+/// Metadata read by [`read_info`] (no `mumble_init`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProbeInfo {
     pub kind: Option<PluginKind>,
@@ -578,29 +580,14 @@ pub fn check_image(header: &[u8], os: HostOs, native: Arch) -> Result<(), String
     })
 }
 
-/// Timeout for the metadata reads of [`probe`] on plugin-main.
+/// Timeout for the metadata reads of [`read_info`] on plugin-main.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Validation load: open, resolve and read metadata without `mumble_init`.
-pub fn probe(path: &Path) -> Result<(Arc<Library>, PluginSymbols, ProbeInfo), HostError> {
-    let lib = open(path)?;
-    let (kind, syms) = classify(&lib)?;
-    let info = if kind == PluginKind::Legacy {
-        let lib2 = Arc::clone(&lib);
-        let legacy = super::dispatcher::plugin_main()
-            .call_api_timeout(PROBE_TIMEOUT, move || super::legacy::load(&lib2))??;
-        ProbeInfo {
-            kind: Some(kind),
-            name: legacy.name.clone(),
-            description: (!legacy.description.is_empty()).then(|| legacy.description.clone()),
-            features: Feature::POSITIONAL,
-            ..Default::default()
-        }
-    } else {
-        let read = move || read_metadata(&syms, kind);
-        super::dispatcher::plugin_main().call_api_timeout(PROBE_TIMEOUT, read)?
-    };
-    Ok((lib, syms, info))
+/// Read a modern plugin's metadata without `mumble_init`. This runs plugin
+/// code: only for libraries whose hash the user trusts.
+pub fn read_info(syms: PluginSymbols, kind: PluginKind) -> Result<ProbeInfo, HostError> {
+    let read = move || read_metadata(&syms, kind);
+    Ok(super::dispatcher::plugin_main().call_api_timeout(PROBE_TIMEOUT, read)?)
 }
 
 /// Call the plugin's metadata getters (no `mumble_init`).
@@ -893,14 +880,6 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(matches!(resolve(&lib), Err(HostError::Load(_))));
-        assert!(matches!(
-            probe(&build(
-                "probe_plugin.c",
-                "probe_norelease",
-                &["OMIT_RELEASE"]
-            )),
-            Err(HostError::Load(_))
-        ));
     }
 
     #[test]
@@ -913,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn probe_reads_metadata_without_init() {
+    fn read_info_does_not_init() {
         let _g = fake_lock();
         for (variant, minor) in [("probe_api10", 0), ("probe_api12", 2)] {
             let path = build(
@@ -924,7 +903,9 @@ mod tests {
                     "PLUGIN_NAME=\"Probe Fixture\"",
                 ],
             );
-            let (lib, syms, info) = probe(&path).unwrap();
+            let lib = open(&path).unwrap();
+            let (kind, syms) = classify(&lib).unwrap();
+            let info = read_info(syms, kind).unwrap();
             assert_eq!(syms.kind(), Some(PluginKind::Modern));
             assert_eq!(info.kind, Some(PluginKind::Modern));
             assert_eq!(info.name, "Probe Fixture");
@@ -937,24 +918,11 @@ mod tests {
             assert_eq!(
                 call_i32(&lib, "fixture_init_calls"),
                 0,
-                "probe must not init"
+                "read_info must not init"
             );
             // needsReleasing strings went back through releaseResource.
             assert_eq!(call_i32(&lib, "fixture_released"), 1);
         }
-    }
-
-    #[test]
-    fn probe_extension_and_legacy() {
-        let _g = fake_lock();
-        let (_, _, info) = probe(&build("probe_plugin.c", "probe_ext", &["WITH_SWIMBLE"])).unwrap();
-        assert_eq!(info.kind, Some(PluginKind::Extension));
-        let (_, syms, info) = probe(&build("legacy_plugin.cpp", "legacy_probe", &[])).unwrap();
-        assert_eq!(syms.kind(), None);
-        assert_eq!(info.kind, Some(PluginKind::Legacy));
-        assert_eq!(info.name, "Legacy Fixture \u{e9}");
-        assert_eq!(info.description.as_deref(), Some("Legacy fixture plugin"));
-        assert_eq!(info.features, Feature::POSITIONAL);
     }
 
     // -- architecture checks (pure, so every OS branch runs everywhere) --

@@ -14,14 +14,18 @@
 //! * [`install`] accepts a `.mumble_plugin` (zip, `deflate`) or a plain
 //!   `.dylib`/`.so`; extracts/copies to
 //!   `<plugins_dir>/<slug>/<version>/`, verifies every `<swimble>` component
-//!   sha256 (mismatch → error, nothing installed), runs a validation load
-//!   (`loader::probe`, no `mumble_init`) and returns a [`PluginRecord`]
-//!   (disabled, untrusted) for the caller to store. The record carries
-//!   everything the trust dialog needs before the first enable: `lib_sha256`,
-//!   `name`/`version`/`author`/`description` (from the probe),
-//!   `requested_caps` (`<permission>`), `services`, `update_url` and
-//!   `install_dir` (the bundle root, reported as `swimble.core` `bundle_dir`). Zip entries are size
-//!   capped (256 MiB total) and path-sanitised.
+//!   sha256 (mismatch → error, nothing installed), checks the library's
+//!   architecture (headers only) and returns a [`PluginRecord`] (disabled,
+//!   untrusted) for the caller to store. **Installing never loads the
+//!   library**: `dlopen` alone runs its static constructors, and no plugin
+//!   code may run before the user trusts the file's hash. The record carries
+//!   what the trust dialog needs before the first enable: `lib_sha256`,
+//!   `name`/`version` (from the manifest), `requested_caps`
+//!   (`<permission>`), `services`, `update_url` and `install_dir` (the bundle
+//!   root, reported as `swimble.core` `bundle_dir`). What the library reports
+//!   about itself (name, author, description, version) is added by the first
+//!   trusted enable, which is also where a library that is not a plugin is
+//!   rejected. Zip entries are size capped (256 MiB total) and path-sanitised.
 //! * [`scan_mumble_plugin_dirs`] lists libraries in Mumble's own plugin
 //!   folders (read-only, non-recursive) for "Found in Mumble".
 //!
@@ -42,24 +46,22 @@
 //!   (`os` = this OS or `any`, `arch` = native/`universal`/`any`) that is
 //!   missing is an error unless it has an `href` (downloaded on demand by its
 //!   plugin; not fetched here). A block with an unknown `abi` is ignored.
-//! * Extraction goes to `<plugins_dir>/.staging-*`; the validation load runs
-//!   there, then the directory is renamed to `<slug>/<version>/` (same
-//!   filesystem; the dynamic linkers identify the already-loaded image by
-//!   inode, so the later enable maps nothing twice). An existing directory
-//!   for the same slug/version is replaced only after the new one validated;
+//! * Extraction goes to `<plugins_dir>/.staging-*`; once everything checked
+//!   out, the directory is renamed to `<slug>/<version>/` (same filesystem).
+//!   An existing directory for the same slug/version is replaced only then;
 //!   if that version is currently loaded, enabling it again reports
 //!   "restart Swimble" (see `loader::open`).
-//! * The slug comes from `<name>` (else the library's file stem, then the
-//!   probed name), lower-cased to `[a-z0-9-]`; the version from `<version>`
-//!   (else the probed `mumble_getVersion`, else `0.0.0`), restricted to
-//!   `[A-Za-z0-9._+-]`. The record's `version` uses the same precedence.
+//! * The slug comes from `<name>` (else the library's file stem), lower-cased
+//!   to `[a-z0-9-]`; the version from `<version>` (else `0.0.0`), restricted
+//!   to `[A-Za-z0-9._+-]`. Without a `<version>` the record has no version
+//!   until the first trusted enable reads `mumble_getVersion`.
 //! * Each install directory holds a `.swimble-owner` file with the plugin's
-//!   identity (a bundle's raw `<name>`, else the library's relative path plus
-//!   its probed name). The slug is lossy, so an install only replaces
+//!   identity (a bundle's raw `<name>`, else the library's relative path, so
+//!   an unnamed library with the same file name counts as a new version of
+//!   the installed one). The slug is lossy, so an install only replaces
 //!   directories owned by the same identity; when `<slug>/` holds another
 //!   plugin's (or an unidentified) install, `<slug>-2`, `<slug>-3`, … is used.
 
-use super::mumble_ffi::{MumbleVersion, MUMBLE_VERSION_UNKNOWN};
 use super::records::{self, PluginRecord};
 use super::HostError;
 use std::path::{Path, PathBuf};
@@ -520,13 +522,13 @@ fn commit_dir(staging: &Path, final_dir: &Path, plugins_dir: &Path) -> Result<()
 /// Marker file naming the plugin that owns an install directory.
 pub const OWNER_FILE: &str = ".swimble-owner";
 
-/// Identity of an install: a bundle's raw manifest `<name>`, else the library's
-/// relative path plus the probed name. Two installs with the same identity are
-/// the same plugin (a reinstall/update may replace the other's directory).
-fn owner_identity(manifest_name: Option<&str>, lib_rel: &str, probed_name: &str) -> String {
-    match manifest_name.map(str::trim).filter(|n| !n.is_empty()) {
+/// Identity of an install: a bundle's manifest `<name>`, else the library's
+/// relative path. Two installs with the same identity are the same plugin (a
+/// reinstall/update may replace the other's directory).
+fn owner_identity(manifest_name: Option<&str>, lib_rel: &str) -> String {
+    match manifest_name {
         Some(n) => format!("bundle-name:{n}\n"),
-        None => format!("lib:{lib_rel}\nname:{probed_name}\n"),
+        None => format!("lib:{lib_rel}\n"),
     }
 }
 
@@ -573,38 +575,26 @@ fn unique_slug(plugins_dir: &Path, slug: &str, identity: &str) -> Result<String,
     Err(invalid(format!("no free install directory for {slug:?}")))
 }
 
-fn version_string(v: MumbleVersion) -> String {
-    format!("{}.{}.{}", v.major, v.minor, v.patch)
-}
-
-/// A bundle or plain library extracted and validated by [`stage`] but not
-/// yet moved into place. Dropping it deletes the staging directory, so a
+/// A bundle or plain library extracted and checked by [`stage`] but not yet
+/// moved into place. Dropping it deletes the staging directory, so a
 /// rejected install leaves nothing behind.
 #[derive(Debug)]
 pub struct Staged {
     staging: tempfile::TempDir,
     manifest: Option<Manifest>,
     lib_rel: String,
-    info: super::loader::ProbeInfo,
+    /// Manifest `<name>`, else the library's file stem.
+    name: String,
     slug: String,
     version: String,
-    probed_version: Option<String>,
     bundle: bool,
     final_dir: PathBuf,
-    /// Whether the library was validation-loaded ([`stage`]); `false` for
-    /// [`stage_update`], which never runs the downloaded code.
-    probed: bool,
 }
 
 impl Staged {
     /// Version the install is committed under (`<slug>/<version>/`).
     pub fn version(&self) -> &str {
         &self.version
-    }
-
-    /// Whether the library was validation-loaded (see [`stage_update`]).
-    pub fn probed(&self) -> bool {
-        self.probed
     }
 
     /// `<plugins_dir>/<slug>/<version>/` the files will be committed to.
@@ -626,13 +616,6 @@ impl Staged {
     pub fn record_key(&self) -> String {
         records::plugin_key_for_path(&self.lib_path())
     }
-
-    /// Name the plugin reports (probed), else the manifest `<name>`.
-    pub fn display_name(&self) -> Option<String> {
-        Some(self.info.name.clone())
-            .filter(|n| !n.is_empty())
-            .or_else(|| self.manifest.as_ref().and_then(|m| m.name.clone()))
-    }
 }
 
 /// Install a bundle or plain library into `plugins_dir` (see module docs):
@@ -641,24 +624,22 @@ pub fn install(source: &Path, plugins_dir: &Path) -> Result<Installed, HostError
     commit(stage(source, plugins_dir)?)
 }
 
-/// Extract (or copy), verify and validation-load `source` in a staging
-/// directory inside `plugins_dir`, and pick its `<slug>/<version>/`
-/// destination. Nothing outside the staging directory is changed.
+/// Extract (or copy) and verify `source` in a staging directory inside
+/// `plugins_dir`, and pick its `<slug>/<version>/` destination. Nothing
+/// outside the staging directory is changed, and the library is **not**
+/// loaded: its code must not run before the user trusts its hash.
 pub fn stage(source: &Path, plugins_dir: &Path) -> Result<Staged, HostError> {
-    stage_inner(source, plugins_dir, true)
-}
-
-/// Like [`stage`], for a downloaded plugin update: the library is **not**
-/// loaded (its code must not run before the user trusts the new hash), so
-/// only `.mumble_plugin` bundles whose manifest names the plugin
-/// (`<name>`) and its `<version>` are accepted; the identity and the
-/// `<slug>/<version>/` destination come from the manifest alone. Mach-O
-/// architectures are still checked (headers only).
-pub fn stage_update(source: &Path, plugins_dir: &Path) -> Result<Staged, HostError> {
     stage_inner(source, plugins_dir, false)
 }
 
-fn stage_inner(source: &Path, plugins_dir: &Path, probe: bool) -> Result<Staged, HostError> {
+/// Like [`stage`], for a downloaded plugin update: only `.mumble_plugin`
+/// bundles whose manifest names the plugin (`<name>`) and its `<version>`
+/// are accepted, so the caller can tell which plugin it updates.
+pub fn stage_update(source: &Path, plugins_dir: &Path) -> Result<Staged, HostError> {
+    stage_inner(source, plugins_dir, true)
+}
+
+fn stage_inner(source: &Path, plugins_dir: &Path, update: bool) -> Result<Staged, HostError> {
     let meta = std::fs::metadata(source).map_err(|e| io_err(source, e))?;
     if !meta.is_file() {
         return Err(invalid(format!("{} is not a file", source.display())));
@@ -672,7 +653,7 @@ fn stage_inner(source: &Path, plugins_dir: &Path, probe: bool) -> Result<Staged,
     let arch = native_arch();
 
     let bundle = is_zip(source)?;
-    if !probe && !bundle {
+    if update && !bundle {
         return Err(invalid(
             "plugin updates must be .mumble_plugin bundles (a plain library cannot be checked without loading it)",
         ));
@@ -748,70 +729,36 @@ fn stage_inner(source: &Path, plugins_dir: &Path, probe: bool) -> Result<Staged,
         (None, name)
     };
 
-    let staged_lib = staging.path().join(&lib_rel);
-    let info = if probe {
-        // Validation load (no mumble_init).
-        let (_lib, _syms, info) = super::loader::probe(&staged_lib)?;
-        info
-    } else {
-        let m = manifest.as_ref();
-        let name = m
-            .and_then(|m| m.name.as_deref())
-            .map(str::trim)
-            .filter(|n| !n.is_empty());
-        let has_version = m
-            .and_then(|m| m.version.as_deref())
-            .and_then(sanitize_version)
-            .is_some();
-        let (Some(name), true) = (name, has_version) else {
-            return Err(invalid(
-                "plugin updates must be bundles whose manifest.xml has a <name> and a <version>",
-            ));
-        };
-        super::loader::check_architecture(&staged_lib)?;
-        super::loader::ProbeInfo {
-            kind: None,
-            name: name.to_string(),
-            version: None,
-            author: None,
-            description: None,
-            api_version: None,
-            features: 0,
-            has_update_check: false,
-        }
-    };
+    let manifest_name = manifest
+        .as_ref()
+        .and_then(|m| m.name.as_deref())
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    let manifest_version = manifest_version(manifest.as_ref());
+    if update && (manifest_name.is_none() || manifest_version.is_none()) {
+        return Err(invalid(
+            "plugin updates must be bundles whose manifest.xml has a <name> and a <version>",
+        ));
+    }
+    // Headers only: loading the library would already run its code.
+    super::loader::check_architecture(&staging.path().join(&lib_rel))?;
 
     let stem = Path::new(&lib_rel)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     let stem = stem.strip_prefix("lib").unwrap_or(&stem).to_string();
-    let slug = manifest
-        .as_ref()
-        .and_then(|m| m.name.as_deref())
+    let slug = manifest_name
         .and_then(slugify)
         .or_else(|| slugify(&stem))
-        .or_else(|| slugify(&info.name))
         .unwrap_or_else(|| "plugin".into());
-    let probed_version = info
-        .version
-        .filter(|v| *v != MUMBLE_VERSION_UNKNOWN)
-        .map(version_string);
-    let version = manifest
-        .as_ref()
-        .and_then(|m| m.version.as_deref())
-        .and_then(sanitize_version)
-        .or_else(|| probed_version.as_deref().and_then(sanitize_version))
-        .unwrap_or_else(|| "0.0.0".into());
+    let version = manifest_version.unwrap_or_else(|| "0.0.0".into());
 
     // Never replace another plugin's directory: the slug is lossy (`foo.so`
     // and `libfoo.so`, "My Plugin" and "my_plugin" collide) and libraries
-    // without getVersion all land in `0.0.0`.
-    let identity = owner_identity(
-        manifest.as_ref().and_then(|m| m.name.as_deref()),
-        &lib_rel,
-        &info.name,
-    );
+    // without a manifest version all land in `0.0.0`.
+    let identity = owner_identity(manifest_name, &lib_rel);
+    let name = manifest_name.map_or(stem, str::to_string);
     let slug = unique_slug(plugins_dir, &slug, &identity)?;
     let owner_path = staging.path().join(OWNER_FILE);
     std::fs::write(&owner_path, &identity).map_err(|e| io_err(&owner_path, e))?;
@@ -821,14 +768,19 @@ fn stage_inner(source: &Path, plugins_dir: &Path, probe: bool) -> Result<Staged,
         staging,
         manifest,
         lib_rel,
-        info,
+        name,
         slug,
         version,
-        probed_version,
         bundle,
         final_dir,
-        probed: probe,
     })
+}
+
+/// The manifest's `<version>`, if it has a usable one.
+fn manifest_version(manifest: Option<&Manifest>) -> Option<String> {
+    manifest
+        .and_then(|m| m.version.as_deref())
+        .and_then(sanitize_version)
 }
 
 /// Move a [`Staged`] install into place (replacing an older copy of the same
@@ -838,13 +790,11 @@ pub fn commit(staged: Staged) -> Result<Installed, HostError> {
         staging,
         manifest,
         lib_rel,
-        info,
+        name,
         slug,
         version,
-        probed_version,
         bundle,
         final_dir,
-        probed: _,
     } = staged;
     let plugins_dir = final_dir
         .parent()
@@ -862,18 +812,10 @@ pub fn commit(staged: Staged) -> Result<Installed, HostError> {
 
     let mut record = PluginRecord::for_path(&lib_path);
     record.lib_sha256 = Some(sha);
-    record.name = Some(info.name.clone())
-        .filter(|n| !n.is_empty())
-        .or_else(|| manifest.as_ref().and_then(|m| m.name.clone()));
-    // Same precedence as the directory/bundle version (manifest first, as
-    // Mumble's installer does); `None` rather than the `0.0.0` placeholder.
-    record.version = manifest
-        .as_ref()
-        .and_then(|m| m.version.as_deref())
-        .and_then(sanitize_version)
-        .or(probed_version);
-    record.author = info.author.clone();
-    record.description = info.description.clone();
+    record.name = Some(name).filter(|n| !n.is_empty());
+    // `None` rather than the `0.0.0` placeholder; the first trusted enable
+    // fills in what the library reports.
+    record.version = manifest_version(manifest.as_ref());
     if bundle {
         record.bundle_slug = Some(slug);
         record.bundle_version = Some(version);
@@ -1515,12 +1457,10 @@ mod tests {
         assert_eq!(r.trusted_sha256, None);
         assert!(!r.enabled);
         assert!(!r.is_trusted());
-        assert_eq!(r.name.as_deref(), Some("Roundtrip"));
-        // The manifest version wins over the probed one (2.3.4), matching
-        // the directory and bundle_version.
+        // From the manifest: the library has not been loaded.
+        assert_eq!(r.name.as_deref(), Some("Roundtrip Plugin"));
         assert_eq!(r.version.as_deref(), Some("1.4.2"));
-        assert_eq!(r.author.as_deref(), Some("Fixture Author"));
-        assert_eq!(r.description.as_deref(), Some("A fixture."));
+        assert_eq!((&r.author, &r.description), (&None, &None));
         assert_eq!(r.bundle_slug.as_deref(), Some("roundtrip-plugin"));
         assert_eq!(r.bundle_version.as_deref(), Some("1.4.2"));
         assert_eq!(r.install_dir.as_deref(), Some(dir.as_path()));
@@ -1743,18 +1683,12 @@ mod tests {
             install(&src, &plugins),
             Err(HostError::InvalidArgument(_))
         ));
-        // Library that is not a plugin.
-        let not_plugin = std::fs::read(build(
-            "probe_plugin.c",
-            "probe_norelease",
-            &["OMIT_RELEASE"],
-        ))
-        .unwrap();
+        // The manifest's library is not a library at all.
         write_zip(
             &src,
             &[
                 ("manifest.xml", manifest_xml(&lib_name, "").as_bytes()),
-                (&lib_name, &not_plugin),
+                (&lib_name, b"definitely not a library"),
             ],
         );
         assert!(matches!(install(&src, &plugins), Err(HostError::Load(_))));
@@ -1786,6 +1720,39 @@ mod tests {
     }
 
     #[test]
+    fn install_never_runs_plugin_code() {
+        let _g = fake_lock();
+        let work = tempfile::tempdir().unwrap();
+        let marker = work.path().join("constructor-ran");
+        let define = format!("CTOR_MARKER=\"{}\"", marker.display());
+        let lib = build("probe_plugin.c", "bundle_ctor", &[&define]);
+        let plugins = work.path().join("Plugins");
+
+        // Plain library, bundle with and bundle without a manifest.
+        let plain = install(&lib, &plugins).unwrap();
+        assert!(!marker.exists(), "installing a plain library ran its code");
+        let bytes = std::fs::read(&lib).unwrap();
+        let lib_name = format!("libctor.{LIB_EXT}");
+        let src = work.path().join("ctor.mumble_plugin");
+        write_zip(&src, &[(&lib_name, &bytes)]);
+        install(&src, &plugins).unwrap();
+        assert!(!marker.exists(), "installing a bare bundle ran its code");
+        write_zip(
+            &src,
+            &[
+                ("manifest.xml", manifest_xml(&lib_name, "").as_bytes()),
+                (&lib_name, &bytes),
+            ],
+        );
+        install(&src, &plugins).unwrap();
+        assert!(!marker.exists(), "installing a bundle ran its code");
+
+        // The marker does work: loading the library creates it.
+        crate::plugin_host::loader::open(&plain.record.path).unwrap();
+        assert!(marker.exists());
+    }
+
+    #[test]
     fn bundle_without_manifest_uses_its_single_library() {
         let _g = fake_lock();
         let lib = std::fs::read(build("probe_plugin.c", "probe12", &["API_MINOR=2"])).unwrap();
@@ -1798,12 +1765,14 @@ mod tests {
         let plugins = work.path().join("Plugins");
         let inst = install(&src, &plugins).unwrap();
         assert!(inst.manifest.is_none());
-        assert_eq!(inst.dir, plugins.join("solo").join("2.3.4"));
+        assert_eq!(inst.dir, plugins.join("solo").join("0.0.0"));
         assert_eq!(
             inst.record.path,
             inst.dir.join(format!("bin/libsolo.{LIB_EXT}"))
         );
         assert_eq!(inst.record.bundle_slug.as_deref(), Some("solo"));
+        assert_eq!(inst.record.name.as_deref(), Some("solo"));
+        assert_eq!(inst.record.version, None);
     }
 
     #[test]
@@ -1877,13 +1846,14 @@ mod tests {
         std::fs::copy(&built, &src).unwrap();
         let plugins = work.path().join("Plugins");
         let inst = install(&src, &plugins).unwrap();
-        let dir = plugins.join("plain-thing").join("2.3.4");
+        let dir = plugins.join("plain-thing").join("0.0.0");
         assert_eq!(inst.dir, dir);
         assert_eq!(
             inst.record.path,
             dir.join(format!("libplain_thing.{LIB_EXT}"))
         );
-        assert_eq!(inst.record.name.as_deref(), Some("Plain"));
+        assert_eq!(inst.record.name.as_deref(), Some("plain_thing"));
+        assert_eq!(inst.record.version, None);
         assert_eq!(inst.record.bundle_slug, None);
         assert_eq!(inst.record.install_dir, None);
         assert_eq!(
@@ -1896,7 +1866,7 @@ mod tests {
         // Legacy plugins install the same way.
         let legacy = build("legacy_plugin.cpp", "legacy_plain", &[]);
         let inst = install(&legacy, &plugins).unwrap();
-        assert_eq!(inst.record.name.as_deref(), Some("Legacy Fixture \u{e9}"));
+        assert_eq!(inst.record.name.as_deref(), Some("legacy_plain"));
         assert_eq!(inst.dir, plugins.join("legacy-plain").join("0.0.0"));
 
         // Garbage is rejected before anything is copied.
