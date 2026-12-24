@@ -106,6 +106,14 @@ public final class BookmarkStore {
         save()
     }
 
+    /// Changes made on another Mac.
+    func setSynced(_ id: UUID, name: String, isFavorite: Bool) {
+        guard let index = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        bookmarks[index].name = name
+        bookmarks[index].isFavorite = isFavorite
+        save()
+    }
+
     /// A copy connects exactly like the original, so it gets its own copy of the
     /// stored password.
     public func duplicate(_ id: UUID) throws -> ServerBookmark {

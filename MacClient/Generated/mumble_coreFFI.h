@@ -404,6 +404,13 @@ typedef void (*UniffiCallbackInterfaceMumbleEventHandlerMethod22)(uint64_t, Rust
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_SPEECH_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_SPEECH_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceSpeechListenerMethod0)(uint64_t, uint32_t, RustBuffer, int8_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER_METHOD0
 typedef void (*UniffiCallbackInterfaceLocalCommandListenerMethod0)(uint64_t, void* _Nonnull,
@@ -622,6 +629,15 @@ typedef struct UniffiVTableCallbackInterfaceMumbleEventHandler {
     UniffiCallbackInterfaceMumbleEventHandlerMethod21 _Nonnull onUsersResolved;
     UniffiCallbackInterfaceMumbleEventHandlerMethod22 _Nonnull onRecordingFinished;
 } UniffiVTableCallbackInterfaceMumbleEventHandler;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_SPEECH_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_SPEECH_LISTENER
+typedef struct UniffiVTableCallbackInterfaceSpeechListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceSpeechListenerMethod0 _Nonnull onSpeech;
+} UniffiVTableCallbackInterfaceSpeechListener;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_LOCAL_COMMAND_LISTENER
@@ -857,6 +873,11 @@ RustBuffer uniffi_mumble_core_fn_method_mumbleclient_load_positional_plugin(uint
 uint64_t uniffi_mumble_core_fn_method_mumbleclient_move_user(uint64_t ptr, uint32_t session_id, uint32_t channel_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_NETWORK_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_NETWORK_CHANGED
+int8_t uniffi_mumble_core_fn_method_mumbleclient_network_changed(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
 RustBuffer uniffi_mumble_core_fn_method_mumbleclient_plugin_connection_id(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -1050,6 +1071,11 @@ void uniffi_mumble_core_fn_method_mumbleclient_set_self_deaf(uint64_t ptr, int8_
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_SELF_MUTE
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_SELF_MUTE
 void uniffi_mumble_core_fn_method_mumbleclient_set_self_mute(uint64_t ptr, int8_t muted, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_SPEECH_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_SPEECH_LISTENER
+void uniffi_mumble_core_fn_method_mumbleclient_set_speech_listener(uint64_t ptr, RustBuffer listener, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_METHOD_MUMBLECLIENT_SET_TOKENS
@@ -1496,6 +1522,11 @@ void uniffi_mumble_core_fn_method_pluginuidelegate_request_permissions(uint64_t 
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_MUMBLEEVENTHANDLER
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_MUMBLEEVENTHANDLER
 void uniffi_mumble_core_fn_init_callback_vtable_mumbleeventhandler(const UniffiVTableCallbackInterfaceMumbleEventHandler* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_SPEECHLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_SPEECHLISTENER
+void uniffi_mumble_core_fn_init_callback_vtable_speechlistener(const UniffiVTableCallbackInterfaceSpeechListener* _Nonnull vtable
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_FN_INIT_CALLBACK_VTABLE_LOCALCOMMANDLISTENER
@@ -2118,6 +2149,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_move_user(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_NETWORK_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_NETWORK_CHANGED
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_network_changed(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_PLUGIN_CONNECTION_ID
 uint16_t uniffi_mumble_core_checksum_method_mumbleclient_plugin_connection_id(void
@@ -2349,6 +2386,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_self_deaf(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_SELF_MUTE
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_SELF_MUTE
 uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_self_mute(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_SPEECH_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLECLIENT_SET_SPEECH_LISTENER
+uint16_t uniffi_mumble_core_checksum_method_mumbleclient_set_speech_listener(void
 
 );
 #endif
@@ -2991,6 +3034,12 @@ uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_users_resolved
 #ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_RECORDING_FINISHED
 #define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_MUMBLEEVENTHANDLER_ON_RECORDING_FINISHED
 uint16_t uniffi_mumble_core_checksum_method_mumbleeventhandler_on_recording_finished(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_SPEECHLISTENER_ON_SPEECH
+#define UNIFFI_FFIDEF_UNIFFI_MUMBLE_CORE_CHECKSUM_METHOD_SPEECHLISTENER_ON_SPEECH
+uint16_t uniffi_mumble_core_checksum_method_speechlistener_on_speech(void
 
 );
 #endif

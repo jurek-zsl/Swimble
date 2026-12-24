@@ -188,6 +188,9 @@ public final class SettingsState: StoreSettings {
     public var recordingFormat: RecordingFileFormat = .wav
     public var recordsSpeakersSeparately: Bool = false
     public var loopbackMode: LoopbackMode = .none
+    public var liveCaptions: Bool = false
+    /// Empty: the language of the system.
+    public var captionLanguage: String = ""
 
     // 3. User Interface
     public var accentColorName: String = "Cyan" {
@@ -252,6 +255,7 @@ public final class SettingsState: StoreSettings {
     public var ttsSaysWhenPrivate: Bool = false
     public var ttsReadsOwnMessages: Bool = false
     public var maxChatBlockCount: Int = 5000
+    public var savesChatHistory: Bool = false
 
     // 7. Overlay
     public var overlayEnabled: Bool = false
@@ -315,6 +319,8 @@ public final class SettingsState: StoreSettings {
         field(.audioOutput, "Swimble_JitterBufferMs", \.defaultJitterBufferMs),
         field(.audioOutput, "Swimble_OutputVolume", \.outputVolumePercent),
         field(.audioOutput, "Swimble_AudioDucking", \.audioDuckingEnabled),
+        field(.audioOutput, "Swimble_LiveCaptions", \.liveCaptions),
+        field(.audioOutput, "Swimble_CaptionLanguage", \.captionLanguage),
         field(.audioOutput, "Swimble_RecordingFolder", \.recordingFolderPath),
         field(.audioOutput, "Swimble_RecordingFormat", \.recordingFormat),
         field(.audioOutput, "Swimble_RecordSpeakersSeparately", \.recordsSpeakersSeparately),
@@ -369,6 +375,7 @@ public final class SettingsState: StoreSettings {
         field(.messages, "Swimble_TtsPrivate", \.ttsSaysWhenPrivate),
         field(.messages, "Swimble_TtsOwnMessages", \.ttsReadsOwnMessages),
         field(.messages, "Swimble_MaxChatBlocks", \.maxChatBlockCount),
+        field(.messages, "Swimble_ChatHistory", \.savesChatHistory),
         field(.overlay, "Swimble_OverlayEnabled", \.overlayEnabled),
         field(.overlay, "Swimble_OverlayPreset", \.overlayPositionPreset),
         field(.overlay, "Swimble_ShowFps", \.showFpsCounter),
@@ -514,6 +521,7 @@ public final class SettingsState: StoreSettings {
     private func applyEverywhere() {
         for store in MumbleStore.activeStores { apply(to: store) }
         applyTheme()
+        LiveCaptions.shared.update()
         GlobalPTT.shared.syncWithSettings(state: self)
         let overlay = FloatingOverlayManager.shared
         overlay.applyPosition(preset: overlayPositionPreset)

@@ -71,7 +71,7 @@ extension MumbleStore: MumbleEventHandler {
         if Self.platform.settings.clearChatWindowOnExit { chatMessages.removeAll() }
 
         let server = activeBookmark?.name ?? ""
-        let detail = client.disconnectReason()
+        let detail = networkWasLost ? String(localized: "The network changed") : client.disconnectReason()
         if wasConnected {
             post(StoreNotice(.disconnected, ServerActivity.withReason(String(localized: "Disconnected from \(server)"), detail), icon: "bolt.slash.fill", tone: .negative))
         } else if serverIdentityChallenge == nil {
@@ -80,7 +80,7 @@ extension MumbleStore: MumbleEventHandler {
             let text = failure.map { "\($0.title) \(detail)" } ?? detail
             logWarning(ServerActivity.withReason(String(localized: "Couldn't connect to \(server)"), text))
         }
-        if willReconnect { scheduleAutoReconnect() } else { isReconnectPending = false }
+        if willReconnect { scheduleAutoReconnect(atOnce: networkWasLost) } else { isReconnectPending = false }
     }
 
     nonisolated public func onConnectionError(kind: ConnectionErrorKind, message: String) {

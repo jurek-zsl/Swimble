@@ -31,6 +31,7 @@ pub mod plugins;
 pub mod positional;
 pub mod recorder;
 pub mod rpc;
+mod speech_tap;
 pub mod state;
 pub mod voice_packet;
 
@@ -460,6 +461,15 @@ pub trait MumbleEventHandler: Send + Sync {
     /// A recording is complete, or ended early (`error`). Called on the
     /// recorder thread.
     fn on_recording_finished(&self, result: RecordingResult);
+}
+
+/// Gets what other people say, for captions.
+#[uniffi::export(callback_interface)]
+pub trait SpeechListener: Send + Sync {
+    /// 48 kHz mono, about 100 ms at a time, as loud as the user hears it.
+    /// `ended`: the person stopped talking. Called on the audio worker
+    /// thread; must return at once.
+    fn on_speech(&self, session_id: u32, samples: Vec<i16>, ended: bool);
 }
 
 /// Forwards events only while `generation` still equals the generation this

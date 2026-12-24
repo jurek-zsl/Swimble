@@ -20,6 +20,11 @@ extension ChatMessage {
     var date: Date { Date(timeIntervalSince1970: Double(timestamp) / 1000) }
 }
 
+extension Date {
+    /// The day too, unless it was today.
+    var formatInChat: FormatStyle { Calendar.current.isDateInToday(self) ? .dateTime.hour().minute() : .dateTime.day().month().year().hour().minute() }
+}
+
 /// The text and pictures of a message, comment or channel description.
 struct ChatContentView: View {
     let html: String
@@ -59,7 +64,7 @@ private struct MessageRow: View {
                 } else if let destination = entry.destination {
                     Text("to \(destination)").font(.caption).foregroundStyle(.secondary)
                 }
-                Text(message.date, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                Text(message.date, format: message.date.formatInChat).font(.caption).foregroundStyle(.secondary)
             }
             ChatContentView(html: message.htmlBody)
         }
@@ -118,7 +123,7 @@ private struct ServerMessageCard: View {
             HStack {
                 Label("Message from the Server", systemImage: "server.rack").font(.headline).foregroundStyle(accent)
                 Spacer()
-                Text(message.date, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                Text(message.date, format: message.date.formatInChat).font(.caption).foregroundStyle(.secondary)
             }
             ChatContentView(html: message.htmlBody)
         }

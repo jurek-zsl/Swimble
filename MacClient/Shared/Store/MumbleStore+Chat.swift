@@ -75,6 +75,20 @@ extension MumbleStore {
         return message.senderSession
     }
 
+    /// Answers a message where it was written: privately, or in its channel.
+    /// Returns why that isn't possible.
+    public func reply(_ text: String, to message: ChatMessage) -> String? {
+        let destination: MessageDestination
+        if message.isPrivate {
+            guard let sender = replyTarget(for: message) else { return String(localized: "\(message.senderName) left the server.") }
+            destination = .users([sender])
+        } else {
+            guard let channel = message.channelIds.first ?? message.treeIds.first ?? myChannelId else { return String(localized: "You aren't in a channel yet.") }
+            destination = .channel(channel)
+        }
+        return problem(with: destination) ?? send(ChatOutgoingText.html(from: text), to: destination, typed: text)?.text
+    }
+
     /// Opens the composer for a private message (or a channel).
     public func compose(to destination: MessageDestination?) {
         composerTarget = destination
@@ -150,6 +164,7 @@ extension MumbleStore {
             let name = self.users.first { $0.sessionId == message.senderSession }.map(self.displayName) ?? message.senderName
             var notice = StoreNotice.message(sender: name, body: plainChatText(fromHTML: message.htmlBody), isPrivate: message.isPrivate)
             notice.isSilent = sender.ignoresSpeech
+            notice.message?.original = message
             self.post(notice)
         }
     }

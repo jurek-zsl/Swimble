@@ -679,6 +679,35 @@ async fn reconnect_clears_session_scoped_state() {
     .await;
 }
 
+/// Switching networks ends a connection from an address the device lost at
+/// once, and leaves every other one alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_address_ends_the_connection() {
+    let a = start_mock(SYNC).await;
+    let (c, rec) = client();
+    assert!(!c.network_changed(), "nothing to end yet");
+    for _ in 0..2 {
+        connect(&c, "127.0.0.1", &a);
+        eventually("connected", 5, || {
+            c.get_connection_status() == ConnectionStatus::Connected
+        })
+        .await;
+        assert!(!c.network_changed());
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(c.get_connection_status(), ConnectionStatus::Connected);
+
+        c.set_local_address("192.0.2.1:50000".parse().unwrap());
+        assert!(c.network_changed());
+        assert!(!c.network_changed(), "only once");
+        eventually("ended", 5, || {
+            rec.last_status() == Some(ConnectionStatus::Disconnected)
+        })
+        .await;
+        assert_eq!(c.disconnect_reason(), "The network changed");
+        assert!(c.reconnect_allowed());
+    }
+}
+
 /// NET-03: UDP must go to the exact peer that accepted TCP. The mock listens on
 /// 127.0.0.1 only; connecting through "localhost" (which may resolve to ::1
 /// first) must still deliver the UDP datagram there.

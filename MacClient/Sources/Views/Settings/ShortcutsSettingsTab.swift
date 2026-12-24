@@ -19,7 +19,7 @@ struct ShortcutsSettingsTab: View {
                         Button("Check Again") { keys.refreshAccessibilityStatus() }
                     }
                 }
-            } footer: { Text("Shortcuts control the server window you used last.") }
+            } footer: { Text("Shortcuts control the server window you used last. They can be keys, mouse buttons or buttons of a game controller.") }
             Section("Shortcuts") {
                 ShortcutRow(title: "Push-to-talk", action: .ptt, keybind: Binding(get: { keys.keybinds.pushToTalk }, set: { keys.keybinds.pushToTalk = $0 ?? .defaultGrave }), standard: .defaultGrave)
                 ShortcutRow(title: "Push-to-whisper", action: .whisper, keybind: $keys.keybinds.whisper)
@@ -57,7 +57,7 @@ private struct ShortcutRow: View {
                         .frame(minWidth: 130)
                 }
                 .tint(isRecording ? .orange : nil)
-                .accessibilityHint("Press, then press the key or mouse button to use.")
+                .accessibilityHint("Press, then press the key, mouse button or controller button to use.")
             }
         } label: { Text(title) }
     }

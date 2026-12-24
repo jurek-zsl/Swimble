@@ -79,6 +79,7 @@ struct SelfCommands: View {
 
         Divider()
 
+        Toggle("Live Captions", isOn: SettingsState.shared.saving(\.liveCaptions))
         Button("Audio Statistics…") { if let store { SessionWindows.present(.audioStatistics, in: store) } }
             .shortcut("s", [.command, .option], withShortcuts)
             .disabled(store == nil)

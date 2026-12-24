@@ -21,6 +21,7 @@ public struct ChatAndActivityView: View {
                 Divider()
             }
             ChatStreamView(store: store, search: search)
+            CaptionsView(store: store)
             Divider()
             ChatComposeBar(store: store, attachment: $attachment)
         }

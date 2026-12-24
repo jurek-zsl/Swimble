@@ -8,6 +8,13 @@ contents="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH"
 embedded='@executable_path/../Frameworks/libopus.0.dylib'
 found=""
 
+# Signing the app's program below seals the whole app, which needs signed
+# extensions. Builds without signing leave them unsigned.
+for extension in "$contents/PlugIns"/*.appex; do
+  [[ -d "$extension" ]] || continue
+  codesign --verify "$extension" 2>/dev/null || codesign --force --sign - "$extension"
+done
+
 for binary in "$contents/MacOS/$EXECUTABLE_NAME" "$contents/MacOS/$EXECUTABLE_NAME.debug.dylib"; do
   [[ -f "$binary" ]] || continue
   # One line per architecture; every slice links the same file.

@@ -435,6 +435,14 @@ async fn socks5_connect(
     Ok(())
 }
 
+/// Whether this device still has the address: only then can a socket use it.
+pub fn is_local(address: std::net::SocketAddr) -> bool {
+    let mut any_port = address;
+    any_port.set_port(0);
+    !matches!(std::net::UdpSocket::bind(any_port),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrNotAvailable)
+}
+
 /// Connect to `host:port` (through `proxy`) and start TLS. The certificate is
 /// always checked for `identity_host`, the server the user asked for.
 #[allow(clippy::too_many_arguments)]
@@ -472,6 +480,15 @@ pub async fn connect_tls(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_its_own_addresses() {
+        assert!(is_local("127.0.0.1:64738".parse().unwrap()));
+        assert!(is_local("[::1]:64738".parse().unwrap()));
+        // Reserved for documentation: no device has them.
+        assert!(!is_local("192.0.2.1:64738".parse().unwrap()));
+        assert!(!is_local("[2001:db8::1]:64738".parse().unwrap()));
+    }
 
     #[test]
     fn voice_packets_are_marked() {

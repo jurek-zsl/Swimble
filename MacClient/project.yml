@@ -12,6 +12,7 @@ targets:
     sources:
       - Sources
       - Shared
+      - Widgets/CallLink.swift
       - Generated/mumble_core.swift
       - path: ../rust-core/proto/LICENSE.mumble
         type: file
@@ -28,8 +29,8 @@ targets:
         CFBundleDisplayName: "Swimble"
         CFBundleIconName: "Swimble"
         CFBundleIconFile: "Swimble"
-        CFBundleShortVersionString: "1.7.0"
-        CFBundleVersion: "11"
+        CFBundleShortVersionString: "1.8.0"
+        CFBundleVersion: "12"
         NSMicrophoneUsageDescription: "Swimble requires microphone access for voice chat."
         NSCameraUsageDescription: "Swimble uses the camera only when a plugin you enabled shares your camera."
         NSAudioCaptureUsageDescription: "Swimble captures system audio only when a plugin you enabled shares your audio."
@@ -50,6 +51,7 @@ targets:
           - _mumble._tcp
         NSLocalNetworkUsageDescription: "Swimble finds and connects to Mumble servers on your local network."
     dependencies:
+      - target: SwimbleWidgets
       - sdk: AudioToolbox.framework
       - sdk: AVFoundation.framework
       - sdk: CoreAudio.framework
@@ -113,6 +115,40 @@ targets:
         ENABLE_HARDENED_RUNTIME: "YES"
         CODE_SIGN_ENTITLEMENTS: Swimble.entitlements
 
+  # The desktop widget and the Control Center buttons.
+  SwimbleWidgets:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Widgets
+        excludes: ["*.entitlements", "Info.plist"]
+      - Shared/Localizable.xcstrings
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: "Swimble"
+        CFBundleShortVersionString: "1.8.0"
+        CFBundleVersion: "12"
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.swimble.Swimble.Widgets
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        SWIFT_VERSION: "6.0"
+        SWIFT_EMIT_LOC_STRINGS: "YES"
+        GENERATE_INFOPLIST_FILE: NO
+        ARCHS: "arm64 x86_64"
+        ONLY_ACTIVE_ARCH: "NO"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "YES"
+        ENABLE_HARDENED_RUNTIME: "YES"
+        # scripts/package_dmg.py adds the app group, which needs the developer's team.
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+
   SwimbleTests:
     type: bundle.unit-test
     platform: macOS
@@ -148,8 +184,8 @@ targets:
       properties:
         CFBundleDisplayName: "Swimble"
         CFBundleIconName: "Swimble"
-        CFBundleShortVersionString: "1.7.0"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "1.8.0"
+        CFBundleVersion: "5"
         NSMicrophoneUsageDescription: "Swimble needs the microphone so you can talk in voice channels."
         NSLocalNetworkUsageDescription: "Swimble connects to Mumble servers on your local network."
         UIBackgroundModes:

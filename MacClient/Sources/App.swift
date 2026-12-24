@@ -2,6 +2,11 @@ import SwiftUI
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before launching ends, so a reply that started Swimble is delivered.
+        if !AppDefaults.isTesting { NotificationReplies.shared.start() }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !AppDefaults.isTesting else { return }
         // Holding Option at launch starts the plugin host in safe mode (nothing auto-loads).
@@ -9,15 +14,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Video bridge, capture services and device list (before any plugin loads).
         PluginMediaHandler.shared.install()
         LocalControl.shared.start()
+        NetworkWatcher.shared.start()
+        FocusFilterState.shared.start()
+        CallPublisher.shared.start()
+        CloudSync.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
         SettingsState.shared.applyTheme()
         if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }
     }
 
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { NSMenu(entries: DockMenu.entries()) }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             MumbleURLHandler.shared.handle(url: url)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        CallPublisher.shared.quitting()
+        UpdateChecker.shared.quitting()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -88,6 +104,11 @@ struct SwimbleApp: App {
                     .keyboardShortcut("t", modifiers: .command)
                 Button("New Server Window") { SessionWindows.openNew?() }
                     .keyboardShortcut("n", modifiers: .command)
+            }
+
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { UpdateChecker.shared.checkFromMenu() }
+                    .disabled(UpdateChecker.shared.checking)
             }
 
             CommandMenu("Server") {
@@ -318,6 +339,10 @@ struct ServerWindowView: View {
                     didPromptInitialConnect = true
                     store.activeModal = nil
                     store.handleMumbleLink(pending)
+                } else if let server = SessionWindows.takePendingServer() {
+                    didPromptInitialConnect = true
+                    store.activeModal = nil
+                    store.connect(bookmark: server)
                 } else if store.connectionStatus == .disconnected && !didPromptInitialConnect {
                     didPromptInitialConnect = true
                     store.activeModal = .serverConnect

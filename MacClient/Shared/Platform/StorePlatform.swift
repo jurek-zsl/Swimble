@@ -16,6 +16,9 @@ public protocol StorePlatform: AnyObject {
     func dispatchEvent(_ notice: StoreNotice, store: MumbleStore)
     /// The user's own chat message was sent.
     func ownMessageSent(_ body: String)
+    /// A message someone wrote was added to the chat, and what was kept of earlier ones.
+    func keepMessage(_ message: SavedChatMessage, of server: ServerBookmark)
+    func earlierMessages(of server: ServerBookmark) -> [SavedChatMessage]
     func playWhisperCue()
     func playPrioritySpeakerCue(isActive: Bool)
     /// Time since the last key, click or movement anywhere on this device; nil when unknown.
@@ -35,6 +38,8 @@ public protocol StorePlatform: AnyObject {
 extension StorePlatform {
     public var secondsSinceUserInput: TimeInterval? { nil }
     public func ownMessageSent(_ body: String) {}
+    public func keepMessage(_ message: SavedChatMessage, of server: ServerBookmark) {}
+    public func earlierMessages(of server: ServerBookmark) -> [SavedChatMessage] { [] }
     public func pluginConnectionChanged(store: MumbleStore) {}
     public func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool { false }
     public func pluginSelfStateChanged(store: MumbleStore) {}

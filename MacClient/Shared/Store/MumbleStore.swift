@@ -264,10 +264,31 @@ public final class MumbleStore: @unchecked Sendable {
     /// The search field above the channels has the focus.
     public var isSearchingChannels = false
     @ObservationIgnored var reconnectAttempt = 0
+    /// The connection just ended because the Mac switched networks.
+    @ObservationIgnored var networkWasLost = false
+    @ObservationIgnored private var lastInstantReconnect = Date.distantPast
 
     func appendMessage(_ message: ChatMessage) {
-        if !message.fromServer { chatDestinations[nextChatId &+ 1] = destinationText(of: message) }
+        let place = message.fromServer ? nil : destinationText(of: message)
+        chatDestinations[nextChatId &+ 1] = place
         chatMessages.append(message)
+        guard !message.fromServer, let activeBookmark else { return }
+        Self.platform.keepMessage(SavedChatMessage(time: message.timestamp, sender: message.senderName, place: place, isPrivate: message.isPrivate, html: message.htmlBody), of: activeBookmark)
+    }
+
+    /// Servers whose earlier messages this window already shows.
+    @ObservationIgnored private var serversWithHistory: Set<String> = []
+
+    /// Once for each server in a window: reconnecting must not repeat them.
+    func showEarlierMessages(of server: ServerBookmark) {
+        guard serversWithHistory.insert("\(server.username)@\(server.host.lowercased()):\(server.port)").inserted else { return }
+        let earlier = Self.platform.earlierMessages(of: server)
+        guard !earlier.isEmpty else { return }
+        for saved in earlier {
+            chatDestinations[nextChatId &+ 1] = saved.place
+            chatMessages.append(saved.message)
+        }
+        appendNotice(StoreNotice(.information, String(localized: "Earlier messages end here"), icon: "clock.arrow.circlepath"))
     }
 
     /// Adds a line of our own to the activity log.
@@ -533,11 +554,13 @@ public final class MumbleStore: @unchecked Sendable {
         }
         if !isRetry { reconnectAttempt = 0; isReconnectPending = false }
         serverIdentityChallenge = nil
+        networkWasLost = false
         isUserInitiatedDisconnect = false
         reconnectTimer?.invalidate()
         reconnectTimer = nil
         finishRecordingBeforeSessionEnds()
         activeBookmark = bookmark
+        showEarlierMessages(of: bookmark)
         connectionStatus = .connecting
         connectionFailure = nil
 
@@ -749,14 +772,28 @@ public final class MumbleStore: @unchecked Sendable {
             && !isUserInitiatedDisconnect && Self.platform.settings.reconnectAutomatically && activeBookmark != nil
     }
 
-    public func scheduleAutoReconnect() {
+    /// The Mac is on a (different) network again, or woke up: don't sit out the
+    /// timeout of a dead connection, or the wait before the next try.
+    public func networkBecameAvailable() {
+        switch connectionStatus {
+        case .connected, .connecting: if client.networkChanged() { networkWasLost = true }
+        case .disconnected, .failed: if isReconnectPending { scheduleAutoReconnect(atOnce: true) }
+        case .reconnecting: break
+        }
+    }
+
+    public func scheduleAutoReconnect(atOnce: Bool = false) {
         guard !isUserInitiatedDisconnect, let bm = activeBookmark else { isReconnectPending = false; return }
         reconnectTimer?.invalidate()
         guard client.reconnectAllowed() else { isReconnectPending = false; return }
         isReconnectPending = true
+        // Servers ban addresses that connect too often, so a flapping network waits.
+        let isInstant = atOnce && Date().timeIntervalSince(lastInstantReconnect) > 15
+        if isInstant { reconnectAttempt = 0; lastInstantReconnect = Date() }
         reconnectAttempt += 1
-        let delay = min(60.0, pow(2.0, Double(min(reconnectAttempt, 6)))) + Double.random(in: 0...1)
-        logSystemMessage(String(localized: "Reconnecting in \(Int(delay)) seconds (attempt \(reconnectAttempt))…"), icon: "arrow.clockwise")
+        let delay = isInstant ? 0.3 : min(60.0, pow(2.0, Double(min(reconnectAttempt, 6)))) + Double.random(in: 0...1)
+        logSystemMessage(isInstant ? String(localized: "The network is back. Reconnecting…")
+            : String(localized: "Reconnecting in \(Int(delay)) seconds (attempt \(reconnectAttempt))…"), icon: "arrow.clockwise")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 guard let self = self else { return }
@@ -768,7 +805,7 @@ public final class MumbleStore: @unchecked Sendable {
             }
         }
         // The delay already carries up to 1 s of random jitter.
-        reconnectTimer?.tolerance = 0.5
+        reconnectTimer?.tolerance = isInstant ? 0 : 0.5
     }
 
     public func updateDockBadge() {

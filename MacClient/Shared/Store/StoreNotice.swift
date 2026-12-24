@@ -82,6 +82,8 @@ public struct StoreNotice: Sendable, Equatable {
         public var sender: String
         public var body: String
         public var isPrivate: Bool
+        /// The message itself, for replying to it.
+        public var original: ChatMessage?
     }
 
     public init(_ event: StoreEvent, _ text: String, icon: String = "info.circle.fill", tone: NoticeTone = .neutral,

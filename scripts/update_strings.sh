@@ -1,6 +1,6 @@
 #!/bin/bash
 # Brings MacClient/Shared/Localizable.xcstrings up to date with the strings in the
-# code of the Mac and iOS apps. With --check it changes nothing and fails when the
+# code of the Mac and iOS apps and the widgets. With --check it changes nothing and fails when the
 # catalog is behind.
 set -euo pipefail
 cd "$(dirname "$0")/../MacClient"
@@ -16,11 +16,13 @@ strings_of() { # name, SDK, target, module, folders…
         -Xcc -fmodule-map-file="$PWD/Generated/mumble_coreFFI.modulemap" -Xcc -I"$PWD/Generated" \
         -emit-localized-strings -emit-localized-strings-path "$work/$name" -suppress-warnings Generated/mumble_core.swift
 }
-strings_of mac macosx arm64-apple-macosx26.0 Swimble Sources Shared &
+strings_of mac macosx arm64-apple-macosx26.0 Swimble Sources Shared Widgets/CallLink.swift &
 mac=$!
+strings_of widgets macosx arm64-apple-macosx26.0 SwimbleWidgets Widgets &
+widgets=$!
 strings_of ios iphonesimulator arm64-apple-ios26.0-simulator SwimbleMobile iOS Shared &
 ios=$!
-wait "$mac"; wait "$ios"
+wait "$mac"; wait "$widgets"; wait "$ios"
 
 arguments=()
 while IFS= read -r file; do arguments+=(--stringsdata "$file"); done < <(find "$work" -name '*.stringsdata' | sort)

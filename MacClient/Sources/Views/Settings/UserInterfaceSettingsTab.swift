@@ -51,10 +51,41 @@ struct UserInterfaceSettingsTab: View {
                 SettingSwitch("Show the number of unread messages in the Dock", isOn: $state.includeUnreadCountInTaskbar)
             }
             Section("Servers and Windows") {
+                LoginItemSwitch()
+                CloudSyncSwitch()
                 SettingSwitch("Minimal window", "Only the channels and the voice controls, without the chat.", isOn: $state.usesMinimalWindow)
                 if state.usesMinimalWindow { SettingSwitch("Keep the minimal window in front of other apps", isOn: $state.keepsMinimalWindowInFront) }
                 SettingSwitch("List favorite servers first", isOn: $state.highlightFavoriteEntriesOnTop)
                 SettingSwitch("Ask before quitting while connected", isOn: $state.displayQuitConfirmation)
+            }
+        }
+    }
+}
+
+/// Starts at once, like opening at login.
+private struct CloudSyncSwitch: View {
+    private let sync = CloudSync.shared
+
+    var body: some View {
+        SettingSwitch("Sync servers, friends and nicknames", "Between your Macs, through the folder “Swimble” in iCloud Drive. Passwords and certificates stay on this Mac.",
+                      isOn: Binding(get: { sync.isOn }, set: { sync.set($0) }))
+        if let problem = sync.problem { ProblemLabel(problem) }
+    }
+}
+
+/// macOS keeps this one, so it takes effect at once.
+private struct LoginItemSwitch: View {
+    private let item = LoginItem.shared
+
+    var body: some View {
+        SettingSwitch("Open at login", isOn: Binding(get: { item.isOn }, set: { item.set($0) }))
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in item.refresh() }
+        if let problem = item.problem { ProblemLabel(problem) }
+        if item.needsApproval {
+            LabeledContent {
+                Button("Open System Settings") { item.openSystemSettings() }
+            } label: {
+                ProblemLabel(String(localized: "macOS has to allow this first, under Login Items."))
             }
         }
     }

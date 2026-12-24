@@ -17,6 +17,13 @@ ROOT = Path(__file__).resolve().parent.parent
 LAYOUT = ROOT / 'assets/swimble-dmg/Finder-layout.json'
 
 
+WIDGETS = 'Contents/PlugIns/SwimbleWidgets.appex'
+
+
+def widgets_executable(app):
+    return app / WIDGETS / 'Contents/MacOS/SwimbleWidgets'
+
+
 def run(*args, capture=False):
     result = subprocess.run([str(x) for x in args], check=True,
                             stdout=subprocess.PIPE if capture else None)
@@ -48,6 +55,25 @@ def require_minimum_os(binary, newest_allowed):
             raise RuntimeError(f'{binary} needs macOS {found}, the app promises {newest_allowed}')
 
 
+def team_of(signed):
+    """The developer team of something already signed; None for an ad-hoc signature."""
+    details = subprocess.run(['codesign', '-dv', str(signed)], check=True, stderr=subprocess.PIPE).stderr.decode()
+    team = next(line for line in details.splitlines() if line.startswith('TeamIdentifier='))[len('TeamIdentifier='):]
+    return None if team == 'not set' else team
+
+
+def entitlements(name, team, folder):
+    """The entitlements in the repository, plus the app group that the app and
+    its widgets talk through. Its name starts with the team, which is not in the
+    repository; macOS then needs no provisioning profile for it."""
+    values = plistlib.loads((ROOT / 'MacClient' / name).read_bytes())
+    if team:
+        values['com.apple.security.application-groups'] = [f'{team}.com.swimble.Swimble']
+    result = folder / Path(name).name
+    result.write_bytes(plistlib.dumps(values))
+    return result
+
+
 def prepare_app(source, destination, signing_identity="-", notary_profile=None):
     run('ditto', source, destination)
     # Cloud-backed working copies may add these to build products. They are
@@ -77,9 +103,15 @@ def prepare_app(source, destination, signing_identity="-", notary_profile=None):
     shutil.copy2(rpc, destination / 'Contents/MacOS/swimble-rpc')
     require_universal(destination / 'Contents/MacOS/swimble-rpc', 'swimble-rpc')
     run('codesign', '--force', '--sign', signing_identity, *(['--timestamp', '--options', 'runtime'] if signing_identity != '-' else []), destination / 'Contents/MacOS/swimble-rpc')
+    team = team_of(bundled)
+    widgets = destination / WIDGETS
+    require_universal(widgets_executable(destination), 'Widgets')
+    # A widget must be sandboxed to load at all, whoever signs it.
+    run('codesign', '--force', '--sign', signing_identity, *(['--timestamp', '--options', 'runtime'] if signing_identity != '-' else []),
+        '--entitlements', entitlements('Widgets/Widgets.entitlements', team, destination.parent.parent), widgets)
     # User-selected native positional plugins can have another developer's
     # signature. Other hardened-runtime protections remain enabled.
-    sign_options = ['--timestamp', '--options', 'runtime', '--entitlements', ROOT / 'MacClient/Swimble.entitlements'] if signing_identity != '-' else []
+    sign_options = ['--timestamp', '--options', 'runtime', '--entitlements', entitlements('Swimble.entitlements', team, destination.parent.parent)] if signing_identity != '-' else []
     run('codesign', '--force', '--sign', signing_identity, *sign_options, destination)
     run('codesign', '--verify', '--deep', '--strict', destination)
     if notary_profile:
@@ -152,10 +184,11 @@ def verify(volume, layout, background):
     require_universal(executable, 'App executable')
     require_universal(app / 'Contents/MacOS/swimble-rpc', 'swimble-rpc')
     require_universal(app / 'Contents/Frameworks/libopus.0.dylib', 'Bundled Opus')
-    for binary in [executable, app / 'Contents/MacOS/swimble-rpc', app / 'Contents/Frameworks/libopus.0.dylib']:
+    require_universal(widgets_executable(app), 'Widgets')
+    for binary in [executable, widgets_executable(app), app / 'Contents/MacOS/swimble-rpc', app / 'Contents/Frameworks/libopus.0.dylib']:
         require_minimum_os(binary, info['LSMinimumSystemVersion'])
     print('Verified: embedded background alias, icon positions, Applications link, '
-          'bundled universal Opus, universal app/rpc, and app signature.', flush=True)
+          'bundled universal Opus, universal app/widgets/rpc, and app signature.', flush=True)
 
 
 def main():
