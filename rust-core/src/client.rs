@@ -35,6 +35,9 @@ use crate::{
 const PROTOCOL_VERSION: u64 = (1 << 48) | (5 << 32);
 /// First server version with separate certificate and address bans.
 const SELECTIVE_BANS_SINCE: (u32, u32, u32) = (1, 6, 0);
+/// Since this version a rule for a group that doesn't exist ends the whole
+/// server process ("Required ID of non-existing group"); before, it had no effect.
+const GROUPS_MUST_EXIST_SINCE: (u32, u32, u32) = (1, 6, 0);
 
 fn server_text(html: String) -> ChatMessage {
     ChatMessage {
@@ -1352,7 +1355,7 @@ impl MumbleClient {
                             }
                             TYPE_ACL => {
                                 if let Ok(acl) = proto::Acl::decode(&packet.payload[..]) {
-                                    handler_arc.on_channel_acl_received(crate::ChannelAcl {
+                                    let acl = crate::ChannelAcl {
                                         channel_id: acl.channel_id, inherit_acls: acl.inherit_acls.unwrap_or(true),
                                         groups: acl.groups.into_iter().map(|g| crate::ChannelAclGroup {
                                             name: g.name, inherited: g.inherited.unwrap_or(true),
@@ -1364,7 +1367,9 @@ impl MumbleClient {
                                             inherited: a.inherited.unwrap_or(true), user_id: a.user_id, group: a.group,
                                             grant: a.grant.unwrap_or(0), deny: a.deny.unwrap_or(0),
                                         }).collect(),
-                                    });
+                                    };
+                                    state_arc.write().unwrap().last_acl = Some(acl.clone());
+                                    handler_arc.on_channel_acl_received(acl);
                                 }
                             }
                             TYPE_PERMISSION_QUERY => {
@@ -2320,7 +2325,29 @@ impl MumbleClient {
         );
     }
 
+    /// Groups that `acl` has rules for but that don't exist, when this server
+    /// can't take such rules. `set_channel_acl` refuses while there are any.
+    pub fn undefined_acl_groups(&self, acl: &crate::ChannelAcl) -> Vec<String> {
+        let state = self.state.read().unwrap();
+        if state
+            .server_version_num
+            .is_some_and(|v| v < GROUPS_MUST_EXIST_SINCE)
+        {
+            return vec![];
+        }
+        let known = state.last_acl.as_ref();
+        undefined_acl_groups(acl, known.filter(|k| k.channel_id == acl.channel_id))
+    }
+
     pub fn set_channel_acl(&self, acl: crate::ChannelAcl) -> u64 {
+        let missing = self.undefined_acl_groups(&acl);
+        if !missing.is_empty() {
+            self.handler.on_command_failed(
+                command_name(TYPE_ACL),
+                format!("no such group: {}", missing.join(", ")),
+            );
+            return 0;
+        }
         let channel_id = acl.channel_id;
         let message = acl_message(acl);
         let operation = self.send_tracked(TYPE_ACL, &message, &[]);
@@ -4186,9 +4213,40 @@ fn acl_message(acl: crate::ChannelAcl) -> proto::Acl {
     }
 }
 
+/// Groups named by this channel's own rules that don't exist, by the rules of
+/// Murmur's `parseLegacyGroupSpecification`. `known` is the server's last
+/// version: a group it names without listing belongs to another channel.
+fn undefined_acl_groups(acl: &crate::ChannelAcl, known: Option<&crate::ChannelAcl>) -> Vec<String> {
+    const BUILT_IN: [&str; 7] = ["all", "auth", "in", "out", "sub", "none", "strong"];
+    fn named(acl: &crate::ChannelAcl) -> impl Iterator<Item = &str> {
+        acl.entries
+            .iter()
+            .filter(|e| !e.inherited && e.user_id.is_none())
+            .filter_map(|e| e.group.as_deref())
+            .filter_map(|spec| {
+                let name = spec.trim_start_matches(['!', '~', '#', '$']);
+                let modifiers = &spec[..spec.len() - name.len()];
+                let is_group = !modifiers.contains(['#', '$'])
+                    && !name.is_empty()
+                    && !name.starts_with("sub,")
+                    && !BUILT_IN.contains(&name);
+                is_group.then_some(name)
+            })
+    }
+    let lists = |acl: &crate::ChannelAcl, name: &str| acl.groups.iter().any(|g| g.name == name);
+    let mut missing: Vec<String> = Vec::new();
+    for name in named(acl) {
+        let elsewhere = known.is_some_and(|k| !lists(k, name) && named(k).any(|n| n == name));
+        if !lists(acl, name) && !elsewhere && !missing.iter().any(|m| m == name) {
+            missing.push(name.to_string());
+        }
+    }
+    missing
+}
+
 #[cfg(test)]
 mod acl_message_tests {
-    use super::acl_message;
+    use super::{acl_message, undefined_acl_groups};
     use crate::{ChannelAcl, ChannelAclEntry, ChannelAclGroup};
 
     fn group(name: &str, inherited: bool) -> ChannelAclGroup {
@@ -4235,6 +4293,56 @@ mod acl_message_tests {
             .all(|g| g.inherited_members.is_empty()));
         assert_eq!(message.acls.len(), 1);
         assert_eq!(message.query, Some(false));
+    }
+
+    #[test]
+    fn rules_for_groups_that_do_not_exist_are_found() {
+        let rule = |name: &str| ChannelAclEntry {
+            group: Some(name.into()),
+            ..entry(false)
+        };
+        let acl = |groups: Vec<ChannelAclGroup>, names: &[&str]| ChannelAcl {
+            channel_id: 7,
+            inherit_acls: true,
+            groups,
+            entries: names.iter().map(|n| rule(n)).collect(),
+        };
+        let built_in = [
+            "all",
+            "auth",
+            "in",
+            "out",
+            "sub",
+            "sub,0,1,2",
+            "none",
+            "strong",
+            "!in",
+            "~sub,1",
+            "#token",
+            "!#token",
+            "$abcdef",
+            "",
+        ];
+        assert!(undefined_acl_groups(&acl(vec![], &built_in), None).is_empty());
+
+        let defined = vec![group("staff", false), group("above", true)];
+        let names = ["staff", "!above", "typo", "~!typo", "Staff"];
+        assert_eq!(
+            undefined_acl_groups(&acl(defined, &names), None),
+            ["typo", "Staff"]
+        );
+
+        // The server knows a group of another channel: its own rule names it.
+        // A group that was in this channel and is now deleted is gone.
+        let known = acl(vec![group("deleted", false)], &["elsewhere", "deleted"]);
+        assert_eq!(
+            undefined_acl_groups(&acl(vec![], &["elsewhere", "deleted"]), Some(&known)),
+            ["deleted"]
+        );
+
+        let mut foreign = acl(vec![], &["typo"]);
+        foreign.entries[0].inherited = true;
+        assert!(undefined_acl_groups(&foreign, None).is_empty());
     }
 }
 

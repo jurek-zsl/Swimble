@@ -433,6 +433,29 @@ async fn test_acl_admin_fixture() {
     .await
     .expect("Murmur ACL query");
     let mut updated = acl;
+    // Murmur 1.6 exits when a rule names a group that doesn't exist.
+    let mut typo = updated.clone();
+    typo.entries.push(mumble_core::ChannelAclEntry {
+        apply_here: true,
+        apply_subs: false,
+        inherited: false,
+        user_id: None,
+        group: Some("no-such-group".into()),
+        grant: 0x200,
+        deny: 0,
+    });
+    if !client.undefined_acl_groups(&typo).is_empty() {
+        assert_eq!(client.set_channel_acl(typo), 0);
+    }
+    updated.groups.push(mumble_core::ChannelAclGroup {
+        name: "swimble-integration-fixture".into(),
+        inherited: false,
+        inherit: true,
+        inheritable: true,
+        add: vec![],
+        remove: vec![],
+        inherited_members: vec![],
+    });
     updated.entries.push(mumble_core::ChannelAclEntry {
         apply_here: true,
         apply_subs: false,

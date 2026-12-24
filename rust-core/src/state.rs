@@ -204,6 +204,8 @@ pub struct ClientState {
     pub server_cert_sha1_hex: Option<String>,
     /// Numeric server version once the server's `Version` arrived.
     pub server_version_num: Option<(u32, u32, u32)>,
+    /// The access rules the server sent last.
+    pub last_acl: Option<crate::ChannelAcl>,
     /// `ServerConfig.message_length` (0 = unknown).
     pub max_message_length: u32,
     /// `ServerConfig.image_message_length` (0 = unknown).
@@ -287,6 +289,7 @@ impl ClientState {
             reject_type: None,
             server_cert_sha1_hex: None,
             server_version_num: None,
+            last_acl: None,
             max_message_length: 0,
             max_image_length: 0,
             allow_html: None,
@@ -313,6 +316,7 @@ impl ClientState {
         self.reject_type = None;
         self.server_cert_sha1_hex = None;
         self.server_version_num = None;
+        self.last_acl = None;
         self.max_message_length = 0;
         self.max_image_length = 0;
         self.allow_html = None;
