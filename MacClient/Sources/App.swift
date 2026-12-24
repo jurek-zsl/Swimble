@@ -72,7 +72,7 @@ struct SwimbleApp: App {
         // Main Application Window (Multi-Server Tab / Window Support)
         WindowGroup("Swimble", id: ServerWindowView.sceneID) {
             if AppDefaults.isTesting { Text(verbatim: "Swimble regression tests") }
-            else { ServerWindowView() }
+            else { ServerWindowView().respectsReduceMotion() }
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
@@ -163,7 +163,7 @@ struct SwimbleApp: App {
         // Native Dedicated Settings Window (Cmd+,)
         Settings {
             if let store = activeStore {
-                SettingsView(store: store)
+                SettingsView(store: store).respectsReduceMotion()
             } else {
                 ContentUnavailableView("No Server Window", systemImage: "macwindow", description: Text("Open a server window to change the settings."))
                     .frame(width: 420, height: 240)

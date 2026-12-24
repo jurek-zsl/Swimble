@@ -12,7 +12,7 @@ struct PluginWindowScene: Scene {
     var body: some Scene {
         WindowGroup("Plugin", id: Self.windowGroupId, for: PluginWindowID.self) { $windowID in
             if let windowID {
-                PluginWindowView(windowID: windowID)
+                PluginWindowView(windowID: windowID).respectsReduceMotion()
             }
         }
         .windowResizability(.contentSize)

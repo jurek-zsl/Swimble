@@ -74,6 +74,7 @@ targets:
         PRODUCT_NAME: Swimble
         ASSETCATALOG_COMPILER_APPICON_NAME: Swimble
         PRODUCT_BUNDLE_IDENTIFIER: com.swimble.Swimble
+        SWIFT_EMIT_LOC_STRINGS: "YES"
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         SWIFT_VERSION: "6.0"
         SWIFT_OBJC_BRIDGING_HEADER: Shared/Audio/NativeAudioBridge.h

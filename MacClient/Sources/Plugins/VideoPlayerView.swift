@@ -555,7 +555,7 @@ final class VideoPlayerFullscreen {
 
         // A fixed-size hosting view: the window never takes its size from
         // the SwiftUI content, and safe-area changes cannot resize it.
-        let hosting = NSHostingView(rootView: VideoPlayerFullscreenRoot(session: self))
+        let hosting = NSHostingView(rootView: VideoPlayerFullscreenRoot(session: self).respectsReduceMotion())
         hosting.sizingOptions = []
         hosting.safeAreaRegions = []
         hosting.frame = NSRect(origin: .zero, size: frame.size)
