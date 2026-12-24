@@ -19,7 +19,7 @@ struct ChatView: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(store.chatEntries) { entry in
                         let message = entry.message
-                        let kind = ChatMessageKind(message, mySessionId: store.mySessionId)
+                        let kind = ChatMessageKind(entry, mySessionId: store.mySessionId)
                         ChatMessageRow(
                             message: message,
                             kind: kind,
@@ -70,7 +70,7 @@ struct ChatView: View {
     private func recipientName(_ kind: ChatMessageKind) -> String? {
         guard case .privateOutgoing(let recipient) = kind else { return nil }
         return store.users.first { $0.sessionId == recipient }.map(store.displayName)
-            ?? composer.knownNames[recipient] ?? "a user who left"
+            ?? composer.knownNames[recipient] ?? String(localized: "a user who left")
     }
 }
 
@@ -116,7 +116,7 @@ struct ChatMessageRow: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(accent)
                 if isPrivate {
-                    Label(recipientName.map { "to \($0)" } ?? "Private", systemImage: "lock.fill")
+                    Label(recipientName.map { String(localized: "to \($0)") } ?? String(localized: "Private"), systemImage: "lock.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.purple)
                         .labelStyle(.titleAndIcon)
@@ -258,13 +258,11 @@ private struct DecodedChatImage: View {
 }
 
 /// A remote image behind a "tap to load" placeholder. Once tapped it is
-/// downloaded (at most `maxBytes`) and decoded like an embedded one.
+/// downloaded by the shared, size-limited loader and decoded like an embedded one.
 private struct RemoteChatImage: View {
     let url: URL
     @State private var load = false
     @State private var result: ChatImageDecoding.Result?
-
-    private static let maxBytes = 8 * 1024 * 1024
 
     var body: some View {
         if load {
@@ -294,17 +292,11 @@ private struct RemoteChatImage: View {
         }
     }
 
-    /// Downloads at most `maxBytes`, then decodes through the size-capped decoder.
     private static func fetch(_ url: URL) async -> ChatImageDecoding.Result {
         do {
-            let (bytes, response) = try await URLSession.shared.bytes(from: url)
-            guard response.expectedContentLength <= Int64(maxBytes) else { return .unreadable }
-            var data = Data()
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > maxBytes { return .unreadable }
-            }
-            return await ChatImageCache.shared.result(for: data)
+            return await ChatImageCache.shared.result(for: try await RemoteImageLoader.shared.data(from: url))
+        } catch RemoteImageLoader.Failure.tooLarge {
+            return .tooLarge
         } catch {
             return .unreadable
         }

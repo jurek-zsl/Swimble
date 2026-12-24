@@ -10,8 +10,14 @@ final class FakeChatSender: ChatSending {
     }
     private(set) var sent: [Sent] = []
 
-    func sendChatMessage(channelId: UInt32?, message: String) { sent.append(.channel(channelId, message)) }
-    func sendUserMessage(sessionId: UInt32, message: String) { sent.append(.user(sessionId, message)) }
+    var problem: MessageProblem?
+
+    private func record(_ message: Sent) -> MessageProblem? {
+        if problem == nil { sent.append(message) }
+        return problem
+    }
+    func sendChatMessage(channelId: UInt32?, message: String) -> MessageProblem? { record(.channel(channelId, message)) }
+    func sendUserMessage(sessionId: UInt32, message: String) -> MessageProblem? { record(.user(sessionId, message)) }
 }
 
 /// Who the composer sends to, how messages are classified, and sending itself.
@@ -39,21 +45,33 @@ final class ChatComposerTests: XCTestCase {
 
     private func message(sender: UInt32, name: String = "bob", channel: UInt32? = nil,
                          recipient: UInt32? = nil, body: String = "hi") -> ChatMessage {
-        ChatMessage(senderSession: sender, senderName: name, channelId: channel,
-                    recipientSession: recipient, htmlBody: body, timestamp: 0)
+        .test(from: sender, name: name, channel: channel, recipient: recipient, body: body)
+    }
+
+    private func kind(_ message: ChatMessage, notice: StoreNotice? = nil) -> ChatMessageKind {
+        ChatMessageKind(ChatEntry(id: 1, message: message, notice: notice), mySessionId: 3)
     }
 
     func testMessageKinds() {
         let me: UInt32 = 3
-        XCTAssertEqual(ChatMessageKind(message(sender: 0, name: "System"), mySessionId: me), .system)
-        XCTAssertEqual(ChatMessageKind(message(sender: 0, name: "Server", body: "Welcome"), mySessionId: me), .server)
-        XCTAssertEqual(ChatMessageKind(message(sender: 0, name: "Server", body: "Permission denied"), mySessionId: me),
-                       .system)
-        XCTAssertEqual(ChatMessageKind(message(sender: 9, channel: 1), mySessionId: me), .channel)
-        XCTAssertEqual(ChatMessageKind(message(sender: me, channel: 1), mySessionId: me), .channel)
-        XCTAssertEqual(ChatMessageKind(message(sender: 9, recipient: me), mySessionId: me), .privateIncoming)
-        XCTAssertEqual(ChatMessageKind(message(sender: me, recipient: 9), mySessionId: me),
-                       .privateOutgoing(recipient: 9))
+        XCTAssertEqual(kind(message(sender: 0, name: ""), notice: StoreNotice(.information, "hi")), .system)
+        XCTAssertEqual(kind(message(sender: 0, body: "Welcome")), .server)
+        XCTAssertEqual(kind(message(sender: 0, body: "Permission denied")), .server, "wording never decides")
+        XCTAssertEqual(kind(message(sender: 9, channel: 1, body: "Permission denied")), .channel)
+        XCTAssertEqual(kind(message(sender: me, channel: 1)), .channel)
+        XCTAssertEqual(kind(message(sender: 9, recipient: me)), .privateIncoming)
+        XCTAssertEqual(kind(message(sender: me, recipient: 9)), .privateOutgoing(recipient: 9))
+    }
+
+    func testARefusedDraftIsKeptWithTheReason() {
+        let composer = ChatComposerState(), sender = FakeChatSender()
+        sender.problem = .textTooLong(length: 9000, limit: 5000)
+        composer.draft = "long"
+        XCTAssertFalse(composer.send(via: sender, myChannelId: 4, onlineSessions: []))
+        XCTAssertEqual(composer.draft, "long")
+        XCTAssertNotNil(composer.problem)
+        composer.draft = "short"
+        XCTAssertNil(composer.problem)
     }
 
     // MARK: Composer

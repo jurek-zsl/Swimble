@@ -62,7 +62,7 @@ public final class IdentityStore {
     private func adopt(_ value: ClientIdentity) {
         identity = value
         fingerprint = MumbleStore.computeFingerprint(pem: value.certPem)
-        certificates = (try? inspectCertificatesPem(pem: value.certPem)) ?? []
+        certificates = inspectCertificatesPem(pem: value.certPem)
         state = .ready
     }
 

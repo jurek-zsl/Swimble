@@ -11,15 +11,17 @@ protocol ConnectingStore: AnyObject {
     var isUserInitiatedDisconnect: Bool { get }
     /// The connection dropped and an automatic retry is scheduled or running.
     var isReconnectPending: Bool { get }
+    /// What went wrong, when the last attempt failed.
+    var connectionFailure: ConnectionFailure? { get }
     /// Why the last connection ended; empty when unknown.
     var lastDisconnectReason: String { get }
 
     func connect(bookmark: ServerBookmark, trustedFingerprint: String?, isRetry: Bool)
     func disconnect()
     /// Saves a new bookmark; its password goes to the Keychain.
-    func addBookmark(_ bookmark: ServerBookmark)
+    @discardableResult func addBookmark(_ bookmark: ServerBookmark) -> Bool
     /// Updates a bookmark; its password goes to the Keychain.
-    func saveBookmark(_ bookmark: ServerBookmark)
+    @discardableResult func saveBookmark(_ bookmark: ServerBookmark) -> Bool
     func navigateToChannel(path: [String])
 }
 
@@ -37,7 +39,7 @@ struct PendingSwitch: Identifiable, Equatable {
     /// The target came from a link and is not a saved server yet.
     let savesTarget: Bool
 
-    var message: String { "Leave \(currentName) and connect to \(target.name)?" }
+    var message: String { String(localized: "Leave \(currentName) and connect to \(target.name)?") }
 }
 
 /// The server turned the connection down for a wrong or missing password.
@@ -50,7 +52,7 @@ struct PasswordPrompt: Identifiable, Equatable {
 }
 
 /// The last connection attempt ended without the user asking.
-struct ConnectionFailure: Equatable {
+struct FailedConnection: Equatable {
     let serverName: String
     let message: String
 }
@@ -65,7 +67,7 @@ final class ConnectFlow {
 
     var pendingSwitch: PendingSwitch?
     var passwordPrompt: PasswordPrompt?
-    private(set) var failure: ConnectionFailure?
+    private(set) var failure: FailedConnection?
 
     init(store: any ConnectingStore) {
         self.store = store
@@ -154,15 +156,15 @@ final class ConnectFlow {
                 return
             }
             let reason = store.lastDisconnectReason.trimmingCharacters(in: .whitespacesAndNewlines)
-            if Self.isPasswordRejection(reason) {
+            if [.userPassword, .serverPassword].contains(store.connectionFailure?.remedy) {
                 failure = nil
                 passwordPrompt = PasswordPrompt(
                     bookmark: bookmark, reason: reason,
                     canRemember: store.bookmarks.contains { $0.id == bookmark.id })
             } else {
-                failure = ConnectionFailure(
+                failure = FailedConnection(
                     serverName: bookmark.name,
-                    message: reason.isEmpty ? "The connection was closed." : reason)
+                    message: reason.isEmpty ? store.connectionFailure?.advice ?? String(localized: "The connection was closed.") : reason)
             }
         }
     }
@@ -187,10 +189,6 @@ final class ConnectFlow {
 
     func dismissFailure() {
         failure = nil
-    }
-
-    static func isPasswordRejection(_ reason: String) -> Bool {
-        reason.hasPrefix("Wrong user password") || reason.hasPrefix("Wrong server password")
     }
 
     // MARK: Private

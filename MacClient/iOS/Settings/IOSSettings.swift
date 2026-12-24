@@ -7,6 +7,12 @@ enum PTTStyle: String, CaseIterable, Identifiable, Sendable {
     case toggle = "Toggle"
 
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .hold: String(localized: "Hold", comment: "Push-to-talk style")
+        case .toggle: String(localized: "Toggle", comment: "Push-to-talk style")
+        }
+    }
 }
 
 enum AppearanceSetting: String, CaseIterable, Identifiable, Sendable {
@@ -15,6 +21,13 @@ enum AppearanceSetting: String, CaseIterable, Identifiable, Sendable {
     case dark = "Dark"
 
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: String(localized: "System", comment: "Appearance")
+        case .light: String(localized: "Light", comment: "Appearance")
+        case .dark: String(localized: "Dark", comment: "Appearance")
+        }
+    }
 
     /// `nil` follows the system appearance.
     var colorScheme: ColorScheme? {
@@ -136,7 +149,7 @@ final class IOSSettings: StoreSettings {
     let clearUserCommentsOnExit = false
     let clearChatWindowOnExit = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppDefaults.standard) {
         self.defaults = defaults
         func has(_ key: String) -> Bool { defaults.object(forKey: key) != nil }
         if let s = defaults.string(forKey: Key.transmitMode), let v = TransmitMode(rawValue: s) { transmitMode = v }

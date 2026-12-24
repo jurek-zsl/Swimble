@@ -19,12 +19,16 @@ struct ChatComposer: View {
         composer.target.destination(myChannelId: store.myChannelId, onlineSessions: onlineSessions)
     }
 
+    private var unavailableReason: String? {
+        if case .unavailable(let reason) = destination { reason } else { nil }
+    }
+
     private var canSend: Bool {
         composer.canSend(myChannelId: store.myChannelId, onlineSessions: onlineSessions)
     }
 
     private var channelName: String {
-        store.myChannelId.map(store.channelName(for:)) ?? "Channel"
+        store.myChannelId.map(store.channelName(for:)) ?? String(localized: "Channel")
     }
 
     private var isPrivate: Bool {
@@ -34,15 +38,15 @@ struct ChatComposer: View {
 
     private var placeholder: String {
         switch composer.target {
-        case .currentChannel: "Message \(channelName)"
-        case .user(_, let name): "Message \(name) privately"
+        case .currentChannel: String(localized: "Message \(channelName)")
+        case .user(_, let name): String(localized: "Message \(name) privately")
         }
     }
 
     var body: some View {
         @Bindable var composer = composer
         VStack(alignment: .leading, spacing: 6) {
-            if case .unavailable(let reason) = destination {
+            if let reason = composer.problem ?? unavailableReason {
                 Label(reason, systemImage: "exclamationmark.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

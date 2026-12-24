@@ -65,6 +65,10 @@ targets:
       - sdk: AVKit.framework
       - framework: Generated/libmumble_core.a
         embed: false
+    postBuildScripts:
+      - name: Embed Opus
+        script: '"$SRCROOT/../scripts/embed_opus.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: Swimble
@@ -228,3 +232,5 @@ schemes:
         SwimbleMobileTests: [test]
     test:
       targets: [SwimbleMobileTests]
+      environmentVariables:
+        SWIMBLE_TESTING: "1"

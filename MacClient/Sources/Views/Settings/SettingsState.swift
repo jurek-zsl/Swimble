@@ -256,7 +256,7 @@ public final class SettingsState: StoreSettings {
     }
 
     private static func field<Value: Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>,
-                                                encode: @escaping (Value) -> Any?, decode: @escaping (Any) -> Value?) -> Field {
+                                                encode: @escaping @Sendable (Value) -> Any?, decode: @escaping @Sendable (Any) -> Value?) -> Field {
         Field(tab: tab, path: path,
               load: { state, defaults in if let value = defaults.object(forKey: key).flatMap(decode) { state[keyPath: path] = value } },
               save: { state, defaults in defaults.set(encode(state[keyPath: path]), forKey: key) },

@@ -49,27 +49,15 @@ def prepare_app(source, destination, signing_identity="-", notary_profile=None):
     info = plistlib.loads((destination / 'Contents/Info.plist').read_bytes())
     executable = destination / 'Contents/MacOS' / info['CFBundleExecutable']
     require_universal(executable, 'App executable')
-    for dep in dependencies(executable):
-        if Path(dep).name != 'libopus.0.dylib' or dep.startswith('@'):
-            continue
-        # Keep the unversioned name: build_opus.sh installs libopus.0.dylib as
-        # a symlink to libopus.0.<abi>.dylib, and the app links the former.
-        original = Path(dep)
-        if not original.is_file():
-            raise RuntimeError(f'Missing Opus library: {dep}')
-        frameworks = destination / 'Contents/Frameworks'
-        frameworks.mkdir(exist_ok=True)
-        bundled = frameworks / original.name
-        shutil.copy2(original, bundled)
-        bundled.chmod(0o755)
-        require_universal(bundled, 'Bundled Opus')
-        run('install_name_tool', '-id', '@rpath/' + original.name, bundled)
-        run('install_name_tool', '-change', dep,
-            '@executable_path/../Frameworks/' + original.name, executable)
-        notices = destination / 'Contents/Resources/Licenses'
-        notices.mkdir(exist_ok=True)
-        shutil.copy2(original.parent.parent / 'COPYING', notices / 'Opus-COPYING.txt')
-        run('codesign', '--force', '--sign', signing_identity, *(['--timestamp', '--options', 'runtime'] if signing_identity != '-' else []), bundled)
+    # The "Embed Opus" build phase put the library in the app; Developer ID
+    # signing needs a signature of its own on it.
+    bundled = destination / 'Contents/Frameworks/libopus.0.dylib'
+    if '@executable_path/../Frameworks/libopus.0.dylib' not in dependencies(executable) or not bundled.is_file():
+        raise RuntimeError('The app does not contain Opus; build it with Xcode after scripts/build_opus.sh')
+    require_universal(bundled, 'Bundled Opus')
+    if not (destination / 'Contents/Resources/Licenses/Opus-COPYING.txt').is_file():
+        raise RuntimeError('The Opus license is missing from the app')
+    run('codesign', '--force', '--sign', signing_identity, *(['--timestamp', '--options', 'runtime'] if signing_identity != '-' else []), bundled)
     for candidate in [executable, *destination.glob('Contents/Frameworks/*.dylib')]:
         for dep in dependencies(candidate):
             if dep.startswith(('/opt/', '/usr/local/', '/Users/')):

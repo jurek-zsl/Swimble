@@ -276,7 +276,7 @@ struct ServerWindowView: View {
             }
             // Dropping a .mumble_plugin (or .dylib) onto the window installs it.
             .dropDestination(for: URL.self) { urls, _ in
-                PluginInstallFlow.handleDrop(urls)
+                _ = PluginInstallFlow.handleDrop(urls)
             }
             .pluginTrustSheet(origin: .mainWindow, store: store)
             .pluginUpdateSheet(origin: .mainWindow, store: store)

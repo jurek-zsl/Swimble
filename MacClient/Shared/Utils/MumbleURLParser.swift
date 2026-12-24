@@ -105,7 +105,7 @@ public enum MumbleURLParser {
         var queryTitle: String?
         var queryVersion: String?
 
-        for item in comps.queryItems ?? [] {
+        for item in comps.percentEncodedQueryItems ?? [] {
             let key = item.name.lowercased()
             let val = sanitizeQueryValue(item.value)
             switch key {
@@ -122,11 +122,13 @@ public enum MumbleURLParser {
             }
         }
 
-        let username = (comps.user?.removingPercentEncoding ?? comps.user) ?? queryUsername
-        let password = (comps.password?.removingPercentEncoding ?? comps.password) ?? queryPassword
+        // `URLComponents` has decoded these already; doing it twice would change a "%".
+        let username = comps.user ?? queryUsername
+        let password = comps.password ?? queryPassword
 
         // Extract channel path components, e.g. /Lobby/Gaming -> ["Lobby", "Gaming"]
-        let channelPath = comps.path
+        // Split before decoding: a channel's own name may contain an encoded slash.
+        let channelPath = comps.percentEncodedPath
             .split(separator: "/")
             .map { String($0) }
             .compactMap { $0.removingPercentEncoding ?? $0 }

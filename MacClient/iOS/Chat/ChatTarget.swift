@@ -14,17 +14,17 @@ enum ChatTarget: Hashable, Sendable {
     func destination(myChannelId: UInt32?, onlineSessions: Set<UInt32>) -> ChatDestination {
         switch self {
         case .currentChannel:
-            guard let myChannelId else { return .unavailable("You aren't in a channel yet.") }
+            guard let myChannelId else { return .unavailable(String(localized: "You aren't in a channel yet.")) }
             return .channel(id: myChannelId)
         case .user(let sessionId, let name):
-            guard onlineSessions.contains(sessionId) else { return .unavailable("\(name) left the server.") }
+            guard onlineSessions.contains(sessionId) else { return .unavailable(String(localized: "\(name) left the server.")) }
             return .user(sessionId: sessionId)
         }
     }
 
     /// The private-reply target for a message: its sender, unless that's you or the server.
     static func reply(to message: ChatMessage, mySessionId: UInt32?) -> ChatTarget? {
-        guard message.senderSession != 0, message.senderSession != mySessionId else { return nil }
+        guard !message.fromServer, message.senderSession != 0, message.senderSession != mySessionId else { return nil }
         return .user(sessionId: message.senderSession, name: message.senderName)
     }
 }
@@ -46,16 +46,18 @@ enum ChatMessageKind: Equatable {
     case privateIncoming
     case privateOutgoing(recipient: UInt32)
 
-    init(_ message: ChatMessage, mySessionId: UInt32?) {
-        let body = message.htmlBody
-        let refusal = ["Permission denied", "Unable to Enter", "Connection rejected:", "Denied:"]
-            .contains { body.contains($0) }
-        if message.senderSession == 0 {
-            self = message.senderName == "System" || refusal ? .system : .server
-        } else if let recipient = message.recipientSession, message.senderSession == mySessionId {
-            self = .privateOutgoing(recipient: recipient)
-        } else if message.channelId == nil, message.senderSession != mySessionId {
-            self = .privateIncoming
+    init(_ entry: ChatEntry, mySessionId: UInt32?) {
+        let message = entry.message
+        if entry.notice != nil {
+            self = .system
+        } else if message.fromServer {
+            self = .server
+        } else if message.isPrivate {
+            if message.senderSession == mySessionId, let recipient = message.recipientSession ?? message.recipientSessions.first {
+                self = .privateOutgoing(recipient: recipient)
+            } else {
+                self = .privateIncoming
+            }
         } else {
             self = .channel
         }
@@ -65,8 +67,9 @@ enum ChatMessageKind: Equatable {
 /// What the composer needs from the store (a fake in tests).
 @MainActor
 protocol ChatSending: AnyObject {
-    func sendChatMessage(channelId: UInt32?, message: String)
-    func sendUserMessage(sessionId: UInt32, message: String)
+    /// nil once it was sent.
+    func sendChatMessage(channelId: UInt32?, message: String) -> MessageProblem?
+    func sendUserMessage(sessionId: UInt32, message: String) -> MessageProblem?
 }
 
 extension MumbleStore: ChatSending {}
@@ -78,7 +81,11 @@ extension MumbleStore: ChatSending {}
 @MainActor
 final class ChatComposerState {
     var target: ChatTarget = .currentChannel
-    var draft = ""
+    var draft = "" {
+        didSet { if draft != oldValue { problem = nil } }
+    }
+    /// Why the draft couldn't be sent, until it is changed.
+    private(set) var problem: String?
     /// The chat field is being edited in this window.
     var isFieldFocused = false
     /// Names of everyone seen while connected, so a private message still
@@ -121,16 +128,17 @@ final class ChatComposerState {
         return true
     }
 
-    /// Sends the draft and clears it. Returns whether anything was sent.
+    /// Sends the draft and clears it; a draft that can't be sent stays. Returns whether anything was sent.
     @discardableResult
     func send(via sender: some ChatSending, myChannelId: UInt32?, onlineSessions: Set<UInt32>) -> Bool {
         guard canSend(myChannelId: myChannelId, onlineSessions: onlineSessions) else { return false }
         let html = ChatOutgoingText.html(from: draft)
-        switch target.destination(myChannelId: myChannelId, onlineSessions: onlineSessions) {
+        let refusal: MessageProblem? = switch target.destination(myChannelId: myChannelId, onlineSessions: onlineSessions) {
         case .channel(let id): sender.sendChatMessage(channelId: id, message: html)
         case .user(let sessionId): sender.sendUserMessage(sessionId: sessionId, message: html)
-        case .unavailable: return false
+        case .unavailable: .notConnected
         }
+        if let refusal { problem = refusal.text; return false }
         draft = ""
         return true
     }

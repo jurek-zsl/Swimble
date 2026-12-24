@@ -34,13 +34,13 @@ struct SettingsView: View {
         Section {
             Picker("Transmit Mode", selection: settings.transmitMode) {
                 ForEach(TransmitMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(verbatim: mode.title).tag(mode)
                 }
             }
             if settings.wrappedValue.transmitMode == .pushToTalk {
                 Picker("Push-to-Talk Style", selection: settings.pttStyle) {
                     ForEach(PTTStyle.allCases) { style in
-                        Text(style.rawValue).tag(style)
+                        Text(verbatim: style.title).tag(style)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -139,7 +139,7 @@ struct SettingsView: View {
         Section("Appearance") {
             Picker("Theme", selection: settings.appearance) {
                 ForEach(AppearanceSetting.allCases) { option in
-                    Text(option.rawValue).tag(option)
+                    Text(verbatim: option.title).tag(option)
                 }
             }
             .pickerStyle(.segmented)

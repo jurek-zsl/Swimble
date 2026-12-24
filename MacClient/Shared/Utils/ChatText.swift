@@ -15,7 +15,7 @@ private let chatCleanupPatterns = [
     // Remove trailing line breaks
     #"(?i)<br\s*\/?>\s*$"#,
 ]
-nonisolated(unsafe) private let chatCleanupRegexes = chatCleanupPatterns.compactMap {
+private let chatCleanupRegexes = chatCleanupPatterns.compactMap {
     try? NSRegularExpression(pattern: $0)
 }
 

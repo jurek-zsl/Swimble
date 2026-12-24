@@ -6,9 +6,9 @@ struct UserTarget: Identifiable, Equatable {
     let name: String
     var id: UInt32 { sessionId }
 
-    init(_ user: UserInfo) {
+    init(_ user: UserInfo, name: String) {
         sessionId = user.sessionId
-        name = user.name
+        self.name = name
     }
 }
 
@@ -60,7 +60,7 @@ struct LocalVolumeSheet: View {
 
     private var volume: Binding<Double> {
         Binding(
-            get: { Double(store.userVolumes[target.sessionId] ?? 1.0) },
+            get: { Double(store.localSetting(sessionId: target.sessionId).volume) },
             set: { store.setUserVolume(sessionId: target.sessionId, volume: Float($0)) })
     }
 

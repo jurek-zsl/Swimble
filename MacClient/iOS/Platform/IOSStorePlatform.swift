@@ -64,20 +64,15 @@ final class IOSStorePlatform: StorePlatform {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    func dispatchEvent(eventName: String, detail: String, store: MumbleStore,
-                       ttsOverride: String?, soundNameOverride: String?) {
-        if eventName == "Connected" {
+    func dispatchEvent(_ notice: StoreNotice, store: MumbleStore) {
+        if notice.event == .connected {
             disconnectBannerPosted = false
             requestNotificationAuthorizationIfNeeded()
         }
-        var detail = detail
-        if eventName == "Disconnected" {
-            // The user's own disconnect is not news.
-            guard !store.isUserInitiatedDisconnect else { return }
-            detail = "Disconnected from \(store.activeBookmark?.name ?? "server")"
-        }
+        // The user's own disconnect is not news.
+        if notice.event == .disconnected, store.isUserInitiatedDisconnect { return }
         let myName = store.users.first { $0.sessionId == store.mySessionId }?.name ?? ""
-        let decision = notifier.decide(eventName: eventName, detail: detail, isAppActive: isAppActive,
+        let decision = notifier.decide(notice, isAppActive: isAppActive,
                                        settings: iosSettings, myName: myName)
         switch decision {
         case .none:
@@ -85,7 +80,7 @@ final class IOSStorePlatform: StorePlatform {
         case .sound(let id):
             AudioServicesPlaySystemSound(id)
         case .banner(let title, let body):
-            let isDisconnect = eventName == "Disconnected"
+            let isDisconnect = notice.event == .disconnected
             if isDisconnect {
                 guard !disconnectBannerPosted else { return }
                 disconnectBannerPosted = true
@@ -101,8 +96,6 @@ final class IOSStorePlatform: StorePlatform {
     func playPrioritySpeakerCue(isActive: Bool) {
         AudioServicesPlaySystemSound(IOSEventNotifier.prioritySpeakerCueSound(isActive: isActive))
     }
-
-    func speak(_ text: String) {}
 
     // MARK: - Notifications and badge
 

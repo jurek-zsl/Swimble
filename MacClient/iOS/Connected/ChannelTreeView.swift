@@ -50,7 +50,7 @@ struct ChannelTreeView: View {
     var body: some View {
         List {
             if flow.isReconnecting {
-                ReconnectingBanner(serverName: store.activeBookmark?.name ?? "server")
+                ReconnectingBanner(serverName: store.activeBookmark?.name ?? String(localized: "the server"))
             }
             ForEach(rows) { row in
                 switch row.kind {
@@ -62,11 +62,11 @@ struct ChannelTreeView: View {
                         join(node.channel)
                     }
                 case .user(let user):
-                    UserRow(user: user, depth: row.depth, isMe: user.sessionId == store.mySessionId,
+                    UserRow(user: user, name: store.displayName(user), depth: row.depth, isMe: user.sessionId == store.mySessionId,
                             isLocallyMuted: store.isUserLocallyMuted(sessionId: user.sessionId))
                         .contextMenu {
                             UserRowMenu(user: user, isMe: user.sessionId == store.mySessionId,
-                                        showVolume: { volumeTarget = UserTarget(user) },
+                                        showVolume: { volumeTarget = UserTarget(user, name: store.displayName(user)) },
                                         sendMessage: {
                                             composer.message(sessionId: user.sessionId, name: store.displayName(user))
                                         })
@@ -94,7 +94,7 @@ struct ChannelTreeView: View {
         if channel.canEnter {
             store.joinChannel(channelId: channel.id)
         } else {
-            store.logSystemMessage("Cannot enter \(channel.name): Channel is locked.", icon: "lock.fill")
+            store.logSystemMessage(String(localized: "You may not enter \(channel.name)."), icon: "lock.fill")
         }
     }
 }
@@ -185,6 +185,7 @@ private struct ChannelRow: View {
 
 private struct UserRow: View {
     let user: UserInfo
+    let name: String
     let depth: Int
     let isMe: Bool
     let isLocallyMuted: Bool
@@ -206,7 +207,7 @@ private struct UserRow: View {
                 .shadow(color: user.isTalking ? talkColor.opacity(0.8) : .clear, radius: 4)
                 .scaleEffect(user.isTalking ? 1.15 : 1)
                 .animation(.easeInOut(duration: 0.15), value: user.isTalking)
-            Text(user.name)
+            Text(verbatim: name)
                 .fontWeight(isMe ? .semibold : .regular)
                 .lineLimit(1)
             if isMe {
