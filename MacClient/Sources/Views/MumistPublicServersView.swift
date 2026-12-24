@@ -891,7 +891,7 @@ public struct MumistPublicServersView: View {
     }
 
     private func connectToServer(_ server: MumistServer) {
-        let fallbackUser = store.bookmarks.first?.username ?? "User"
+        let fallbackUser = store.bookmarks.first?.username ?? NSUserName()
         let bookmark = server.toBookmark(defaultUsername: fallbackUser)
         store.activeModal = nil
         onConnect()
@@ -904,9 +904,10 @@ public struct MumistPublicServersView: View {
 
     private func addServerToBookmarks(_ server: MumistServer) {
         if !isBookmarked(server) {
-            let fallbackUser = store.bookmarks.first?.username ?? "User"
+            let fallbackUser = store.bookmarks.first?.username ?? NSUserName()
             let bm = server.toBookmark(defaultUsername: fallbackUser)
-            store.addBookmark(bm)
+            // A failure is explained in the activity log.
+            guard store.addBookmark(bm) else { return }
         }
         withAnimation {
             bookmarkedToastServerId = server.id

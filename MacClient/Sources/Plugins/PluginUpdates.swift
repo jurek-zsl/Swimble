@@ -24,8 +24,8 @@ final class PluginUpdateController {
     nonisolated static let checkAtLaunchKey = "Swimble_PluginCheckUpdates"
     nonisolated static let autoInstallKey = "Swimble_PluginAutoUpdate"
 
-    static var checksAtLaunch: Bool { UserDefaults.standard.object(forKey: checkAtLaunchKey) as? Bool ?? true }
-    static var installsAutomatically: Bool { UserDefaults.standard.object(forKey: autoInstallKey) as? Bool ?? false }
+    static var checksAtLaunch: Bool { AppDefaults.standard.object(forKey: checkAtLaunchKey) as? Bool ?? true }
+    static var installsAutomatically: Bool { AppDefaults.standard.object(forKey: autoInstallKey) as? Bool ?? false }
 
     enum ItemState: Equatable {
         case pending

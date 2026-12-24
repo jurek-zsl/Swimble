@@ -1,146 +1,95 @@
 import SwiftUI
 
-/// Server Information dialog displaying connection latency, encryption status, bandwidth, and server metadata.
+/// What is known about the connection and the server, also used by the chat
+/// header's popover. Values the server didn't send say so.
+struct ConnectionDetailsView: View {
+    let store: MumbleStore
+
+    private var info: ServerConnectionInfo? { store.connectionInfo }
+    private var isConnected: Bool { store.connectionStatus == .connected }
+
+    private func packets(_ title: LocalizedStringKey, good: UInt32?, late: UInt32?, lost: UInt32?, resync: UInt32?) -> some View {
+        let stats = good.flatMap { good in late.flatMap { late in lost.flatMap { lost in resync.map { PacketStats(good: good, late: late, lost: lost, resync: $0) } } } }
+        return FactRow(title, stats.map(PacketStatsText.summary))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            GroupBox("Connection") {
+                VStack(spacing: 6) {
+                    FactRow("Voice", isConnected ? (store.usingUdpTunnel ? String(localized: "Through TCP (slower)") : String(localized: "Direct, over UDP")) : nil)
+                    FactRow("Ping, control", isConnected && store.tcpPingMs > 0 ? Format.milliseconds(store.tcpPingMs) : nil)
+                    FactRow("Ping, voice", isConnected && !store.usingUdpTunnel && store.udpPingMs > 0 ? Format.milliseconds(store.udpPingMs) : nil)
+                    packets("Voice received", good: info?.localGoodPackets, late: info?.localLatePackets, lost: info?.localLostPackets, resync: info?.localResyncPackets)
+                    packets("Voice sent", good: info?.goodPackets, late: info?.latePackets, lost: info?.lostPackets, resync: info?.resyncPackets)
+                }
+                .padding(4)
+            }
+            GroupBox("Security") {
+                VStack(spacing: 6) {
+                    FactRow("Control channel", info?.tlsCipher)
+                    FactRow("Voice", isConnected ? "OCB2-AES128" : nil)
+                }
+                .padding(4)
+            }
+            GroupBox("Server") {
+                VStack(spacing: 6) {
+                    FactRow("Version", info?.serverVersion)
+                    FactRow("System", info.map { "\($0.serverOs) \($0.serverOsVersion)".trimmingCharacters(in: .whitespaces) })
+                    FactRow("Users", isConnected ? (info.map(\.maxUsers).map { $0 > 0 ? "\(store.users.count) / \($0)" : "\(store.users.count)" } ?? "\(store.users.count)") : nil)
+                    FactRow("Channels", isConnected ? "\(store.channels.count)" : nil)
+                    FactRow("Bandwidth limit", (info?.maxBandwidthKbps ?? 0) > 0 ? Format.bandwidth(info.map { Float($0.maxBandwidthKbps) }) : nil)
+                    FactRow("Longest message", (info?.maxMessageLength ?? 0) > 0 ? info.map { String(localized: "\(Int($0.maxMessageLength)) characters") } : nil)
+                    FactRow("Recording", info.map { $0.recordingAllowed ? String(localized: "Allowed") : String(localized: "Not allowed") })
+                }
+                .padding(4)
+            }
+        }
+    }
+}
+
+enum PacketStatsText {
+    /// Late and lost as shares of everything that was sent, as in Mumble.
+    static func share(_ part: UInt32, of stats: PacketStats) -> String {
+        let total = Double(stats.good) + Double(stats.late) + Double(stats.lost)
+        return (total > 0 ? Double(part) / total : 0).formatted(.percent.precision(.fractionLength(0...2)))
+    }
+    static func summary(_ stats: PacketStats) -> String {
+        String(localized: "\(Int(stats.good)) good, \(share(stats.late, of: stats)) late, \(share(stats.lost, of: stats)) lost")
+    }
+}
+
+/// The server's identity, versions, limits and welcome text.
 public struct ServerInformationModal: View {
-    @Bindable public var store: MumbleStore
-    @Environment(\.dismiss) private var dismiss
+    let store: MumbleStore
+    @State private var approvalMessage: String?
 
-    public init(store: MumbleStore) {
-        self.store = store
-    }
-
-    private var info: ServerConnectionInfo? {
-        store.connectionInfo
-    }
+    public init(store: MumbleStore) { self.store = store }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "server.rack")
-                        .font(.title2)
-                        .foregroundStyle(store.accentTint)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.activeBookmark?.name ?? "Server Information")
-                            .font(.headline.bold())
-                        Text(store.activeBookmark != nil ? "\(store.activeBookmark!.host):\(store.activeBookmark!.port)" : "Connected Server")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
-
-            Divider()
-
+        DialogFrame(title: "Server Information", subtitle: "\(store.sessionTitle)", icon: "server.rack", tint: store.accentTint) {
             ScrollView {
-                VStack(spacing: 16) {
-                    // 1. Connection & Performance
-                    InfoSectionCard(title: "Connection & Latency", systemImage: "antenna.radiowaves.left.and.right") {
-                        InfoRow(label: "Connection Status", value: store.connectionStatus == .connected ? "Connected" : "Disconnected", highlight: store.connectionStatus == .connected)
-                        InfoRow(label: "TCP Ping (Control)", value: String(format: "%.1f ms", store.tcpPingMs))
-                        InfoRow(label: "UDP Ping (Voice)", value: String(format: "%.1f ms", store.udpPingMs))
-                        InfoRow(label: "Transport Mode", value: store.usingUdpTunnel ? "TCP Tunnel (Fallback)" : "Direct UDP (Low Latency)")
+                VStack(alignment: .leading, spacing: 16) {
+                    ConnectionDetailsView(store: store)
+                    let chain = store.client.serverCertificates()
+                    if !chain.isEmpty {
+                        GroupBox("Server Certificate") { CertificateChainView(certificates: chain).padding(4) }
                     }
-
-                    // 2. Audio & Cryptography
-                    InfoSectionCard(title: "Audio & Security", systemImage: "lock.shield.fill") {
-                        InfoRow(label: "Voice Codec", value: "Opus 48,000 Hz Mono")
-                        InfoRow(label: "UDP Encryption", value: "OCB2-AES128")
-                        InfoRow(label: "TLS Cipher", value: info?.tlsCipher.isEmpty == false ? info!.tlsCipher : "Not negotiated")
-                        if let bookmark = store.activeBookmark {
-                            Button("Forget Saved Certificate Approval") {
-                                if KeychainHelper.forgetServerFingerprint(host: bookmark.host, port: bookmark.port) {
-                                    store.logSystemMessage("Saved certificate approval removed. Private server identity will be reviewed on the next connection.")
-                                } else { store.logSystemMessage("Could not remove certificate approval from Keychain.") }
-                            }
-                        }
-                        InfoRow(label: "Server Max Bandwidth", value: "\(info?.maxBandwidthKbps ?? 48) kbit/s")
-                    }
-
-                    // 3. Server Specifications
-                    InfoSectionCard(title: "Server Details", systemImage: "info.circle") {
-                        InfoRow(label: "Users Online", value: "\(store.users.count) / \(info?.maxUsers ?? 100)")
-                        InfoRow(label: "Channels", value: "\(store.channels.count)")
-                        if let sInfo = info {
-                            if !sInfo.serverVersion.isEmpty {
-                                InfoRow(label: "Server Version", value: sInfo.serverVersion)
-                            }
-                            if !sInfo.serverOs.isEmpty {
-                                InfoRow(label: "Server Host OS", value: "\(sInfo.serverOs) \(sInfo.serverOsVersion)")
-                            }
+                    if let bookmark = store.activeBookmark, KeychainHelper.loadServerFingerprint(host: bookmark.host, port: bookmark.port) != nil {
+                        Button("Forget Approved Certificate") {
+                            approvalMessage = KeychainHelper.forgetServerFingerprint(host: bookmark.host, port: bookmark.port)
+                                ? String(localized: "Swimble will ask again about this server's certificate on the next connection.")
+                                : String(localized: "The approval couldn't be removed from the Keychain.")
                         }
                     }
-
-                    // 4. Welcome Message preview
-                    if let welcome = info?.welcomeText, !welcome.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        InfoSectionCard(title: "Server Welcome Message", systemImage: "envelope.fill") {
-                            Text(welcome.replacingOccurrences(of: #"(?i)<[^>]+>"#, with: " ", options: .regularExpression))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(6)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
+                    if let approvalMessage { Text(verbatim: approvalMessage).font(.callout).foregroundStyle(.secondary) }
+                    if let welcome = store.connectionInfo?.welcomeText, !welcome.isEmpty {
+                        GroupBox("Welcome Text") { ChatContentView(html: welcome).padding(4).frame(maxWidth: .infinity, alignment: .leading) }
                     }
                 }
                 .padding(20)
             }
         }
-        .frame(width: 520, height: 560)
-    }
-}
-
-private struct InfoSectionCard<Content: View>: View {
-    let title: String
-    let systemImage: String
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.secondary)
-                Text(title)
-                    .font(.subheadline.bold())
-            }
-
-            content()
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-        }
-    }
-}
-
-private struct InfoRow: View {
-    let label: String
-    let value: String
-    var highlight: Bool = false
-
-    var body: some View {
-        HStack {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .font(.subheadline.monospacedDigit().bold())
-                .foregroundStyle(highlight ? Color.green : Color.primary)
-        }
+        .frame(minWidth: 460, idealWidth: 540, minHeight: 420, idealHeight: 600)
     }
 }

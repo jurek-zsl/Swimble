@@ -42,11 +42,30 @@
 	</dict>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Swimble captures system audio only when a plugin you enabled shares your audio.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_mumble._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Swimble uses the camera only when a plugin you enabled shares your camera.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Swimble finds and connects to Mumble servers on your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Swimble requires microphone access for voice chat.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Swimble records the screen only when a plugin you enabled shares your screen.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Swimble user</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.swimble.user</string>
+		</dict>
+	</array>
 </dict>
 </plist>

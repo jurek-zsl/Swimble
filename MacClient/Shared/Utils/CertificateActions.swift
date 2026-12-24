@@ -12,21 +12,25 @@ enum CertificateActionError: LocalizedError, Equatable, Sendable {
     case identityUnavailable
     case invalidName
     case exportFailed
+    /// The core's own explanation: several keys, no key, an unknown kind of key…
+    case other(String)
 
     var errorDescription: String? {
         switch self {
         case .wrongPassword:
-            "The password is incorrect, or the certificate file is damaged."
+            String(localized: "The password is incorrect, or the certificate file is damaged.")
         case .notPKCS12:
-            "This file is not a PKCS#12 (.p12) certificate."
+            String(localized: "This file is not a PKCS#12 (.p12) certificate.")
         case .incompleteBundle:
-            "The certificate file is damaged or incomplete: it needs both a certificate and its private key."
+            String(localized: "The certificate file is damaged or incomplete: it needs both a certificate and its private key.")
         case .identityUnavailable:
-            "Your current certificate is missing or damaged, so it can't be exported."
+            String(localized: "Your current certificate is missing or damaged, so it can't be exported.")
         case .invalidName:
-            "A certificate needs a name."
+            String(localized: "A certificate needs a name.")
         case .exportFailed:
-            "The certificate could not be exported."
+            String(localized: "The certificate could not be exported.")
+        case .other(let text):
+            text
         }
     }
 }
@@ -41,9 +45,13 @@ enum CertificateActions {
         let identity: ClientIdentity
         do {
             identity = try importIdentityFromPkcs12(p12Bytes: data, password: password)
-        } catch {
-            // The core reports one error for a wrong password and for a bundle it can't read.
+        } catch MumbleError.WrongPassword {
             throw CertificateActionError.wrongPassword
+        } catch MumbleError.InvalidPkcs12 {
+            // It starts like a bundle, so it is one that was cut off or changed.
+            throw CertificateActionError.incompleteBundle
+        } catch {
+            throw CertificateActionError.other(MumbleErrorText.text(for: error))
         }
         guard isComplete(identity) else { throw CertificateActionError.incompleteBundle }
         return identity

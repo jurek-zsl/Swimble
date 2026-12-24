@@ -9,6 +9,23 @@ public enum LoopbackMode: String, CaseIterable, Identifiable, Sendable {
     case server = "Server Test"
 
     public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .none: String(localized: "Off")
+        case .local: String(localized: "On this Mac")
+        case .server: String(localized: "Through the server")
+        }
+    }
+
+    /// The core's number for this mode.
+    var coreMode: UInt32 {
+        switch self {
+        case .none: 0
+        case .local: 1
+        case .server: 2
+        }
+    }
 }
 
 public enum SoundfileMode: String, CaseIterable, Identifiable, Sendable {
@@ -16,6 +33,35 @@ public enum SoundfileMode: String, CaseIterable, Identifiable, Sendable {
     case customSound = "Custom sound file"
 
     public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .defaultSound: String(localized: "Different sounds")
+        case .customSound: String(localized: "One sound file for everything")
+        }
+    }
+}
+
+public enum ProxyChoice: String, CaseIterable, Identifiable, Sendable {
+    case none, http, socks5
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .none: String(localized: "None")
+        case .http: String(localized: "HTTP (CONNECT)")
+        case .socks5: String(localized: "SOCKS5")
+        }
+    }
+
+    var kind: ProxyKind {
+        switch self {
+        case .none: .none
+        case .http: .http
+        case .socks5: .socks5
+        }
+    }
 }
 
 public enum OverlayPositionPreset: String, CaseIterable, Identifiable, Sendable {
@@ -26,17 +72,31 @@ public enum OverlayPositionPreset: String, CaseIterable, Identifiable, Sendable 
     case custom = "Custom"
 
     public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .topLeft: String(localized: "Top left")
+        case .topRight: String(localized: "Top right")
+        case .bottomLeft: String(localized: "Bottom left")
+        case .bottomRight: String(localized: "Bottom right")
+        case .custom: String(localized: "Where you dragged it")
+        }
+    }
 }
 
 // MARK: - Data Models for Tables
 
-public struct EventNotificationItem: Identifiable, Sendable, Codable {
+/// What happens for one kind of event.
+public struct EventNotificationItem: Identifiable, Sendable, Codable, Equatable {
     public var id: String { eventName }
+    /// `StoreEvent.rawValue`; saved.
     public var eventName: String
     public var console: Bool
     public var notification: Bool
     public var tts: Bool
     public var soundfile: Bool
+
+    public var title: String { StoreEvent(rawValue: eventName)?.title ?? eventName }
 
     public init(eventName: String, console: Bool = true, notification: Bool = true, tts: Bool = false, soundfile: Bool = true) {
         self.eventName = eventName
@@ -45,10 +105,34 @@ public struct EventNotificationItem: Identifiable, Sendable, Codable {
         self.tts = tts
         self.soundfile = soundfile
     }
+
+    static func standard(_ event: StoreEvent) -> EventNotificationItem {
+        switch event {
+        case .connected, .disconnected, .userJoinedChannel, .userLeftChannel:
+            EventNotificationItem(eventName: event.rawValue)
+        case .youWereKicked, .youWereMuted, .textMessage, .privateMessage, .userKicked, .permissionDenied, .recording:
+            EventNotificationItem(eventName: event.rawValue, tts: true)
+        case .youMuted:
+            EventNotificationItem(eventName: event.rawValue, notification: false)
+        case .warning:
+            EventNotificationItem(eventName: event.rawValue, notification: true, tts: false, soundfile: false)
+        case .userMoved, .userConnected, .userDisconnected, .userStateChanged, .serverSuggestion, .information:
+            EventNotificationItem(eventName: event.rawValue, notification: false, soundfile: false)
+        }
+    }
+
+    /// The saved choices, with a row for every event this version knows, in its order.
+    static func merged(_ saved: [EventNotificationItem]) -> [EventNotificationItem] {
+        let byName = Dictionary(saved.map { ($0.eventName, $0) }, uniquingKeysWith: { first, _ in first })
+        return StoreEvent.allCases.map { byName[$0.rawValue] ?? .standard($0) }
+    }
 }
 
 // MARK: - Settings State Store
 
+/// All settings of the Mac app. Every window edits this one draft, so two windows
+/// can't overwrite each other. Edits are saved by `applyToAll()` and undone by
+/// `revert()`; the draft also covers `ClientPreferences` and the key bindings.
 @Observable
 @MainActor
 public final class SettingsState: StoreSettings {
@@ -74,6 +158,8 @@ public final class SettingsState: StoreSettings {
     public var highlightMicIconWhenOpen: Bool = true
     public var idleActionTimeoutMinutes: Int = 5
     public var idleActionType: IdleActionType = .doNothing
+    /// Where the AFK action moves you: a channel name or a path like "Lobby/AFK".
+    public var afkChannelName: String = "AFK"
     public var undoIdleActionOnActivity: Bool = true
 
     // 2. Audio Output
@@ -84,9 +170,14 @@ public final class SettingsState: StoreSettings {
     public var hapticFeedbackEnabled: Bool = true
     public var spatialAudioEnabled: Bool = false
     public var mumbleLinkEnabled: Bool = false
+    /// Empty: the Swimble folder in Music.
+    public var recordingFolderPath: String = ""
     public var loopbackMode: LoopbackMode = .none
 
     // 3. User Interface
+    public var accentColorName: String = "Cyan" {
+        didSet { for store in MumbleStore.activeStores where store.accentColorName != accentColorName { store.accentColorName = accentColorName } }
+    }
     public var uiTheme: String = "System Default"
     public var displayQuitConfirmation: Bool = false
     public var includeUnreadCountInTaskbar: Bool = true
@@ -112,24 +203,26 @@ public final class SettingsState: StoreSettings {
     public var hideOsInfoFromServers: Bool = false
     public var checkForUpdatesOnStartup: Bool = true
 
+    public var proxyKind: ProxyChoice = .none
+    public var proxyHost: String = ""
+    public var proxyPort: Int = 1080
+    public var proxyUsername: String = ""
+    /// Kept in the Keychain, never in the preferences.
+    public var proxyPassword: String = ""
+
     // 6. Messages
-    public var eventsMatrix: [EventNotificationItem] = [
-        EventNotificationItem(eventName: "Connected", console: true, notification: true, tts: false, soundfile: true),
-        EventNotificationItem(eventName: "Disconnected", console: true, notification: true, tts: false, soundfile: true),
-        EventNotificationItem(eventName: "You were kicked", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "You were muted/deafened (by admin)", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "You muted/deafened yourself", console: true, notification: false, tts: false, soundfile: true),
-        EventNotificationItem(eventName: "Text message received", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "Private text message received", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "User joined channel", console: true, notification: true, tts: false, soundfile: true),
-        EventNotificationItem(eventName: "User left channel", console: true, notification: true, tts: false, soundfile: true),
-        EventNotificationItem(eventName: "User moved (between other channels)", console: true, notification: false, tts: false, soundfile: false),
-        EventNotificationItem(eventName: "User kicked (you or by you)", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "Permission denied", console: true, notification: true, tts: true, soundfile: true),
-        EventNotificationItem(eventName: "Recording state changed", console: true, notification: true, tts: true, soundfile: true),
-    ]
+    /// What happens for each kind of event, in the order of `StoreEvent`.
+    public var eventsMatrix: [EventNotificationItem] = StoreEvent.allCases.map(EventNotificationItem.standard)
+    public var soundCuesEnabled: Bool = true
+    public var whisperCueEnabled: Bool = true
     public var soundfileMode: SoundfileMode = .defaultSound
     public var customSoundFilePath: String = ""
+    public var ttsEnabled: Bool = false
+    public var ttsReadsMessages: Bool = true
+    public var ttsReadsActivity: Bool = true
+    public var ttsRate: Double = 0.5
+    /// Empty: the voice of the system language.
+    public var ttsVoiceIdentifier: String = ""
     public var ttsVolumePercent: Double = 85.0
     public var ttsLengthThreshold: Int = 150
     public var ttsReadMessageText: Bool = true
@@ -142,434 +235,284 @@ public final class SettingsState: StoreSettings {
     public var showCurrentTime: Bool = false
     public var overlayColorHex: String = "#00E5FF"
 
-    // Snapshot storage for Reset / Cancel
-    private var snapshotData: [String: Any] = [:]
+    // MARK: Table of settings
 
-    public init() {
-        loadFromUserDefaults()
-        takeSnapshot()
+    /// One setting: where it is saved, which tab resets it, and how to copy it.
+    private struct Field {
+        let tab: SettingsTab
+        let path: PartialKeyPath<SettingsState>
+        let load: @MainActor (SettingsState, UserDefaults) -> Void
+        let save: @MainActor (SettingsState, UserDefaults) -> Void
+        let copy: @MainActor (_ from: SettingsState, _ to: SettingsState) -> Void
+        let isEqual: @MainActor (SettingsState, SettingsState) -> Bool
     }
 
-    public func takeSnapshot() {
-        snapshotData = [
-            "audioInputDevice": audioInputDevice,
-            "transmitMode": transmitMode.rawValue,
-            "voiceHold": voiceHold,
-            "silenceBelowDb": silenceBelowDb,
-            "speechAboveDb": speechAboveDb,
-            "pttHoldTime": pttHoldTime,
-            "pttDoublePushTime": pttDoublePushTime,
-            "pttAudioCue": pttAudioCue,
-            "pttOnCuePath": pttOnCuePath,
-            "pttOffCuePath": pttOffCuePath,
-            "maxAmplification": maxAmplification,
-            "echoCancellation": echoCancellation,
-            "airPodsAudioLockEnabled": airPodsAudioLockEnabled,
-            "muteMicrophoneCue": muteMicrophoneCue,
-            "muteCuePath": muteCuePath,
-            "highlightMicIconWhenOpen": highlightMicIconWhenOpen,
-            "idleActionTimeoutMinutes": idleActionTimeoutMinutes,
-            "idleActionType": idleActionType.rawValue,
-            "undoIdleActionOnActivity": undoIdleActionOnActivity,
-            "audioOutputDevice": audioOutputDevice,
-            "defaultJitterBufferMs": defaultJitterBufferMs,
-            "outputVolumePercent": outputVolumePercent,
-            "audioDuckingEnabled": audioDuckingEnabled,
-            "mumbleLinkEnabled": mumbleLinkEnabled,
-            "spatialAudioEnabled": spatialAudioEnabled,
-            "hapticFeedbackEnabled": hapticFeedbackEnabled,
-            "loopbackMode": loopbackMode.rawValue,
-            "uiTheme": uiTheme,
-            "displayQuitConfirmation": displayQuitConfirmation,
-            "includeUnreadCountInTaskbar": includeUnreadCountInTaskbar,
-            "userSort": userSort.rawValue,
-            "hoverUserShowsVolume": hoverUserShowsVolume,
-            "alwaysShowChannelUserCount": alwaysShowChannelUserCount,
-            "filterHidesEmptyChannels": filterHidesEmptyChannels,
-            "showTalkingStatusInTray": showTalkingStatusInTray,
-            "showUserNameWhenTalking": showUserNameWhenTalking,
-            "highlightFavoriteEntriesOnTop": highlightFavoriteEntriesOnTop,
-            "enableGlobalShortcuts": enableGlobalShortcuts,
-            "handleSideMouseButtons": handleSideMouseButtons,
-            "useTcpCompatibilityMode": useTcpCompatibilityMode,
-            "reconnectAutomatically": reconnectAutomatically,
-            "autoConnectLastUsedServer": autoConnectLastUsedServer,
-            "doNotEmbedExternalImages": doNotEmbedExternalImages,
-            "clearUserCommentsOnExit": clearUserCommentsOnExit,
-            "clearChatWindowOnExit": clearChatWindowOnExit,
-            "hideOsInfoFromServers": hideOsInfoFromServers,
-            "checkForUpdatesOnStartup": checkForUpdatesOnStartup,
-            "soundfileMode": soundfileMode.rawValue,
-            "customSoundFilePath": customSoundFilePath,
-            "ttsVolumePercent": ttsVolumePercent,
-            "ttsLengthThreshold": ttsLengthThreshold,
-            "ttsReadMessageText": ttsReadMessageText,
-            "maxChatBlockCount": maxChatBlockCount,
-            "overlayEnabled": overlayEnabled,
-            "overlayPositionPreset": overlayPositionPreset.rawValue,
-            "showFpsCounter": showFpsCounter,
-            "showCurrentTime": showCurrentTime,
-            "overlayColorHex": overlayColorHex,
-            "eventsMatrix": eventsMatrix
-        ]
+    private static func field<Value: Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field {
+        field(tab, key, path, encode: { $0 }, decode: { $0 as? Value })
     }
 
-    public func resetToSnapshot() {
-        if let v = snapshotData["audioInputDevice"] as? String { audioInputDevice = v }
-        if let s = snapshotData["transmitMode"] as? String, let m = TransmitMode(rawValue: s) { transmitMode = m }
-        if let v = snapshotData["voiceHold"] as? Double { voiceHold = v }
-        if let v = snapshotData["silenceBelowDb"] as? Double { silenceBelowDb = v }
-        if let v = snapshotData["speechAboveDb"] as? Double { speechAboveDb = v }
-        if let v = snapshotData["pttHoldTime"] as? Double { pttHoldTime = v }
-        if let v = snapshotData["pttDoublePushTime"] as? Double { pttDoublePushTime = v }
-        if let v = snapshotData["pttAudioCue"] as? Bool { pttAudioCue = v }
-        if let v = snapshotData["pttOnCuePath"] as? String { pttOnCuePath = v }
-        if let v = snapshotData["pttOffCuePath"] as? String { pttOffCuePath = v }
-        if let v = snapshotData["maxAmplification"] as? Double { maxAmplification = v }
-        if let v = snapshotData["echoCancellation"] as? Bool { echoCancellation = v }
-        if let v = snapshotData["airPodsAudioLockEnabled"] as? Bool { airPodsAudioLockEnabled = v }
-        if let v = snapshotData["muteMicrophoneCue"] as? Bool { muteMicrophoneCue = v }
-        if let v = snapshotData["muteCuePath"] as? String { muteCuePath = v }
-        if let v = snapshotData["highlightMicIconWhenOpen"] as? Bool { highlightMicIconWhenOpen = v }
-        if let v = snapshotData["idleActionTimeoutMinutes"] as? Int { idleActionTimeoutMinutes = v }
-        if let s = snapshotData["idleActionType"] as? String, let m = IdleActionType(rawValue: s) { idleActionType = m }
-        if let v = snapshotData["undoIdleActionOnActivity"] as? Bool { undoIdleActionOnActivity = v }
-        if let v = snapshotData["audioOutputDevice"] as? String { audioOutputDevice = v }
-        if let v = snapshotData["defaultJitterBufferMs"] as? Double { defaultJitterBufferMs = v }
-        if let v = snapshotData["outputVolumePercent"] as? Double { outputVolumePercent = v }
-        if let v = snapshotData["audioDuckingEnabled"] as? Bool { audioDuckingEnabled = v }
-        if let v = snapshotData["mumbleLinkEnabled"] as? Bool { mumbleLinkEnabled = v }
-        if let v = snapshotData["spatialAudioEnabled"] as? Bool { spatialAudioEnabled = v }
-        if let v = snapshotData["hapticFeedbackEnabled"] as? Bool { hapticFeedbackEnabled = v }
-        if let s = snapshotData["loopbackMode"] as? String, let m = LoopbackMode(rawValue: s) { loopbackMode = m }
-        if let v = snapshotData["uiTheme"] as? String { uiTheme = v }
-        if let v = snapshotData["displayQuitConfirmation"] as? Bool { displayQuitConfirmation = v }
-        if let v = snapshotData["includeUnreadCountInTaskbar"] as? Bool { includeUnreadCountInTaskbar = v }
-        if let s = snapshotData["userSort"] as? String, let m = UserSortMode(rawValue: s) { userSort = m }
-        if let v = snapshotData["hoverUserShowsVolume"] as? Bool { hoverUserShowsVolume = v }
-        if let v = snapshotData["alwaysShowChannelUserCount"] as? Bool { alwaysShowChannelUserCount = v }
-        if let v = snapshotData["filterHidesEmptyChannels"] as? Bool { filterHidesEmptyChannels = v }
-        if let v = snapshotData["showTalkingStatusInTray"] as? Bool { showTalkingStatusInTray = v }
-        if let v = snapshotData["showUserNameWhenTalking"] as? Bool { showUserNameWhenTalking = v }
-        if let v = snapshotData["highlightFavoriteEntriesOnTop"] as? Bool { highlightFavoriteEntriesOnTop = v }
-        if let v = snapshotData["enableGlobalShortcuts"] as? Bool { enableGlobalShortcuts = v }
-        if let v = snapshotData["handleSideMouseButtons"] as? Bool { handleSideMouseButtons = v }
-        if let v = snapshotData["useTcpCompatibilityMode"] as? Bool { useTcpCompatibilityMode = v }
-        if let v = snapshotData["reconnectAutomatically"] as? Bool { reconnectAutomatically = v }
-        if let v = snapshotData["autoConnectLastUsedServer"] as? Bool { autoConnectLastUsedServer = v }
-        if let v = snapshotData["doNotEmbedExternalImages"] as? Bool { doNotEmbedExternalImages = v }
-        if let v = snapshotData["clearUserCommentsOnExit"] as? Bool { clearUserCommentsOnExit = v }
-        if let v = snapshotData["clearChatWindowOnExit"] as? Bool { clearChatWindowOnExit = v }
-        if let v = snapshotData["hideOsInfoFromServers"] as? Bool { hideOsInfoFromServers = v }
-        if let v = snapshotData["checkForUpdatesOnStartup"] as? Bool { checkForUpdatesOnStartup = v }
-        if let s = snapshotData["soundfileMode"] as? String, let m = SoundfileMode(rawValue: s) { soundfileMode = m }
-        if let v = snapshotData["customSoundFilePath"] as? String { customSoundFilePath = v }
-        if let v = snapshotData["ttsVolumePercent"] as? Double { ttsVolumePercent = v }
-        if let v = snapshotData["ttsLengthThreshold"] as? Int { ttsLengthThreshold = v }
-        if let v = snapshotData["ttsReadMessageText"] as? Bool { ttsReadMessageText = v }
-        if let v = snapshotData["maxChatBlockCount"] as? Int { maxChatBlockCount = v }
-        if let v = snapshotData["overlayEnabled"] as? Bool { overlayEnabled = v }
-        if let s = snapshotData["overlayPositionPreset"] as? String, let m = OverlayPositionPreset(rawValue: s) { overlayPositionPreset = m }
-        if let v = snapshotData["showFpsCounter"] as? Bool { showFpsCounter = v }
-        if let v = snapshotData["showCurrentTime"] as? Bool { showCurrentTime = v }
-        if let v = snapshotData["overlayColorHex"] as? String { overlayColorHex = v }
-        if let v = snapshotData["eventsMatrix"] as? [EventNotificationItem] { eventsMatrix = v }
+    private static func field<Value: RawRepresentable & Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field where Value.RawValue == String {
+        field(tab, key, path, encode: \.rawValue, decode: { ($0 as? String).flatMap(Value.init(rawValue:)) })
+    }
 
+    private static func field<Value: Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>,
+                                                encode: @escaping (Value) -> Any?, decode: @escaping (Any) -> Value?) -> Field {
+        Field(tab: tab, path: path,
+              load: { state, defaults in if let value = defaults.object(forKey: key).flatMap(decode) { state[keyPath: path] = value } },
+              save: { state, defaults in defaults.set(encode(state[keyPath: path]), forKey: key) },
+              copy: { from, to in to[keyPath: path] = from[keyPath: path] },
+              isEqual: { $0[keyPath: path] == $1[keyPath: path] })
+    }
+
+    /// Every saved setting. A property missing here is neither saved nor undone.
+    private static let fields: [Field] = [
+        field(.audioInput, "Swimble_AudioInputDevice", \.audioInputDevice),
+        field(.audioInput, "Swimble_TransmitMode", \.transmitMode),
+        field(.audioInput, "Swimble_VoiceHold", \.voiceHold),
+        field(.audioInput, "Swimble_SilenceBelowDb", \.silenceBelowDb),
+        field(.audioInput, "Swimble_SpeechAboveDb", \.speechAboveDb),
+        field(.audioInput, "Swimble_PttHold", \.pttHoldTime),
+        field(.audioInput, "Swimble_PttDoublePush", \.pttDoublePushTime),
+        field(.audioInput, "Swimble_PttAudioCue", \.pttAudioCue),
+        field(.audioInput, "Swimble_PttOnCuePath", \.pttOnCuePath),
+        field(.audioInput, "Swimble_PttOffCuePath", \.pttOffCuePath),
+        field(.audioInput, "Swimble_MaxAmplification", \.maxAmplification),
+        field(.audioInput, "Swimble_EchoCancellation", \.echoCancellation),
+        field(.audioInput, "Swimble_AirPodsAudioLock", \.airPodsAudioLockEnabled),
+        field(.audioInput, "Swimble_MuteMicCue", \.muteMicrophoneCue),
+        field(.audioInput, "Swimble_MuteCuePath", \.muteCuePath),
+        field(.audioInput, "Swimble_HighlightMic", \.highlightMicIconWhenOpen),
+        field(.audioInput, "Swimble_IdleTimeout", \.idleActionTimeoutMinutes),
+        field(.audioInput, "Swimble_IdleAction", \.idleActionType),
+        field(.audioInput, "Swimble_AfkChannel", \.afkChannelName),
+        field(.audioInput, "Swimble_UndoIdle", \.undoIdleActionOnActivity),
+        field(.audioOutput, "Swimble_AudioOutputDevice", \.audioOutputDevice),
+        field(.audioOutput, "Swimble_JitterBufferMs", \.defaultJitterBufferMs),
+        field(.audioOutput, "Swimble_OutputVolume", \.outputVolumePercent),
+        field(.audioOutput, "Swimble_AudioDucking", \.audioDuckingEnabled),
+        field(.audioOutput, "Swimble_RecordingFolder", \.recordingFolderPath),
+        field(.userInterface, "Swimble_HapticFeedback", \.hapticFeedbackEnabled),
+        field(.audioOutput, "Swimble_SpatialAudio", \.spatialAudioEnabled),
+        field(.audioOutput, "Swimble_MumbleLink", \.mumbleLinkEnabled),
+        field(.audioOutput, "Swimble_LoopbackMode", \.loopbackMode),
+        field(.userInterface, "Swimble_UiTheme", \.uiTheme),
+        field(.userInterface, "Swimble_QuitConfirm", \.displayQuitConfirmation),
+        field(.userInterface, "Swimble_UnreadBadge", \.includeUnreadCountInTaskbar),
+        field(.userInterface, "Swimble_UserSort", \.userSort),
+        field(.userInterface, "Swimble_HoverUserVol", \.hoverUserShowsVolume),
+        field(.userInterface, "Swimble_ShowChannelCount", \.alwaysShowChannelUserCount),
+        field(.userInterface, "Swimble_FilterHideEmpty", \.filterHidesEmptyChannels),
+        field(.userInterface, "Swimble_TrayTalkingStatus", \.showTalkingStatusInTray),
+        field(.userInterface, "Swimble_TrayUserName", \.showUserNameWhenTalking),
+        field(.userInterface, "Swimble_HighlightFavorites", \.highlightFavoriteEntriesOnTop),
+        field(.userInterface, "Swimble_AccentColor", \.accentColorName),
+        field(.shortcuts, "Swimble_EnableGlobalShortcuts", \.enableGlobalShortcuts),
+        field(.shortcuts, "Swimble_HandleSideMouse", \.handleSideMouseButtons),
+        field(.network, "Swimble_TcpMode", \.useTcpCompatibilityMode),
+        field(.network, "Swimble_ReconnectAuto", \.reconnectAutomatically),
+        field(.network, "Swimble_AutoConnectLast", \.autoConnectLastUsedServer),
+        field(.network, "Swimble_NoExternalImages", \.doNotEmbedExternalImages),
+        field(.network, "Swimble_ClearCommentsExit", \.clearUserCommentsOnExit),
+        field(.network, "Swimble_ClearChatExit", \.clearChatWindowOnExit),
+        field(.network, "Swimble_HideOsInfo", \.hideOsInfoFromServers),
+        field(.network, "Swimble_CheckUpdates", \.checkForUpdatesOnStartup),
+        field(.network, "Swimble_ProxyKind", \.proxyKind),
+        field(.network, "Swimble_ProxyHost", \.proxyHost),
+        field(.network, "Swimble_ProxyPort", \.proxyPort),
+        field(.network, "Swimble_ProxyUsername", \.proxyUsername),
+        field(.messages, "Swimble_AudioCuesEnabled", \.soundCuesEnabled),
+        field(.messages, "Swimble_WhisperCueEnabled", \.whisperCueEnabled),
+        field(.messages, "Swimble_SoundfileMode", \.soundfileMode),
+        field(.messages, "Swimble_CustomSoundFile", \.customSoundFilePath),
+        field(.messages, "Swimble_TTS_Enabled", \.ttsEnabled),
+        field(.messages, "Swimble_TTS_Chat", \.ttsReadsMessages),
+        field(.messages, "Swimble_TTS_Events", \.ttsReadsActivity),
+        field(.messages, "Swimble_TTS_Rate", \.ttsRate),
+        field(.messages, "Swimble_TTS_Voice", \.ttsVoiceIdentifier),
+        field(.messages, "Swimble_TtsVolume", \.ttsVolumePercent),
+        field(.messages, "Swimble_TtsThreshold", \.ttsLengthThreshold),
+        field(.messages, "Swimble_TtsReadMessage", \.ttsReadMessageText),
+        field(.messages, "Swimble_MaxChatBlocks", \.maxChatBlockCount),
+        field(.overlay, "Swimble_OverlayEnabled", \.overlayEnabled),
+        field(.overlay, "Swimble_OverlayPreset", \.overlayPositionPreset),
+        field(.overlay, "Swimble_ShowFps", \.showFpsCounter),
+        field(.overlay, "Swimble_ShowCurrentTime", \.showCurrentTime),
+        field(.overlay, "Swimble_OverlayColor", \.overlayColorHex),
+        field(.messages, "Swimble_EventsMatrix", \.eventsMatrix, encode: { try? JSONEncoder().encode($0) },
+              decode: { ($0 as? Data).flatMap { try? JSONDecoder().decode([EventNotificationItem].self, from: $0) }.map(EventNotificationItem.merged) }),
+    ]
+
+    static var savedPaths: Set<PartialKeyPath<SettingsState>> { Set(fields.map(\.path)) }
+
+    // MARK: Draft and saved values
+
+    private static let factory = SettingsState(empty: ())
+    /// The values as last saved, for `revert()`.
+    @ObservationIgnored private var saved: SettingsState?
+    @ObservationIgnored private var savedPreferences: ClientPreferences.Values?
+    @ObservationIgnored private var savedKeybinds: GlobalPTT.Keybinds?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var proxyPasswordLoaded = false
+    /// Why the last apply didn't save everything.
+    public private(set) var problem: String?
+
+    private init(empty: Void) { defaults = AppDefaults.standard }
+
+    public init(defaults: UserDefaults = AppDefaults.standard) {
+        self.defaults = defaults
+        for field in Self.fields { field.load(self, defaults) }
+        rememberAsSaved()
+    }
+
+    private func rememberAsSaved() {
+        let copy = SettingsState(empty: ())
+        for field in Self.fields { field.copy(self, copy) }
+        copy.proxyPassword = proxyPassword
+        saved = copy
+    }
+
+    /// Called when a settings window opens, so Cancel also covers the parts that
+    /// live elsewhere. A second window joins the draft the first one started.
+    public func beginEditing() {
+        guard savedPreferences == nil else { return }
+        savedPreferences = ClientPreferences.shared.values
+        savedKeybinds = GlobalPTT.shared.keybinds
+        loadProxyPassword()
+        problem = nil
+    }
+
+    public func endEditing() {
+        savedPreferences = nil
+        savedKeybinds = nil
+    }
+
+    public var hasChanges: Bool {
+        guard let saved else { return false }
+        return Self.fields.contains { !$0.isEqual(self, saved) } || proxyPassword != saved.proxyPassword
+            || (savedPreferences.map { $0 != ClientPreferences.shared.values } ?? false)
+            || (savedKeybinds.map { $0 != GlobalPTT.shared.keybinds } ?? false)
+    }
+
+    /// Undoes every edit since the last save, including what is already heard or seen.
+    public func revert() {
+        if let saved {
+            for field in Self.fields where !field.isEqual(self, saved) { field.copy(saved, self) }
+            proxyPassword = saved.proxyPassword
+        }
+        if let savedPreferences { ClientPreferences.shared.values = savedPreferences }
+        if let savedKeybinds { GlobalPTT.shared.keybinds = savedKeybinds }
+        problem = nil
+        applyEverywhere()
+    }
+
+    /// Saves the draft and uses it in every window.
+    public func applyToAll() {
+        problem = nil
+        if proxyPasswordLoaded, proxyPassword != saved?.proxyPassword {
+            if !KeychainHelper.saveProxyPassword(proxyPassword) {
+                problem = String(localized: "The proxy password couldn't be saved to the Keychain.")
+            }
+        }
+        applyEverywhere()
         saveToUserDefaults()
+        if savedPreferences != nil { savedPreferences = ClientPreferences.shared.values }
+        if savedKeybinds != nil { savedKeybinds = GlobalPTT.shared.keybinds }
     }
 
-    public func restoreDefaults(for tab: SettingsTab) {
-        switch tab {
-        case .audioInput:
-            audioInputDevice = ""
-            transmitMode = .voiceActivity
-            voiceHold = 0.20
-            silenceBelowDb = -50.0
-            speechAboveDb = -35.0
-            pttHoldTime = 0.05
-            pttDoublePushTime = 0.0
-            pttAudioCue = false
-            maxAmplification = 2.0
-            echoCancellation = true
-            airPodsAudioLockEnabled = true
-            muteMicrophoneCue = true
-            highlightMicIconWhenOpen = true
-            idleActionTimeoutMinutes = 5
-            idleActionType = .doNothing
-            undoIdleActionOnActivity = true
-
-        case .audioOutput:
-            audioOutputDevice = ""
-            defaultJitterBufferMs = 10.0
-            outputVolumePercent = 100.0
-            audioDuckingEnabled = false
-            mumbleLinkEnabled = false
-            spatialAudioEnabled = false
-            loopbackMode = .none
-
-        case .userInterface:
-            hapticFeedbackEnabled = true
-            uiTheme = "System Default"
-            displayQuitConfirmation = false
-            includeUnreadCountInTaskbar = true
-            userSort = .alphabetically
-            hoverUserShowsVolume = true
-            alwaysShowChannelUserCount = true
-            filterHidesEmptyChannels = false
-            showTalkingStatusInTray = true
-            showUserNameWhenTalking = false
-            highlightFavoriteEntriesOnTop = true
-
-        case .shortcuts:
-            enableGlobalShortcuts = true
-            handleSideMouseButtons = true
-
-        case .network:
-            useTcpCompatibilityMode = false
-            reconnectAutomatically = true
-            autoConnectLastUsedServer = false
-            doNotEmbedExternalImages = false
-            clearUserCommentsOnExit = false
-            clearChatWindowOnExit = false
-            hideOsInfoFromServers = false
-            checkForUpdatesOnStartup = true
-
-        case .messages:
-            soundfileMode = .defaultSound
-            customSoundFilePath = ""
-            ttsVolumePercent = 85.0
-            ttsLengthThreshold = 150
-            ttsReadMessageText = true
-            maxChatBlockCount = 5000
-
-        case .overlay:
-            overlayEnabled = false
-            overlayPositionPreset = .topRight
-            showFpsCounter = false
-            showCurrentTime = false
-            overlayColorHex = "#00E5FF"
-
-        default:
-            break
-        }
-    }
-
-    public func restoreAllDefaults() {
-        for tab in SettingsTab.allCases {
-            restoreDefaults(for: tab)
-        }
-    }
-
-    public func apply(to store: MumbleStore) {
-        ClientPreferences.shared.apply(to: store)
-        // The idle timer is a one-shot at the deadline: pick up a changed timeout.
-        store.rearmIdleTimer()
-        // 1. Audio Engine updates
-        store.macAudioEngine.configureFromSettings(state: self)
-
-        store.client?.configureSpatialAudio(spatial: spatialAudioEnabled, mumbleLink: mumbleLinkEnabled,
-                                            jitterMs: UInt32(min(100, max(10, defaultJitterBufferMs))))
-
-        store.macAudioEngine.selectDevices(input: audioInputDevice, output: audioOutputDevice)
-        store.client?.configureNetwork(forceTcp: useTcpCompatibilityMode, hideOs: hideOsInfoFromServers,
-                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
-
-        store.client?.setLoopbackMode(mode: loopbackMode == .server ? 2 : loopbackMode == .local ? 1 : 0)
-
-        // 3. UI Theme
-        switch uiTheme {
-        case "Dark":
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-        case "Light":
-            NSApp.appearance = NSAppearance(named: .aqua)
-        default:
-            NSApp.appearance = nil
-        }
-
-        // 4. Dock Badge & Channel Tree
-        store.updateDockBadge()
-        store.rebuildChannelTree()
-
-        // 5. Global Shortcuts
-        GlobalPTT.shared.syncWithSettings(state: self)
-
-        // 6. Overlay configuration & repositioning
-        let overlayMgr = FloatingOverlayManager.shared
-        overlayMgr.applyPosition(preset: overlayPositionPreset)
-        if overlayEnabled && !overlayMgr.isVisible {
-            overlayMgr.show(store: store)
-        } else if !overlayEnabled && overlayMgr.isVisible {
-            overlayMgr.hide()
-        }
-
-        // 7. TTS Volume sync
-        TTSEngine.shared.speechVolume = Float(ttsVolumePercent / 100.0)
-
-        // 8. Persist to UserDefaults
-        saveToUserDefaults()
-
-        // Take fresh snapshot after applying
-        takeSnapshot()
+    /// Changes one setting outside the settings window: saved at once, without
+    /// saving anything else that is still being edited there.
+    public func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<SettingsState, Value>, to value: Value) {
+        self[keyPath: path] = value
+        guard let field = Self.fields.first(where: { $0.path == path }) else { return }
+        field.save(self, defaults)
+        if let saved { field.copy(self, saved) }
     }
 
     public func saveToUserDefaults() {
-        let d = UserDefaults.standard
-        // 1. Audio Input
-        d.set(audioInputDevice, forKey: "Swimble_AudioInputDevice")
-        d.set(transmitMode.rawValue, forKey: "Swimble_TransmitMode")
-        d.set(voiceHold, forKey: "Swimble_VoiceHold")
-        d.set(silenceBelowDb, forKey: "Swimble_SilenceBelowDb")
-        d.set(speechAboveDb, forKey: "Swimble_SpeechAboveDb")
-        d.set(pttHoldTime, forKey: "Swimble_PttHold")
-        d.set(pttDoublePushTime, forKey: "Swimble_PttDoublePush")
-        d.set(pttAudioCue, forKey: "Swimble_PttAudioCue")
-        d.set(pttOnCuePath, forKey: "Swimble_PttOnCuePath")
-        d.set(pttOffCuePath, forKey: "Swimble_PttOffCuePath")
-        d.set(maxAmplification, forKey: "Swimble_MaxAmplification")
-        d.set(echoCancellation, forKey: "Swimble_EchoCancellation")
-        d.set(airPodsAudioLockEnabled, forKey: "Swimble_AirPodsAudioLock")
-        d.set(muteMicrophoneCue, forKey: "Swimble_MuteMicCue")
-        d.set(muteCuePath, forKey: "Swimble_MuteCuePath")
-        d.set(highlightMicIconWhenOpen, forKey: "Swimble_HighlightMic")
-        d.set(idleActionTimeoutMinutes, forKey: "Swimble_IdleTimeout")
-        d.set(idleActionType.rawValue, forKey: "Swimble_IdleAction")
-        d.set(undoIdleActionOnActivity, forKey: "Swimble_UndoIdle")
-
-        // 2. Audio Output
-        d.set(audioOutputDevice, forKey: "Swimble_AudioOutputDevice")
-        d.set(defaultJitterBufferMs, forKey: "Swimble_JitterBufferMs")
-        d.set(outputVolumePercent, forKey: "Swimble_OutputVolume")
-        d.set(audioDuckingEnabled, forKey: "Swimble_AudioDucking")
-        d.set(mumbleLinkEnabled, forKey: "Swimble_MumbleLink")
-        d.set(spatialAudioEnabled, forKey: "Swimble_SpatialAudio")
-        d.set(hapticFeedbackEnabled, forKey: "Swimble_HapticFeedback")
-        d.set(loopbackMode.rawValue, forKey: "Swimble_LoopbackMode")
-
-        // 3. User Interface
-        d.set(uiTheme, forKey: "Swimble_UiTheme")
-        d.set(displayQuitConfirmation, forKey: "Swimble_QuitConfirm")
-        d.set(includeUnreadCountInTaskbar, forKey: "Swimble_UnreadBadge")
-        d.set(userSort.rawValue, forKey: "Swimble_UserSort")
-        d.set(hoverUserShowsVolume, forKey: "Swimble_HoverUserVol")
-        d.set(alwaysShowChannelUserCount, forKey: "Swimble_ShowChannelCount")
-        d.set(filterHidesEmptyChannels, forKey: "Swimble_FilterHideEmpty")
-        d.set(showTalkingStatusInTray, forKey: "Swimble_TrayTalkingStatus")
-        d.set(showUserNameWhenTalking, forKey: "Swimble_TrayUserName")
-        d.set(highlightFavoriteEntriesOnTop, forKey: "Swimble_HighlightFavorites")
-
-        // 4. Shortcuts
-        d.set(enableGlobalShortcuts, forKey: "Swimble_EnableGlobalShortcuts")
-        d.set(handleSideMouseButtons, forKey: "Swimble_HandleSideMouse")
-
-        // 5. Network
-        d.set(useTcpCompatibilityMode, forKey: "Swimble_TcpMode")
-        d.set(reconnectAutomatically, forKey: "Swimble_ReconnectAuto")
-        d.set(autoConnectLastUsedServer, forKey: "Swimble_AutoConnectLast")
-        d.set(doNotEmbedExternalImages, forKey: "Swimble_NoExternalImages")
-        d.set(clearUserCommentsOnExit, forKey: "Swimble_ClearCommentsExit")
-        d.set(clearChatWindowOnExit, forKey: "Swimble_ClearChatExit")
-        d.set(hideOsInfoFromServers, forKey: "Swimble_HideOsInfo")
-        d.set(checkForUpdatesOnStartup, forKey: "Swimble_CheckUpdates")
-
-        // 6. Messages
-        d.set(soundfileMode.rawValue, forKey: "Swimble_SoundfileMode")
-        d.set(customSoundFilePath, forKey: "Swimble_CustomSoundFile")
-        d.set(ttsVolumePercent, forKey: "Swimble_TtsVolume")
-        d.set(ttsLengthThreshold, forKey: "Swimble_TtsThreshold")
-        d.set(ttsReadMessageText, forKey: "Swimble_TtsReadMessage")
-        d.set(maxChatBlockCount, forKey: "Swimble_MaxChatBlocks")
-        if let data = try? JSONEncoder().encode(eventsMatrix) {
-            d.set(data, forKey: "Swimble_EventsMatrix")
-        }
-
-        // 7. Overlay
-        d.set(overlayEnabled, forKey: "Swimble_OverlayEnabled")
-        d.set(overlayPositionPreset.rawValue, forKey: "Swimble_OverlayPreset")
-        d.set(showFpsCounter, forKey: "Swimble_ShowFps")
-        d.set(showCurrentTime, forKey: "Swimble_ShowCurrentTime")
-        d.set(overlayColorHex, forKey: "Swimble_OverlayColor")
+        for field in Self.fields { field.save(self, defaults) }
+        rememberAsSaved()
     }
 
-    public func loadFromUserDefaults() {
-        let d = UserDefaults.standard
-
-        // 1. Audio Input
-        if let dev = d.string(forKey: "Swimble_AudioInputDevice") { audioInputDevice = dev }
-        if let s = d.string(forKey: "Swimble_TransmitMode"), let m = TransmitMode(rawValue: s) { transmitMode = m }
-        if d.object(forKey: "Swimble_VoiceHold") != nil { voiceHold = d.double(forKey: "Swimble_VoiceHold") }
-        if d.object(forKey: "Swimble_SilenceBelowDb") != nil { silenceBelowDb = d.double(forKey: "Swimble_SilenceBelowDb") }
-        if d.object(forKey: "Swimble_SpeechAboveDb") != nil { speechAboveDb = d.double(forKey: "Swimble_SpeechAboveDb") }
-        if d.object(forKey: "Swimble_PttHold") != nil { pttHoldTime = d.double(forKey: "Swimble_PttHold") }
-        if d.object(forKey: "Swimble_PttDoublePush") != nil { pttDoublePushTime = d.double(forKey: "Swimble_PttDoublePush") }
-        if d.object(forKey: "Swimble_PttAudioCue") != nil { pttAudioCue = d.bool(forKey: "Swimble_PttAudioCue") }
-        if let p = d.string(forKey: "Swimble_PttOnCuePath") { pttOnCuePath = p }
-        if let p = d.string(forKey: "Swimble_PttOffCuePath") { pttOffCuePath = p }
-        if d.object(forKey: "Swimble_MaxAmplification") != nil { maxAmplification = d.double(forKey: "Swimble_MaxAmplification") }
-        if d.object(forKey: "Swimble_EchoCancellation") != nil { echoCancellation = d.bool(forKey: "Swimble_EchoCancellation") }
-        if d.object(forKey: "Swimble_AirPodsAudioLock") != nil { airPodsAudioLockEnabled = d.bool(forKey: "Swimble_AirPodsAudioLock") }
-        if d.object(forKey: "Swimble_MuteMicCue") != nil { muteMicrophoneCue = d.bool(forKey: "Swimble_MuteMicCue") }
-        if let p = d.string(forKey: "Swimble_MuteCuePath") { muteCuePath = p }
-        if d.object(forKey: "Swimble_HighlightMic") != nil { highlightMicIconWhenOpen = d.bool(forKey: "Swimble_HighlightMic") }
-        if d.object(forKey: "Swimble_IdleTimeout") != nil { idleActionTimeoutMinutes = d.integer(forKey: "Swimble_IdleTimeout") }
-        if let s = d.string(forKey: "Swimble_IdleAction"), let m = IdleActionType(rawValue: s) { idleActionType = m }
-        if d.object(forKey: "Swimble_UndoIdle") != nil { undoIdleActionOnActivity = d.bool(forKey: "Swimble_UndoIdle") }
-
-        if d.object(forKey: "Swimble_HapticFeedback") != nil { hapticFeedbackEnabled = d.bool(forKey: "Swimble_HapticFeedback") }
-
-        if d.object(forKey: "Swimble_SpatialAudio") != nil { spatialAudioEnabled = d.bool(forKey: "Swimble_SpatialAudio") }
-
-        if d.object(forKey: "Swimble_MumbleLink") != nil { mumbleLinkEnabled = d.bool(forKey: "Swimble_MumbleLink") }
-
-        // 2. Audio Output
-        if let dev = d.string(forKey: "Swimble_AudioOutputDevice") { audioOutputDevice = dev }
-        if d.object(forKey: "Swimble_JitterBufferMs") != nil { defaultJitterBufferMs = d.double(forKey: "Swimble_JitterBufferMs") }
-        if d.object(forKey: "Swimble_OutputVolume") != nil { outputVolumePercent = d.double(forKey: "Swimble_OutputVolume") }
-        if d.object(forKey: "Swimble_AudioDucking") != nil { audioDuckingEnabled = d.bool(forKey: "Swimble_AudioDucking") }
-        if let s = d.string(forKey: "Swimble_LoopbackMode"), let m = LoopbackMode(rawValue: s) { loopbackMode = m }
-
-        // 3. User Interface
-        if let t = d.string(forKey: "Swimble_UiTheme") { uiTheme = t }
-        if d.object(forKey: "Swimble_QuitConfirm") != nil { displayQuitConfirmation = d.bool(forKey: "Swimble_QuitConfirm") }
-        if d.object(forKey: "Swimble_UnreadBadge") != nil { includeUnreadCountInTaskbar = d.bool(forKey: "Swimble_UnreadBadge") }
-        if let s = d.string(forKey: "Swimble_UserSort"), let m = UserSortMode(rawValue: s) { userSort = m }
-        if d.object(forKey: "Swimble_HoverUserVol") != nil { hoverUserShowsVolume = d.bool(forKey: "Swimble_HoverUserVol") }
-        if d.object(forKey: "Swimble_ShowChannelCount") != nil { alwaysShowChannelUserCount = d.bool(forKey: "Swimble_ShowChannelCount") }
-        if d.object(forKey: "Swimble_FilterHideEmpty") != nil { filterHidesEmptyChannels = d.bool(forKey: "Swimble_FilterHideEmpty") }
-        if d.object(forKey: "Swimble_TrayTalkingStatus") != nil { showTalkingStatusInTray = d.bool(forKey: "Swimble_TrayTalkingStatus") }
-        if d.object(forKey: "Swimble_TrayUserName") != nil { showUserNameWhenTalking = d.bool(forKey: "Swimble_TrayUserName") }
-        if d.object(forKey: "Swimble_HighlightFavorites") != nil { highlightFavoriteEntriesOnTop = d.bool(forKey: "Swimble_HighlightFavorites") }
-
-        // 4. Shortcuts
-        if d.object(forKey: "Swimble_EnableGlobalShortcuts") != nil { enableGlobalShortcuts = d.bool(forKey: "Swimble_EnableGlobalShortcuts") }
-        if d.object(forKey: "Swimble_HandleSideMouse") != nil { handleSideMouseButtons = d.bool(forKey: "Swimble_HandleSideMouse") }
-
-        // 5. Network
-        if d.object(forKey: "Swimble_TcpMode") != nil { useTcpCompatibilityMode = d.bool(forKey: "Swimble_TcpMode") }
-        if d.object(forKey: "Swimble_ReconnectAuto") != nil { reconnectAutomatically = d.bool(forKey: "Swimble_ReconnectAuto") }
-        if d.object(forKey: "Swimble_AutoConnectLast") != nil { autoConnectLastUsedServer = d.bool(forKey: "Swimble_AutoConnectLast") }
-        if d.object(forKey: "Swimble_NoExternalImages") != nil { doNotEmbedExternalImages = d.bool(forKey: "Swimble_NoExternalImages") }
-        if d.object(forKey: "Swimble_ClearCommentsExit") != nil { clearUserCommentsOnExit = d.bool(forKey: "Swimble_ClearCommentsExit") }
-        if d.object(forKey: "Swimble_ClearChatExit") != nil { clearChatWindowOnExit = d.bool(forKey: "Swimble_ClearChatExit") }
-        if d.object(forKey: "Swimble_HideOsInfo") != nil { hideOsInfoFromServers = d.bool(forKey: "Swimble_HideOsInfo") }
-        if d.object(forKey: "Swimble_CheckUpdates") != nil { checkForUpdatesOnStartup = d.bool(forKey: "Swimble_CheckUpdates") }
-
-        // 6. Messages
-        if let s = d.string(forKey: "Swimble_SoundfileMode"), let m = SoundfileMode(rawValue: s) { soundfileMode = m }
-        if let p = d.string(forKey: "Swimble_CustomSoundFile") { customSoundFilePath = p }
-        if d.object(forKey: "Swimble_TtsVolume") != nil { ttsVolumePercent = d.double(forKey: "Swimble_TtsVolume") }
-        if d.object(forKey: "Swimble_TtsThreshold") != nil { ttsLengthThreshold = d.integer(forKey: "Swimble_TtsThreshold") }
-        if d.object(forKey: "Swimble_TtsReadMessage") != nil { ttsReadMessageText = d.bool(forKey: "Swimble_TtsReadMessage") }
-        if d.object(forKey: "Swimble_MaxChatBlocks") != nil { maxChatBlockCount = d.integer(forKey: "Swimble_MaxChatBlocks") }
-        if let data = d.data(forKey: "Swimble_EventsMatrix"),
-           let items = try? JSONDecoder().decode([EventNotificationItem].self, from: data) {
-            eventsMatrix = items
-        }
-
-        // 7. Overlay
-        if d.object(forKey: "Swimble_OverlayEnabled") != nil { overlayEnabled = d.bool(forKey: "Swimble_OverlayEnabled") }
-        if let s = d.string(forKey: "Swimble_OverlayPreset"), let m = OverlayPositionPreset(rawValue: s) { overlayPositionPreset = m }
-        if d.object(forKey: "Swimble_ShowFps") != nil { showFpsCounter = d.bool(forKey: "Swimble_ShowFps") }
-        if d.object(forKey: "Swimble_ShowCurrentTime") != nil { showCurrentTime = d.bool(forKey: "Swimble_ShowCurrentTime") }
-        if let c = d.string(forKey: "Swimble_OverlayColor") { overlayColorHex = c }
+    public func restoreDefaults(for tab: SettingsTab) {
+        for field in Self.fields where field.tab == tab { field.copy(Self.factory, self) }
+        ClientPreferences.shared.restoreDefaults(for: tab)
+        if tab == .network { proxyPassword = "" }
+        if tab == .shortcuts { GlobalPTT.shared.keybinds = GlobalPTT.Keybinds() }
     }
+
+    public func restoreAllDefaults() {
+        for tab in SettingsTab.allCases { restoreDefaults(for: tab) }
+    }
+
+    // MARK: Using the settings
+
+    /// Brings a store that was just created up to the current settings.
+    public func apply(to store: MumbleStore) {
+        ClientPreferences.shared.apply(to: store)
+        store.rearmIdleTimer()
+        store.macAudioEngine.configureFromSettings(state: self)
+        store.client?.configureSpatialAudio(spatial: spatialAudioEnabled, mumbleLink: mumbleLinkEnabled,
+                                            jitterMs: UInt32(min(100, max(10, defaultJitterBufferMs))))
+        store.macAudioEngine.selectDevices(input: audioInputDevice, output: audioOutputDevice)
+        store.client?.configureNetwork(forceTcp: useTcpCompatibilityMode, hideOs: hideOsInfoFromServers,
+                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
+        store.client?.setLoopbackMode(mode: loopbackMode.coreMode)
+        store.updateDockBadge()
+        store.rebuildChannelTree()
+        applyTheme()
+    }
+
+    /// For controls outside the settings window: every change is saved and used at once.
+    func saving<Value: Equatable>(_ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Binding<Value> {
+        Binding(get: { self[keyPath: path] }, set: { self.set(path, to: $0); self.applyEverywhere() })
+    }
+
+    /// Lets the user hear and see audio settings before they are saved; `revert()` undoes it.
+    func previewAudio() {
+        for store in MumbleStore.activeStores {
+            store.macAudioEngine.configureFromSettings(state: self)
+            store.macAudioEngine.selectDevices(input: audioInputDevice, output: audioOutputDevice)
+        }
+    }
+
+    private func applyEverywhere() {
+        for store in MumbleStore.activeStores { apply(to: store) }
+        applyTheme()
+        GlobalPTT.shared.syncWithSettings(state: self)
+        let overlay = FloatingOverlayManager.shared
+        overlay.applyPosition(preset: overlayPositionPreset)
+        if overlayEnabled != overlay.isVisible { overlayEnabled ? overlay.show() : overlay.hide() }
+    }
+
+    func applyTheme() {
+        NSApp?.appearance = switch uiTheme {
+        case "Dark": NSAppearance(named: .darkAqua)
+        case "Light": NSAppearance(named: .aqua)
+        default: nil
+        }
+    }
+
+    private func loadProxyPassword() {
+        guard !proxyPasswordLoaded else { return }
+        proxyPasswordLoaded = true
+        proxyPassword = KeychainHelper.loadProxyPassword() ?? ""
+        saved?.proxyPassword = proxyPassword
+    }
+
+    public var proxyConfiguration: ProxyConfig {
+        let host = proxyHost.trimmingCharacters(in: .whitespaces)
+        guard proxyKind != .none, !host.isEmpty else { return ProxyConfig(kind: .none, host: "", port: 0, username: "", password: "") }
+        loadProxyPassword()
+        return ProxyConfig(kind: proxyKind.kind, host: host, port: UInt16(clamping: proxyPort), username: proxyUsername, password: proxyPassword)
+    }
+
+    public var recordingDirectory: URL {
+        recordingFolderPath.isEmpty ? Self.defaultRecordingDirectory : URL(fileURLWithPath: recordingFolderPath, isDirectory: true)
+    }
+
+    public func routing(for event: StoreEvent) -> EventNotificationItem {
+        eventsMatrix.first { $0.eventName == event.rawValue } ?? .standard(event)
+    }
+
+    public func logsToConsole(_ event: StoreEvent) -> Bool { routing(for: event).console }
 }

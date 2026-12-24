@@ -6,9 +6,11 @@ import SwiftUI
 public struct HUDCircleButtonStyle: ButtonStyle {
     public init() {}
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.90 : 1.0)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.90 : 1.0)
             .animation(.spring(response: 0.18, dampingFraction: 0.75), value: configuration.isPressed)
             .contentShape(Circle())
     }
@@ -149,9 +151,33 @@ public struct FloatingVoiceHUD: View {
     @Bindable public var store: MumbleStore
     @Namespace private var glassNamespace
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(store: MumbleStore) {
         self.store = store
+    }
+
+    private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.75) }
+    private var transmitMode: TransmitMode { SettingsState.shared.transmitMode }
+
+    private func use(_ mode: TransmitMode) {
+        SettingsState.shared.set(\.transmitMode, to: mode)
+        for store in MumbleStore.activeStores { store.macAudioEngine.configureFromSettings(state: SettingsState.shared) }
+    }
+
+    private func openSettings(_ tab: SettingsTab) {
+        store.selectedSettingsTab = tab
+        openSettings()
+    }
+
+    /// Switches between the ways of transmitting, from either form of the pill.
+    @ViewBuilder private var transmitModeMenu: some View {
+        ForEach(TransmitMode.allCases) { mode in
+            Toggle(isOn: Binding(get: { transmitMode == mode }, set: { _ in use(mode) })) { Text(verbatim: mode.title) }
+        }
+        Divider()
+        Button("Audio Settings…") { openSettings(.audioInput) }
+        Button("Shortcut Settings…") { openSettings(.shortcuts) }
     }
 
     private var audioEngine: MacAudioEngine {
@@ -161,6 +187,28 @@ public struct FloatingVoiceHUD: View {
     public var body: some View {
         GlassEffectContainer(spacing: 14) {
             HStack(spacing: 12) {
+                // Audio trouble: what's wrong and a way to try again.
+                if let problem = audioEngine.problem {
+                    Button {
+                        if problem.isMicrophoneAccess, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                            NSWorkspace.shared.open(url)
+                        } else {
+                            audioEngine.retry()
+                        }
+                    } label: {
+                        Label(problem.isMicrophoneAccess ? "Allow Microphone" : "Retry Audio", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(HUDCapsuleButtonStyle())
+                    .glassEffect(.regular.tint(.orange).interactive(), in: .capsule)
+                    .glassEffectID("audioProblem", in: glassNamespace)
+                    .help(problem.text)
+                    .accessibilityHint(problem.text)
+                }
+
                 // 0. Live Whisper Indicator
                 if store.isWhispering {
                     HStack(spacing: 6) {
@@ -193,11 +241,13 @@ public struct FloatingVoiceHUD: View {
                     .buttonStyle(HUDCapsuleButtonStyle())
                     .glassEffect(.regular.tint(.yellow).interactive(), in: .capsule)
                     .glassEffectID("prioritySpeakerPill", in: glassNamespace)
-                    .help("Priority Speaker Active (Click to toggle off)")
+                    .accessibilityLabel("Priority speaker")
+                    .accessibilityHint("Stops being priority speaker")
+                    .help("You are priority speaker. Click to stop.")
                 }
 
                 // 1. Transmit Mode Pill (VAD meter vs PTT Button)
-                if audioEngine.isPushToTalk {
+                if transmitMode == .pushToTalk {
                     Button(action: {}) {
                         HStack(spacing: 8) {
                             Image(systemName: audioEngine.isTransmitting ? "mic.fill" : "hand.tap.fill")
@@ -210,7 +260,7 @@ public struct FloatingVoiceHUD: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(HUDCapsuleButtonStyle(onPressChanged: { pressed in
-                        audioEngine.setPushToTalkActive(pressed)
+                        if pressed { store.holdTransmission(.onScreen) } else { store.releaseTransmission(.onScreen) }
                     }))
                     .help("Hold to talk, release to stop")
                     .glassEffect(
@@ -218,19 +268,15 @@ public struct FloatingVoiceHUD: View {
                         in: .capsule
                     )
                     .glassEffectID("transmitPill", in: glassNamespace)
-                    .contextMenu {
-                        Button("Switch to Voice Activity (VAD)") {
-                            audioEngine.isPushToTalk = false
-                        }
-                        Button("Shortcut Settings...") {
-                            store.selectedSettingsTab = .shortcuts
-                            openSettings()
-                        }
+                    // VoiceOver can't hold a button: one press talks, the next stops.
+                    .accessibilityLabel(audioEngine.isTransmitting ? "Stop talking" : "Talk")
+                    .accessibilityAction {
+                        if store.isTransmissionHeld(.onScreen) { store.releaseTransmission(.onScreen) } else { store.holdTransmission(.onScreen) }
                     }
+                    .contextMenu { transmitModeMenu }
                 } else {
                     Button(action: {
-                        store.selectedSettingsTab = .audio
-                        openSettings()
+                        openSettings(.audioInput)
                     }) {
                         HStack(spacing: 8) {
                             Image(systemName: audioEngine.isTransmitting ? "waveform.circle.fill" : "waveform")
@@ -239,7 +285,7 @@ public struct FloatingVoiceHUD: View {
 
                             // Compact live level bar (isolated from parent HUD invalidations)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("VAD")
+                                Text(transmitMode == .continuous ? "ALWAYS ON" : "VOICE")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(.secondary)
 
@@ -256,16 +302,10 @@ public struct FloatingVoiceHUD: View {
                         in: .capsule
                     )
                     .glassEffectID("transmitPill", in: glassNamespace)
-                    .help("Voice Activation Meter (Click for Audio Settings)")
-                    .contextMenu {
-                        Button("Switch to Push-to-Talk (PTT)") {
-                            audioEngine.isPushToTalk = true
-                        }
-                        Button("Audio Settings...") {
-                            store.selectedSettingsTab = .audio
-                            openSettings()
-                        }
-                    }
+                    .help("Your microphone level. Click for audio settings, right-click to change how you transmit.")
+                    .accessibilityLabel(transmitMode == .continuous ? "Always transmitting" : "Voice activity")
+                    .accessibilityValue(audioEngine.isTransmitting ? "Transmitting" : "Silent")
+                    .contextMenu { transmitModeMenu }
                 }
 
                 // 2. Microphone Mute Button
@@ -285,7 +325,9 @@ public struct FloatingVoiceHUD: View {
                     in: .circle
                 )
                 .glassEffectID("muteButton", in: glassNamespace)
-                .help(store.isSelfMuted ? "Unmute Microphone (Cmd+Shift+M)" : "Mute Microphone (Cmd+Shift+M)")
+                .accessibilityLabel("Mute microphone")
+                .accessibilityAddTraits(store.isSelfMuted ? .isSelected : [])
+                .help(store.isSelfMuted ? "Unmute yourself (⇧⌘M)" : "Mute yourself (⇧⌘M)")
 
                 // 3. Deafen Button
                 Button(action: {
@@ -310,7 +352,9 @@ public struct FloatingVoiceHUD: View {
                     in: .circle
                 )
                 .glassEffectID("deafenButton", in: glassNamespace)
-                .help(store.isSelfDeafened ? "Undeafen Audio (Cmd+Shift+D)" : "Deafen Audio (Cmd+Shift+D)")
+                .accessibilityLabel("Deafen")
+                .accessibilityAddTraits(store.isSelfDeafened ? .isSelected : [])
+                .help(store.isSelfDeafened ? "Undeafen yourself (⇧⌘D)" : "Deafen yourself (⇧⌘D)")
 
                 // 3b. Plugin contributions: `hud:<conn>` trees (Liquid Glass
                 // controls inside this container), capture chips and the
@@ -336,8 +380,7 @@ public struct FloatingVoiceHUD: View {
                         }
                         Divider()
                         Button("Plugin Settings…") {
-                            store.selectedSettingsTab = .plugins
-                            openSettings()
+                            openSettings(.plugins)
                         }
                     } label: {
                         PluginBoundIndicator(names: boundPlugins)
@@ -351,8 +394,7 @@ public struct FloatingVoiceHUD: View {
 
                 // 4. Audio Settings Gear Button
                 Button(action: {
-                    store.selectedSettingsTab = .general
-                    openSettings()
+                    openSettings(.userInterface)
                 }) {
                     Image(systemName: "gearshape.fill")
                         .font(.system(size: 15))
@@ -365,7 +407,8 @@ public struct FloatingVoiceHUD: View {
                     in: .circle
                 )
                 .glassEffectID("settingsButton", in: glassNamespace)
-                .help("Settings (Cmd+,)")
+                .accessibilityLabel("Settings")
+                .help("Settings (⌘,)")
 
                 // 5. Disconnect Button
                 if store.connectionStatus == .connected || store.connectionStatus == .connecting {
@@ -383,17 +426,19 @@ public struct FloatingVoiceHUD: View {
                         in: .circle
                     )
                     .glassEffectID("disconnectButton", in: glassNamespace)
-                    .help("Disconnect from Server")
+                    .accessibilityLabel("Disconnect")
+                    .help("Disconnect from the server")
                 }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.isSelfMuted)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.isSelfDeafened)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.isWhispering)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: audioEngine.isPushToTalk)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: store.connectionStatus)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: PluginCenter.shared.captureChips)
+        .animation(motion, value: store.isSelfMuted)
+        .animation(motion, value: store.isSelfDeafened)
+        .animation(motion, value: store.isWhispering)
+        .animation(motion, value: transmitMode)
+        .animation(motion, value: audioEngine.problem)
+        .animation(motion, value: store.connectionStatus)
+        .animation(motion, value: PluginCenter.shared.captureChips)
     }
 }

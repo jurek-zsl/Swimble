@@ -23,7 +23,6 @@ private struct RemoveSettingsToolbar: NSViewRepresentable {
 /// Native macOS Settings Window View hosting all configuration tabs and footer actions.
 public struct SettingsView: View {
     @Bindable public var store: MumbleStore
-    @State private var newTokenText: String = ""
     @Environment(\.dismiss) private var dismiss
 
     public init(store: MumbleStore) {
@@ -85,9 +84,9 @@ public struct SettingsView: View {
                     case .overlay:
                         OverlaySettingsTab(store: store)
                     case .tokens:
-                        AccessTokensSettingsTab(store: store, newTokenText: $newTokenText)
+                        ScrollView { AccessTokenEditor(store: store).padding(24) }
                     case .certificates:
-                        CertificatesSettingsTab(store: store)
+                        ScrollView { ClientCertificateView(store: store).padding(24) }
                     case .plugins:
                         PluginSettingsPane(store: store)
                     case .pluginPage(let key):
@@ -101,7 +100,6 @@ public struct SettingsView: View {
 
                 Divider()
 
-                // 8. Settings Footer Actions
                 SettingsFooterView(store: store, currentTab: store.selectedSettingsTab) {
                     dismiss()
                 }
@@ -113,8 +111,11 @@ public struct SettingsView: View {
         .pluginUpdateSheet(origin: .settings)
         .frame(minWidth: 840, idealWidth: 900, minHeight: 620, idealHeight: 680)
         .modifier(AudioPreviewLifecycle(store: store, tab: store.selectedSettingsTab))
+        .onAppear { SettingsState.shared.beginEditing() }
         .onDisappear {
-            SettingsState.shared.apply(to: store)
+            // Closing the window keeps the changes, as everywhere on the Mac; Cancel undoes them first.
+            if SettingsState.shared.hasChanges { SettingsState.shared.applyToAll() }
+            SettingsState.shared.endEditing()
         }
     }
 

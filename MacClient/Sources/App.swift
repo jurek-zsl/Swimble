@@ -3,21 +3,15 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard ProcessInfo.processInfo.environment["SWIMBLE_TESTING"] != "1" else { return }
+        guard !AppDefaults.isTesting else { return }
         // Holding Option at launch starts the plugin host in safe mode (nothing auto-loads).
         PluginCenter.shared.startBootstrap(safeMode: NSEvent.modifierFlags.contains(.option))
         // Video bridge, capture services and device list (before any plugin loads).
         PluginMediaHandler.shared.install()
         LocalControl.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
-        switch SettingsState.shared.uiTheme {
-        case "Dark":
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-        case "Light":
-            NSApp.appearance = NSAppearance(named: .aqua)
-        default:
-            NSApp.appearance = nil
-        }
+        SettingsState.shared.applyTheme()
+        if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -27,17 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let anyConnected = MumbleStore.activeStores.contains(where: { $0.connectionStatus == .connected })
+        let anyConnected = MumbleStore.activeStores.contains { $0.connectionStatus == .connected }
         if SettingsState.shared.displayQuitConfirmation && anyConnected {
             let alert = NSAlert()
-            alert.messageText = "Quit Swimble?"
-            alert.informativeText = "You are currently connected to a server. Are you sure you want to disconnect and quit?"
+            alert.messageText = String(localized: "Quit Swimble?")
+            alert.informativeText = String(localized: "You are connected to a server. Quitting ends the connection.")
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "Quit")
-            alert.addButton(withTitle: "Cancel")
-            if alert.runModal() == .alertSecondButtonReturn {
-                return .terminateCancel
-            }
+            alert.addButton(withTitle: String(localized: "Quit"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            if alert.runModal() == .alertSecondButtonReturn { return .terminateCancel }
         }
 
         if SettingsState.shared.clearChatWindowOnExit {
@@ -59,145 +51,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: - Focused Value for Active Window Store
-
-struct FocusedMumbleStoreKey: FocusedValueKey {
-    typealias Value = MumbleStore
-}
-
-extension FocusedValues {
-    var mumbleStore: MumbleStore? {
-        get { self[FocusedMumbleStoreKey.self] }
-        set { self[FocusedMumbleStoreKey.self] = newValue }
-    }
-}
-
 // MARK: - Main Application
 
 @main
 struct SwimbleApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @FocusedValue(\.mumbleStore) private var focusedStore: MumbleStore?
 
     init() {
+        #if DEBUG
+        if AppDefaults.isTesting { KeychainHelper.useMemoryForTests() }
+        #endif
         // Must run before any scene builds a MumbleStore.
         MumbleStore.platform = MacStorePlatform()
     }
 
-    private var activeStore: MumbleStore? {
-        focusedStore ?? GlobalPTT.shared.activeStore ?? MumbleStore.shared
-    }
+    /// The one session that menus, shortcuts, the overlay and `swimble-rpc` control.
+    private var activeStore: MumbleStore? { GlobalPTT.shared.activeStore }
 
     var body: some Scene {
         // Main Application Window (Multi-Server Tab / Window Support)
-        WindowGroup("Swimble") {
-            if ProcessInfo.processInfo.environment["SWIMBLE_TESTING"] == "1" { Text("Swimble regression tests") }
+        WindowGroup("Swimble", id: ServerWindowView.sceneID) {
+            if AppDefaults.isTesting { Text(verbatim: "Swimble regression tests") }
             else { ServerWindowView() }
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Server Tab") {
-                    NSApp.sendAction(#selector(NSWindow.newWindowForTab(_:)), to: nil, from: nil)
-                }
-                .keyboardShortcut("t", modifiers: .command)
-
-                Button("New Server Window") {
-                    NSApp.sendAction(#selector(NSDocumentController.newDocument(_:)), to: nil, from: nil)
-                }
-                .keyboardShortcut("n", modifiers: .command)
+                Button("New Server Tab") { SessionWindows.newTab() }
+                    .keyboardShortcut("t", modifiers: .command)
+                Button("New Server Window") { SessionWindows.openNew?() }
+                    .keyboardShortcut("n", modifiers: .command)
             }
 
             CommandMenu("Server") {
-                Button("Connect...") {
-                    activeStore?.activeModal = .serverConnect
-                }
-                .keyboardShortcut("o", modifiers: [.command])
-
-                Button("Open Mumble Link...") {
-                    activeStore?.activeModal = .openMumbleLink
-                }
-                .keyboardShortcut("l", modifiers: [.command])
-
-                Button("Disconnect") {
-                    activeStore?.disconnect()
-                }
-                .keyboardShortcut("d", modifiers: [.command])
-                .disabled(activeStore?.connectionStatus != .connected)
-
+                ServerCommands(store: activeStore, withShortcuts: true)
                 Divider()
-
-                Button("Information") {
-                    activeStore?.activeModal = .serverInfo
-                }
-                .keyboardShortcut("i", modifiers: [.command])
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button("Access Tokens...") {
-                    activeStore?.activeModal = .accessTokens
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button("Registered Users...") {
-                    activeStore?.activeModal = .registeredUsers
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button("Ban List...") {
-                    activeStore?.activeModal = .banList
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
+                ActiveSessionPicker()
             }
 
-            CommandMenu("Self") {
-                Button(activeStore?.isSelfMuted == true ? "Unmute Self" : "Mute Self") {
-                    activeStore?.toggleSelfMute()
+            CommandMenu("Self") { SelfCommands(store: activeStore, withShortcuts: true) }
+
+            CommandGroup(after: .toolbar) {
+                Button(FloatingOverlayManager.shared.isVisible ? "Hide Who's Talking Overlay" : "Show Who's Talking Overlay") {
+                    FloatingOverlayManager.shared.toggle()
                 }
-                .keyboardShortcut("m", modifiers: [.command, .shift])
-
-                Button(activeStore?.isSelfDeafened == true ? "Undeafen Self" : "Deafen Self") {
-                    activeStore?.toggleSelfDeaf()
-                }
-                .keyboardShortcut("d", modifiers: [.command, .shift])
-
-                Divider()
-
-                Button(activeStore?.isMyPrioritySpeaker == true ? "Disable Priority Speaker" : "Enable Priority Speaker") {
-                    activeStore?.toggleSelfPrioritySpeaker()
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button(activeStore?.isRecordingAudio == true ? "Stop Recording" : "Start Recording") {
-                    activeStore?.toggleAudioRecording()
-                }
-                .disabled(activeStore?.recordingAllowed == false && activeStore?.isRecordingAudio != true)
-                .help(activeStore?.recordingBlockedReason ?? "")
-                .keyboardShortcut("r", modifiers: [.command, .shift])
-
-                Divider()
-
-                Button("Change Comment...") {
-                    activeStore?.activeModal = .changeComment
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button("Remove Avatar") {
-                    activeStore?.removeAvatar()
-                }
-                .disabled(activeStore?.connectionStatus != .connected)
-
-                Button(activeStore?.isSelfRegistered == true ? "Registered" : "Register...") {
-                    activeStore?.registerSelf()
-                }
-                .disabled(activeStore?.connectionStatus != .connected || activeStore?.isSelfRegistered == true)
-
-                Divider()
-
-                Button("Audio Statistics...") {
-                    activeStore?.activeModal = .audioStatistics
-                }
-                .keyboardShortcut("s", modifiers: [.command, .option])
+                .keyboardShortcut("o", modifiers: [.command, .shift])
             }
 
             CommandMenu("Plugins") {
@@ -253,27 +152,11 @@ struct SwimbleApp: App {
                 PluginMenuSlotView(slot: "app_menu")
             }
 
-            CommandMenu("Configure") {
-                Button("Audio Wizard...") {
-                    activeStore?.activeModal = .audioWizard
-                }
+            CommandMenu("Configure") { ConfigureCommands(store: activeStore) }
 
-                Button("Certificate Wizard...") {
-                    activeStore?.activeModal = .certificateWizard
-                }
-
-                Button("Text-to-Speech (TTS)...") {
-                    activeStore?.activeModal = .ttsSettings
-                }
-
-                Button("Overlay...") {
-                    activeStore?.activeModal = .overlaySettings
-                }
-
-                Divider()
-
-                // ⌘, belongs to the system "Settings…" item in the app menu.
-                OpenSettingsButton(title: "Settings...", store: activeStore)
+            CommandGroup(replacing: .help) {
+                Link("Swimble Help", destination: URL(string: "https://github.com/jurek-zsl/Swimble#readme")!)
+                Button("Acknowledgments") { Acknowledgments.show() }
             }
         }
 
@@ -282,8 +165,8 @@ struct SwimbleApp: App {
             if let store = activeStore {
                 SettingsView(store: store)
             } else {
-                Text("No active session")
-                    .padding(40)
+                ContentUnavailableView("No Server Window", systemImage: "macwindow", description: Text("Open a server window to change the settings."))
+                    .frame(width: 420, height: 240)
             }
         }
 
@@ -304,6 +187,7 @@ struct SwimbleApp: App {
 /// Menu bar icon. A separate view so only it, not the whole App scene, observes talk state.
 struct TrayIconLabel: View {
     let store: MumbleStore?
+    @Environment(\.openWindow) private var openWindow
 
     private var trayIcon: String {
         if SettingsState.shared.showTalkingStatusInTray && (store?.audioEngine?.isTransmitting == true || store?.users.contains(where: { $0.isTalking }) == true) {
@@ -319,6 +203,7 @@ struct TrayIconLabel: View {
 
     var body: some View {
         Label("Swimble", systemImage: trayIcon)
+            .onAppear { SessionWindows.openNew = { NSApp.activate(); openWindow(id: ServerWindowView.sceneID) } }
     }
 }
 
@@ -328,154 +213,39 @@ struct MenuBarContent: View {
 
     var body: some View {
         if let store {
-            // Connection & Channel Status
-            if store.connectionStatus == .connected {
-                Text(store.activeBookmark?.name ?? "Connected")
-                if let channelId = store.myChannelId {
-                    Text("#\(store.channelName(for: channelId))")
-                }
-            } else if store.connectionStatus == .connecting {
-                Text("Connecting...")
-            } else {
-                Text("Disconnected")
+            Text(verbatim: store.sessionTitle)
+            switch store.connectionStatus {
+            case .connected: if let channel = store.myChannel { Text(verbatim: "#\(channel.name)") }
+            case .connecting: Text("Connecting…")
+            default: Text("Not connected")
             }
 
             if SettingsState.shared.showUserNameWhenTalking {
-                let talkingUsers = store.users.filter { $0.isTalking }.map { $0.name }
-                if !talkingUsers.isEmpty {
-                    Text("🗣️ " + talkingUsers.joined(separator: ", "))
-                        .font(.caption)
-                }
+                let talking = store.users.filter(\.isTalking).map(store.displayName)
+                if !talking.isEmpty { Text("Talking: \(talking.formatted(.list(type: .and)))") }
+            }
+
+            ActiveSessionPicker()
+            Button("Show Window") { SessionWindows.bringForward(store) }
+
+            Divider()
+
+            Button(store.isSelfMuted ? "Unmute Yourself" : "Mute Yourself") { store.toggleSelfMute() }
+            Button(store.isSelfDeafened ? "Undeafen Yourself" : "Deafen Yourself") { store.toggleSelfDeaf() }
+            Button(FloatingOverlayManager.shared.isVisible ? "Hide Who's Talking Overlay" : "Show Who's Talking Overlay") {
+                FloatingOverlayManager.shared.toggle()
             }
 
             Divider()
 
-            // Server Submenu
-            Menu("Server") {
-                if store.connectionStatus == .connected {
-                    Button("Disconnect") {
-                        store.disconnect()
-                    }
-                } else if let firstBm = store.bookmarks.first {
-                    Button("Connect to \(firstBm.name)") {
-                        store.connect(bookmark: firstBm)
-                    }
-                }
-
-                Button("Server List...") {
-                    store.activeModal = .serverConnect
-                }
-
-                Divider()
-
-                Button("Information") {
-                    store.activeModal = .serverInfo
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button("Access Tokens...") {
-                    store.activeModal = .accessTokens
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button("Registered Users...") {
-                    store.activeModal = .registeredUsers
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button("Ban List...") {
-                    store.activeModal = .banList
-                }
-                .disabled(store.connectionStatus != .connected)
+            if store.connectionStatus != .connected, let server = store.lastUsedBookmark ?? store.bookmarks.first {
+                Button("Connect to \(server.name)") { store.connect(bookmark: server) }
             }
-
-            // Self Submenu
-            Menu("Self") {
-                Button(store.isSelfMuted ? "Unmute Self" : "Mute Self") {
-                    store.toggleSelfMute()
-                }
-
-                Button(store.isSelfDeafened ? "Undeafen Self" : "Deafen Self") {
-                    store.toggleSelfDeaf()
-                }
-
-                Divider()
-
-                Button(store.isMyPrioritySpeaker ? "Disable Priority Speaker" : "Enable Priority Speaker") {
-                    store.toggleSelfPrioritySpeaker()
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button(store.isRecordingAudio ? "Stop Recording" : "Start Recording") {
-                    store.toggleAudioRecording()
-                }
-                .disabled(!store.recordingAllowed && !store.isRecordingAudio)
-                .help(store.recordingBlockedReason ?? "")
-
-                Divider()
-
-                Button("Change Comment...") {
-                    store.activeModal = .changeComment
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button("Remove Avatar") {
-                    store.removeAvatar()
-                }
-                .disabled(store.connectionStatus != .connected)
-
-                Button(store.isSelfRegistered ? "Registered" : "Register...") {
-                    store.registerSelf()
-                }
-                .disabled(store.connectionStatus != .connected || store.isSelfRegistered)
-
-                Divider()
-
-                Button("Audio Statistics...") {
-                    store.activeModal = .audioStatistics
-                }
-            }
-
-            // Configure Submenu
-            Menu("Configure") {
-                Button("Audio Wizard...") {
-                    store.activeModal = .audioWizard
-                }
-
-                Button("Certificate Wizard...") {
-                    store.activeModal = .certificateWizard
-                }
-
-                Button("Text-to-Speech (TTS)...") {
-                    store.activeModal = .ttsSettings
-                }
-
-                Button("Overlay...") {
-                    store.activeModal = .overlaySettings
-                }
-
-                Divider()
-
-                OpenSettingsButton(title: "Settings...", store: store)
-            }
-
-            Divider()
-
-            // Quick Voice Toggles
-            Button(store.isSelfMuted ? "Unmute Microphone" : "Mute Microphone") {
-                store.toggleSelfMute()
-            }
-            .keyboardShortcut("m", modifiers: [.command, .shift])
-
-            Button(store.isSelfDeafened ? "Undeafen Audio" : "Deafen Audio") {
-                store.toggleSelfDeaf()
-            }
-            .keyboardShortcut("d", modifiers: [.command, .shift])
-
-            Button("Toggle 'Who's Talking' Overlay") {
-                FloatingOverlayManager.shared.toggle(store: store)
-            }
-            .keyboardShortcut("o", modifiers: [.command, .shift])
+            Menu("Server") { ServerCommands(store: store) }
+            Menu("Self") { SelfCommands(store: store) }
+            Menu("Configure") { ConfigureCommands(store: store) }
+        } else {
+            Button("New Server Window") { SessionWindows.openNew?() }
         }
 
         // Plugin items (`menubar` slot)
@@ -483,29 +253,16 @@ struct MenuBarContent: View {
 
         Divider()
 
-        Button("Quit Swimble") {
-            let anyConnected = MumbleStore.activeStores.contains(where: { $0.connectionStatus == .connected })
-            if SettingsState.shared.displayQuitConfirmation && anyConnected {
-                let alert = NSAlert()
-                alert.messageText = "Quit Swimble?"
-                alert.informativeText = "You are currently connected to a server. Are you sure you want to disconnect and quit?"
-                alert.alertStyle = .warning
-                alert.addButton(withTitle: "Quit")
-                alert.addButton(withTitle: "Cancel")
-                if alert.runModal() == .alertFirstButtonReturn {
-                    NSApplication.shared.terminate(nil)
-                }
-            } else {
-                NSApplication.shared.terminate(nil)
-            }
-        }
-        .keyboardShortcut("q", modifiers: [.command])
+        // `applicationShouldTerminate` asks for confirmation.
+        Button("Quit Swimble") { NSApplication.shared.terminate(nil) }
     }
 }
 
 // MARK: - Server Window View (Native Tab Container)
 
 struct ServerWindowView: View {
+    static let sceneID = "server"
+    @Environment(\.openWindow) private var openWindow
     @State private var store = MumbleStore()
     @State private var didPromptInitialConnect = false
 
@@ -513,8 +270,7 @@ struct ServerWindowView: View {
         ServerSplitView(store: store)
             .background(SessionFocusObserver(store: store).frame(width: 0, height: 0))
             .frame(minWidth: 820, minHeight: 540)
-            .focusedValue(\.mumbleStore, store)
-            .navigationTitle(store.activeBookmark?.name ?? (store.connectionStatus == .connected ? "Connected" : "Swimble"))
+            .navigationTitle(Text(verbatim: store.sessionTitle))
             .onOpenURL { url in
                 MumbleURLHandler.shared.handle(url: url)
             }
@@ -528,6 +284,9 @@ struct ServerWindowView: View {
             .pluginPrompts(store: store)
             .pluginWindowOpener()
             .onAppear {
+                SessionWindows.openNew = { NSApp.activate(); openWindow(id: Self.sceneID) }
+                // The window was closed and is shown again: its session has ended.
+                if store.isShutDown { store = MumbleStore() }
                 if let pending = MumbleURLHandler.shared.consumePendingLink() {
                     didPromptInitialConnect = true
                     store.activeModal = nil
@@ -536,9 +295,6 @@ struct ServerWindowView: View {
                     didPromptInitialConnect = true
                     store.activeModal = .serverConnect
                 }
-            }
-            .onDisappear {
-                store.shutdown()
             }
     }
 }

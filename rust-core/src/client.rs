@@ -2319,9 +2319,17 @@ impl MumbleClient {
             channel_id: acl.channel_id,
             inherit_acls: Some(acl.inherit_acls),
             query: Some(false),
+            // A group that only exists further up must not be created here too.
             groups: acl
                 .groups
                 .into_iter()
+                .filter(|g| {
+                    !(g.inherited
+                        && g.inherit
+                        && g.inheritable
+                        && g.add.is_empty()
+                        && g.remove.is_empty())
+                })
                 .map(|g| proto::acl::ChanGroup {
                     name: g.name,
                     inherited: None,

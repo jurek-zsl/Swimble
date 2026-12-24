@@ -109,6 +109,22 @@ public struct ChannelMemberOverlayRow: View {
     }
 }
 
+/// What the overlay window shows: the active server window, or a hint without one.
+struct FloatingOverlayRoot: View {
+    var body: some View {
+        if let store = GlobalPTT.shared.activeStore {
+            FloatingOverlayPillView(store: store).id(ObjectIdentifier(store))
+        } else {
+            Text("No server window is open")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .glassEffect(.regular, in: .capsule)
+                .onAppear { FloatingOverlayManager.shared.updateLayout(isConnected: false, isCollapsed: false, memberCount: 0, animate: false) }
+        }
+    }
+}
+
 /// Compact Liquid Glass "Who's Talking & Channel Members" overlay view for full-screen games.
 public struct FloatingOverlayPillView: View {
     @Bindable public var store: MumbleStore
@@ -124,8 +140,7 @@ public struct FloatingOverlayPillView: View {
     }
 
     private var currentFpsText: String {
-        let maxFps = NSScreen.main?.maximumFramesPerSecond ?? 60
-        return "\(maxFps) Hz"
+        "\(FloatingOverlayManager.shared.refreshRate) Hz"
     }
 
     private var fpsBadgeView: some View {
@@ -145,7 +160,9 @@ public struct FloatingOverlayPillView: View {
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: true)
         .layoutPriority(1)
-        .help("Display Refresh Rate")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Display refresh rate: \(currentFpsText)")
+        .help("How often this display can redraw. This isn't your game's frame rate.")
     }
 
     private var clockBadgeView: some View {
@@ -179,10 +196,10 @@ public struct FloatingOverlayPillView: View {
 
         // 1. Current user
         let meUser = store.users.first(where: { $0.sessionId == mySessionId })
-        let myName = meUser?.name ?? "You"
+        let myName = meUser.map(store.displayName) ?? String(localized: "You")
         let myItem = ChannelMemberOverlayItem(
             id: mySessionId ?? 0,
-            name: "\(myName) (You)",
+            name: String(localized: "\(myName) (you)"),
             isMe: true,
             isTalking: store.audioEngine.isTransmitting,
             talkingState: store.isWhispering ? .whisper : .talking,
@@ -212,7 +229,7 @@ public struct FloatingOverlayPillView: View {
 
             items.append(ChannelMemberOverlayItem(
                 id: u.sessionId,
-                name: u.name,
+                name: store.displayName(u),
                 isMe: false,
                 isTalking: u.isTalking,
                 talkingState: u.talkingState,
@@ -233,7 +250,7 @@ public struct FloatingOverlayPillView: View {
         if let ch = store.myChannel {
             return ch.name
         }
-        return "Root"
+        return String(localized: "Root")
     }
 
     private var dragHandleView: some View {
@@ -354,7 +371,7 @@ public struct FloatingOverlayPillView: View {
                 Image(systemName: store.connectionStatus == .connecting ? "waveform.badge.magnifyingglass" : "waveform.slash")
                     .foregroundStyle(.secondary)
                     .font(.system(size: 11))
-                Text(store.connectionStatus == .connecting ? "Connecting..." : "Disconnected")
+                Text(store.connectionStatus == .connecting ? "Connecting…" : "Not connected")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -584,7 +601,7 @@ public struct FloatingOverlayPillView: View {
         systemName: String,
         isActive: Bool = false,
         activeColor: Color = .red,
-        helpText: String,
+        helpText: LocalizedStringKey,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -614,6 +631,7 @@ public struct FloatingOverlayPillView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(helpText)
         .help(helpText)
     }
 
@@ -698,15 +716,19 @@ final class FloatingOverlayPanel: NSPanel {
 
 /// Window controller managing the always-on-top floating game overlay panel.
 @MainActor
-public final class FloatingOverlayManager: ObservableObject {
+@Observable
+public final class FloatingOverlayManager {
     public static let shared = FloatingOverlayManager()
 
     public private(set) var panel: NSPanel?
-    @Published public private(set) var isVisible: Bool = false
+    public private(set) var isVisible: Bool = false
+    /// Of the display the overlay is on, in Hz.
+    public private(set) var refreshRate = 60
+    @ObservationIgnored private var screenObserver: NSObjectProtocol?
 
-    private var initialMouseOffset: CGPoint? = nil
+    @ObservationIgnored private var initialMouseOffset: CGPoint? = nil
     /// Extra height of the expanded card for plugin `overlay` contributions.
-    public var pluginContributionHeight: CGFloat = 0
+    @ObservationIgnored public var pluginContributionHeight: CGFloat = 0
     public static let pluginContributionRowHeight: CGFloat = 30
     private let userDefaultsXKey = "Swimble_Overlay_Position_X"
     private let userDefaultsYKey = "Swimble_Overlay_Position_Y"
@@ -730,23 +752,20 @@ public final class FloatingOverlayManager: ObservableObject {
         }
     }
 
-    public func toggle(store: MumbleStore) {
-        if isVisible && panel?.isVisible == true {
-            hide()
-        } else {
-            show(store: store)
-        }
+    public func toggle() {
+        if isVisible && panel?.isVisible == true { hide() } else { show() }
     }
 
-    public func show(store: MumbleStore) {
+    /// Shows the overlay for whichever server window is active, now and later.
+    public func show() {
         if panel == nil {
-            let overlayView = FloatingOverlayPillView(store: store)
+            let overlayView = FloatingOverlayRoot()
             let hosting = OverlayHostingView(rootView: overlayView)
             hosting.sizingOptions = []
             hosting.translatesAutoresizingMaskIntoConstraints = true
             hosting.autoresizingMask = [.width, .height]
 
-            let isConnected = store.connectionStatus == .connected
+            let isConnected = GlobalPTT.shared.activeStore?.connectionStatus == .connected
             let initialW: CGFloat = Self.targetWidth(isConnected: isConnected)
             let initialH: CGFloat = 40
             let initialOrigin = loadInitialOrigin(width: initialW, height: initialH)
@@ -756,17 +775,29 @@ public final class FloatingOverlayManager: ObservableObject {
             )
             p.contentView = hosting
             self.panel = p
+            screenObserver = NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: p, queue: .main) { _ in
+                MainActor.assumeIsolated { FloatingOverlayManager.shared.updateRefreshRate() }
+            }
         }
 
         panel?.orderFrontRegardless()
+        updateRefreshRate()
         isVisible = true
-        SettingsState.shared.overlayEnabled = true
+        rememberVisibility()
+    }
+
+    private func updateRefreshRate() {
+        refreshRate = panel?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 60
+    }
+
+    private func rememberVisibility() {
+        if SettingsState.shared.overlayEnabled != isVisible { SettingsState.shared.set(\.overlayEnabled, to: isVisible) }
     }
 
     public func hide() {
         panel?.orderOut(nil)
         isVisible = false
-        SettingsState.shared.overlayEnabled = false
+        rememberVisibility()
     }
 
     public func updateLayout(isConnected: Bool, isCollapsed: Bool, memberCount: Int, animate: Bool = true) {
@@ -836,22 +867,18 @@ public final class FloatingOverlayManager: ObservableObject {
         initialMouseOffset = nil
         if let panel = panel {
             savePosition(panel.frame.origin)
+            if SettingsState.shared.overlayPositionPreset != .custom { SettingsState.shared.set(\.overlayPositionPreset, to: .custom) }
         }
     }
 
     public func savePosition(_ origin: CGPoint) {
-        UserDefaults.standard.set(origin.x, forKey: userDefaultsXKey)
-        UserDefaults.standard.set(origin.y, forKey: userDefaultsYKey)
+        AppDefaults.standard.set(origin.x, forKey: userDefaultsXKey)
+        AppDefaults.standard.set(origin.y, forKey: userDefaultsYKey)
     }
 
     public func resetPosition() {
-        guard let panel = panel else { return }
-        if let screen = panel.screen ?? NSScreen.main {
-            let vf = screen.visibleFrame
-            let newOrigin = CGPoint(x: vf.minX + 32, y: vf.maxY - panel.frame.height - 32)
-            panel.setFrameOrigin(newOrigin)
-            savePosition(newOrigin)
-        }
+        SettingsState.shared.set(\.overlayPositionPreset, to: .topRight)
+        applyPosition(preset: .topRight)
     }
 
     public func applyPosition(preset: OverlayPositionPreset) {
@@ -880,10 +907,10 @@ public final class FloatingOverlayManager: ObservableObject {
 
     private func loadInitialOrigin(width: CGFloat? = nil, height: CGFloat = 40) -> CGPoint {
         let w = width ?? Self.targetWidth(isConnected: true)
-        if UserDefaults.standard.object(forKey: userDefaultsXKey) != nil,
-           UserDefaults.standard.object(forKey: userDefaultsYKey) != nil {
-            let x = UserDefaults.standard.double(forKey: userDefaultsXKey)
-            let y = UserDefaults.standard.double(forKey: userDefaultsYKey)
+        if AppDefaults.standard.object(forKey: userDefaultsXKey) != nil,
+           AppDefaults.standard.object(forKey: userDefaultsYKey) != nil {
+            let x = AppDefaults.standard.double(forKey: userDefaultsXKey)
+            let y = AppDefaults.standard.double(forKey: userDefaultsYKey)
             let candidate = CGPoint(x: x, y: y)
             return ensureVisibleOnScreen(candidate, size: CGSize(width: w, height: height))
         }

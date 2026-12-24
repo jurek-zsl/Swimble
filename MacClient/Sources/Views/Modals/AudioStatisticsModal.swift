@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Audio Statistics window replicating Mumble's iconic diagnostic tool with live FFT spectrum graph,
-/// signal analysis, dB level meters, and configuration feedback.
+/// Live levels, the spectrum of the microphone and what is sent.
 public struct AudioStatisticsModal: View {
     @Bindable public var store: MumbleStore
-    @Environment(\.dismiss) private var dismiss
 
     private var spectrum: AudioSpectrumAnalyzer {
         store.macAudioEngine.spectrum
@@ -19,36 +17,7 @@ public struct AudioStatisticsModal: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "chart.xyaxis.line")
-                        .font(.title2)
-                        .foregroundStyle(store.accentTint)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Audio Statistics")
-                            .font(.headline.bold())
-                        Text("Real-time DSP metrics, voice activity detection, and frequency spectrum.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
-
-            Divider()
-
+        DialogFrame(title: "Audio Statistics", subtitle: "What the microphone and speakers are doing right now", icon: "chart.xyaxis.line", tint: store.accentTint) {
             ScrollView {
                 VStack(spacing: 16) {
                     // Row 1: Input Levels & Signal Analysis
@@ -64,8 +33,7 @@ public struct AudioStatisticsModal: View {
                         // 2. Signal Analysis
                         StatsCard(title: "Signal Analysis") {
                             StatRow(label: "Microphone RMS amplitude", value: "\(spectrum.micPowerPercent)%")
-                            StatRow(label: "Signal-to-noise ratio", value: "Not measured")
-                            StatRow(label: "Speech detection", value: audioEngine.isTransmitting ? "Threshold active" : "Below threshold")
+                            StatRow(label: "Speech detection", value: audioEngine.isTransmitting ? String(localized: "Speech") : String(localized: "Silence"))
                         }
                     }
 
@@ -99,8 +67,8 @@ public struct AudioStatisticsModal: View {
                                         .font(.caption.bold())
                                         .foregroundStyle(.secondary)
                                     Spacer()
-                                    Text(audioEngine.isTransmitting ? "TRANSMITTING" : "SILENT")
-                                        .font(.system(size: 9, weight: .heavy))
+                                    Text(audioEngine.isTransmitting ? "Transmitting" : "Silent")
+                                        .font(.caption.bold())
                                         .foregroundStyle(audioEngine.isTransmitting ? Color.green : Color.secondary)
                                 }
 
@@ -117,7 +85,7 @@ public struct AudioStatisticsModal: View {
                                             .frame(width: geo.size.width * CGFloat(levelFrac))
 
                                         // Red gate threshold marker
-                                        let threshFrac = max(0.0, min(1.0, Double((audioEngine.vadThresholdDb + 80.0) / 80.0)))
+                                        let threshFrac = max(0.0, min(1.0, Double((Float(SettingsState.shared.speechAboveDb) + 80.0) / 80.0)))
                                         Rectangle()
                                             .fill(Color.red)
                                             .frame(width: 2.5, height: geo.size.height)
@@ -129,8 +97,7 @@ public struct AudioStatisticsModal: View {
                         }
                     }
 
-                    // Row 3: Signal and noise power spectrum (Live Graph matching Screenshot)
-                    StatsCard(title: "Signal and noise power spectrum") {
+                    StatsCard(title: "Spectrum") {
                         VStack(alignment: .leading, spacing: 6) {
                             SpectrumChartView(magnitudes: spectrum.magnitudes)
                                 .frame(height: 180)
@@ -152,7 +119,7 @@ public struct AudioStatisticsModal: View {
                                 Spacer()
                                 Text("24 kHz")
                             }
-                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                         }
                     }
@@ -160,7 +127,7 @@ public struct AudioStatisticsModal: View {
                 .padding(20)
             }
         }
-        .frame(width: 580, height: 600)
+        .frame(minWidth: 540, idealWidth: 580, minHeight: 480, idealHeight: 600)
         // The meter timer also feeds the spectrum analyzer.
         .onAppear { spectrum.beginObserving(); store.client.setAudioDiagnostics(enabled: true); store.macAudioEngine.beginLevelMetering(); store.macAudioEngine.beginPreview() }
         .onDisappear { spectrum.endObserving(); store.client.setAudioDiagnostics(enabled: false); store.macAudioEngine.endLevelMetering(); store.macAudioEngine.endPreview() }
@@ -170,7 +137,7 @@ public struct AudioStatisticsModal: View {
 // MARK: - Subcomponents
 
 private struct StatsCard<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -192,7 +159,7 @@ private struct StatsCard<Content: View>: View {
 }
 
 private struct StatRow: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
 
     var body: some View {
@@ -201,14 +168,14 @@ private struct StatRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
-            Text(value)
+            Text(verbatim: value)
                 .font(.subheadline.monospacedDigit().bold())
                 .foregroundStyle(.primary)
         }
     }
 }
 
-/// Canvas drawing the red FFT frequency curve and blue noise floor baseline matching Mumble
+/// The spectrum of the microphone.
 private struct SpectrumChartView: View {
     let magnitudes: [Float]
 
@@ -229,14 +196,9 @@ private struct SpectrumChartView: View {
                 context.stroke(gridPath, with: .color(Color.white.opacity(0.06)), lineWidth: 0.5)
             }
 
-            // 2. Draw Blue Baseline (Noise Floor) at bottom
             let baselineY = h - 10.0
-            var bluePath = Path()
-            bluePath.move(to: CGPoint(x: 0, y: baselineY))
-            bluePath.addLine(to: CGPoint(x: w, y: baselineY))
-            context.stroke(bluePath, with: .color(Color.blue), lineWidth: 1.5)
 
-            // 3. Draw Red Frequency Power Curve
+            // 2. The curve
             var redPath = Path()
             let dx = w / CGFloat(count - 1)
 

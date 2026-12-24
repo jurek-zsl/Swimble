@@ -252,151 +252,109 @@ public final class GlobalPTT: @unchecked Sendable {
         }
     }
 
-    public var currentKeybind: PTTKeybind {
-        didSet {
-            savePTTKeybind()
-        }
+    /// The keys for the built-in actions, saved whenever they change.
+    public struct Keybinds: Equatable, Sendable {
+        public var pushToTalk = PTTKeybind.defaultGrave
+        public var whisper: PTTKeybind?
+        public var mute: PTTKeybind?
+        public var deafen: PTTKeybind?
+        public var overlay: PTTKeybind?
+        public init() {}
     }
 
-    public var whisperKeybind: PTTKeybind? {
-        didSet {
-            saveWhisperKeybind()
-        }
+    public var keybinds = Keybinds() {
+        didSet { if keybinds != oldValue { saveKeybinds() } }
     }
-
-    public var muteToggleKeybind: PTTKeybind? {
-        didSet {
-            saveMuteKeybind()
-        }
-    }
-
-    public var deafenToggleKeybind: PTTKeybind? {
-        didSet {
-            saveDeafenKeybind()
-        }
-    }
-
-    public var overlayToggleKeybind: PTTKeybind? {
-        didSet {
-            saveOverlayKeybind()
-        }
-    }
+    public var currentKeybind: PTTKeybind { get { keybinds.pushToTalk } set { keybinds.pushToTalk = newValue } }
+    public var whisperKeybind: PTTKeybind? { get { keybinds.whisper } set { keybinds.whisper = newValue } }
+    public var muteToggleKeybind: PTTKeybind? { get { keybinds.mute } set { keybinds.mute = newValue } }
+    public var deafenToggleKeybind: PTTKeybind? { get { keybinds.deafen } set { keybinds.deafen = newValue } }
+    public var overlayToggleKeybind: PTTKeybind? { get { keybinds.overlay } set { keybinds.overlay = newValue } }
 
     /// User bindings for plugin-declared shortcut actions: plugin key → action id → key.
     /// Plugins never see raw keys; presses are forwarded through PluginCenter.
     public var pluginShortcutBindings: [String: [String: PTTKeybind]] = [:] {
         didSet {
             if let data = PluginShortcutMapping.encode(pluginShortcutBindings) {
-                UserDefaults.standard.set(data, forKey: "Swimble_PluginShortcuts")
+                AppDefaults.standard.set(data, forKey: "Swimble_PluginShortcuts")
             }
         }
     }
     private var pressedPluginActions: Set<PluginActionRef> = []
 
-    public var onToggleMute: (@MainActor @Sendable () -> Void)?
-    public var onToggleDeafen: (@MainActor @Sendable () -> Void)?
-    public var onWhisperChanged: (@MainActor @Sendable (Bool) -> Void)?
-    public var onToggleOverlay: (@MainActor @Sendable () -> Void)?
-
     public var isAccessibilityTrusted: Bool = false
 
     private var eventTap: CFMachPort?
+    /// Notices when the user takes the keyboard permission away.
+    private var permissionTimer: Timer?
     private var runLoopSource: CFRunLoopSource?
     private var localMonitor: Any?
+    private var interruptionObservers: [NSObjectProtocol] = []
     private var globalMonitor: Any?
-    private weak var audioEngine: MacAudioEngine?
+    /// The window that shortcuts, menus, the menu bar item, the overlay and
+    /// `swimble-rpc` all control: the one last in front.
     public private(set) weak var activeStore: MumbleStore?
     public var customRecorder: ((PTTKeybind?) -> Void)?
     private var pressedKeys = Set<UInt16>()
-    private var latchedTransmission = false
+    /// Set by a double push: keeps transmitting until the next push.
     private var doublePushLatched = false
     private var lastPTTPressTime: Date? = nil
 
-    /// Applies PTT state with Mumble-style "double push" latching. Returns the state to apply.
-    private func applyPTT(_ engine: MacAudioEngine, down: Bool) {
+    /// Applies the push-to-talk key with Mumble-style "double push" latching.
+    private func applyPTT(_ store: MumbleStore, down: Bool, now: Date = Date()) {
         let window = SettingsState.shared.pttDoublePushTime
-        guard window > 0 else {
-            doublePushLatched = false; lastPTTPressTime = nil
-            engine.setPushToTalkActive(down)
-            return
-        }
-        if down {
-            if doublePushLatched {
-                // Push again while latched: stop transmitting.
-                doublePushLatched = false; lastPTTPressTime = nil
-                engine.setPushToTalkActive(false)
-                return
+        if window <= 0 { doublePushLatched = false; lastPTTPressTime = nil }
+        if !down {
+            if !doublePushLatched { store.releaseTransmission(.pushToTalk) }
+        } else if doublePushLatched {
+            // Pushed again while latched: stop.
+            doublePushLatched = false
+            lastPTTPressTime = nil
+            store.releaseTransmission(.pushToTalk)
+        } else {
+            if window > 0 {
+                doublePushLatched = lastPTTPressTime.map { now.timeIntervalSince($0) <= window } ?? false
+                lastPTTPressTime = doublePushLatched ? nil : now
             }
-            let now = Date()
-            if let last = lastPTTPressTime, now.timeIntervalSince(last) <= window {
-                doublePushLatched = true; lastPTTPressTime = nil
-            } else {
-                lastPTTPressTime = now
-            }
-            engine.setPushToTalkActive(true)
-        } else if !doublePushLatched {
-            engine.setPushToTalkActive(false)
+            store.holdTransmission(.pushToTalk)
         }
     }
+
+    /// Lets go of everything a key started. For when releases can't be seen
+    /// anymore: another window took over, or keyboard access was lost.
+    func releaseEverything() {
+        activeStore?.audioEngine.setTemporaryMute(false)
+        activeStore?.releaseAllTransmission()
+        pressedKeys.removeAll()
+        doublePushLatched = false
+        lastPTTPressTime = nil
+        for action in pressedPluginActions { PluginCenter.shared.shortcutPressed(action, pressed: false) }
+        pressedPluginActions.removeAll()
+    }
+
     public func focus(store: MumbleStore?) {
         guard activeStore !== store else { return }
-        audioEngine?.setPushToTalkActive(false); audioEngine?.setTemporaryMute(false)
-        activeStore?.setWhispering(false); pressedKeys.removeAll(); latchedTransmission = false
-        doublePushLatched = false; lastPTTPressTime = nil
-        activeStore = store; audioEngine = store?.macAudioEngine
-        onToggleMute = { [weak store] in store?.toggleSelfMute() }
-        onToggleDeafen = { [weak store] in store?.toggleSelfDeaf() }
-        onWhisperChanged = { [weak store] active in store?.setWhispering(active) }
-        onToggleOverlay = { [weak store] in if let store { FloatingOverlayManager.shared.toggle(store: store) } }
-        if localMonitor == nil { startMonitoring() }
+        releaseEverything()
+        activeStore = store
+        if localMonitor == nil, !AppDefaults.isTesting { startMonitoring() }
         syncWithSettings(state: SettingsState.shared)
         PluginCenter.shared.focusDidChange(to: store)
     }
     private var lastToggleTimes: [KeybindAction: Date] = [:]
 
     private init() {
-        if let data = UserDefaults.standard.data(forKey: "Swimble_PTTKeybind") ?? UserDefaults.standard.data(forKey: "MumbleGlass_PTTKeybind"),
-           let saved = try? JSONDecoder().decode(PTTKeybind.self, from: data) {
-            self.currentKeybind = saved
-        } else {
-            self.currentKeybind = .defaultGrave
+        func saved(_ key: String) -> PTTKeybind? {
+            AppDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(PTTKeybind.self, from: $0) }
         }
-
-        if let whisperData = UserDefaults.standard.data(forKey: "Swimble_WhisperKeybind"),
-           let savedWhisper = try? JSONDecoder().decode(PTTKeybind.self, from: whisperData) {
-            self.whisperKeybind = savedWhisper
-        } else {
-            self.whisperKeybind = nil
-        }
-
-        if let muteData = UserDefaults.standard.data(forKey: "Swimble_MuteKeybind"),
-           let savedMute = try? JSONDecoder().decode(PTTKeybind.self, from: muteData) {
-            self.muteToggleKeybind = savedMute
-        } else {
-            self.muteToggleKeybind = nil
-        }
-
-        if let deafenData = UserDefaults.standard.data(forKey: "Swimble_DeafenKeybind"),
-           let savedDeafen = try? JSONDecoder().decode(PTTKeybind.self, from: deafenData) {
-            self.deafenToggleKeybind = savedDeafen
-        } else {
-            self.deafenToggleKeybind = nil
-        }
-
-        if let overlayData = UserDefaults.standard.data(forKey: "Swimble_OverlayKeybind"),
-           let savedOverlay = try? JSONDecoder().decode(PTTKeybind.self, from: overlayData) {
-            self.overlayToggleKeybind = savedOverlay
-        } else {
-            self.overlayToggleKeybind = nil
-        }
-
-        self.pluginShortcutBindings = PluginShortcutMapping.decode(UserDefaults.standard.data(forKey: "Swimble_PluginShortcuts"))
+        var keys = Keybinds()
+        keys.pushToTalk = saved("Swimble_PTTKeybind") ?? saved("MumbleGlass_PTTKeybind") ?? .defaultGrave
+        keys.whisper = saved("Swimble_WhisperKeybind")
+        keys.mute = saved("Swimble_MuteKeybind")
+        keys.deafen = saved("Swimble_DeafenKeybind")
+        keys.overlay = saved("Swimble_OverlayKeybind")
+        keybinds = keys
+        self.pluginShortcutBindings = PluginShortcutMapping.decode(AppDefaults.standard.data(forKey: "Swimble_PluginShortcuts"))
         self.isAccessibilityTrusted = Self.checkAccessibility(prompt: false)
-    }
-
-    public func configure(audioEngine: MacAudioEngine) {
-        self.audioEngine = audioEngine
-        startMonitoring()
     }
 
     public func openAccessibilitySettings() {
@@ -431,10 +389,23 @@ public final class GlobalPTT: @unchecked Sendable {
     }
 
     public func refreshAccessibilityStatus() {
-        self.isAccessibilityTrusted = Self.checkAccessibility(prompt: false)
-        if isAccessibilityTrusted && eventTap == nil {
-            setupEventTap()
+        let trusted = Self.checkAccessibility(prompt: false)
+        if isAccessibilityTrusted != trusted { isAccessibilityTrusted = trusted }
+        if trusted {
+            if eventTap == nil { setupEventTap() }
+        } else if eventTap != nil {
+            accessWasLost()
         }
+    }
+
+    /// macOS stops delivering keys without telling: a key held at that moment
+    /// would keep the microphone open.
+    func accessWasLost() {
+        releaseEverything()
+        if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source = runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        eventTap = nil
+        runLoopSource = nil
     }
 
     public func syncWithSettings(state: SettingsState) {
@@ -446,8 +417,7 @@ public final class GlobalPTT: @unchecked Sendable {
             }
         } else {
             if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: false) }
-            audioEngine?.setPushToTalkActive(false); audioEngine?.setTemporaryMute(false)
-            activeStore?.setWhispering(false); pressedKeys.removeAll()
+            releaseEverything()
         }
     }
 
@@ -476,6 +446,16 @@ public final class GlobalPTT: @unchecked Sendable {
             self.handleNSEvent(event)
         }
 
+        // Key releases are lost while the Mac sleeps, locks or shows another user.
+        if interruptionObservers.isEmpty {
+            let center = NSWorkspace.shared.notificationCenter
+            for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+                interruptionObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { GlobalPTT.shared.releaseEverything() }
+                })
+            }
+        }
+
         // 3. CGEvent Tap for low-latency background game PTT (requires Accessibility)
         if isAccessibilityTrusted {
             setupEventTap()
@@ -491,6 +471,8 @@ public final class GlobalPTT: @unchecked Sendable {
             }
             self.eventTap = nil
         }
+        permissionTimer?.invalidate()
+        permissionTimer = nil
         if let local = localMonitor {
             NSEvent.removeMonitor(local)
             self.localMonitor = nil
@@ -520,6 +502,8 @@ public final class GlobalPTT: @unchecked Sendable {
                 let ptt = Unmanaged<GlobalPTT>.fromOpaque(refcon).takeUnretainedValue()
 
                 if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    // Releases may have been missed meanwhile.
+                    DispatchQueue.main.async { ptt.releaseEverything() }
                     if let tapPort = ptt.eventTap, SettingsState.shared.enableGlobalShortcuts {
                         CGEvent.tapEnable(tap: tapPort, enable: true)
                     }
@@ -560,6 +544,11 @@ public final class GlobalPTT: @unchecked Sendable {
         self.runLoopSource = source
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
+        permissionTimer?.invalidate()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+            MainActor.assumeIsolated { GlobalPTT.shared.refreshAccessibilityStatus() }
+        }
+        permissionTimer?.tolerance = 2
     }
 
     private func handleNSEvent(_ event: NSEvent) {
@@ -590,7 +579,7 @@ public final class GlobalPTT: @unchecked Sendable {
         return false
     }
 
-    private func handleKeyEvent(keyCode: UInt16, modifierFlags: UInt, isDown: Bool, isModifierEvent: Bool) {
+    func handleKeyEvent(keyCode: UInt16, modifierFlags: UInt, isDown: Bool, isModifierEvent: Bool) {
         // Do not process global shortcuts while actively recording a new keybind
         if isRecordingKeybind || !SettingsState.shared.enableGlobalShortcuts { return }
         if keyCode >= 1000 && !SettingsState.shared.handleSideMouseButtons { return }
@@ -599,88 +588,57 @@ public final class GlobalPTT: @unchecked Sendable {
         handleAdvancedShortcuts(keyCode: keyCode, flags: modifierFlags, down: isDown, firstPress: firstPress)
         handlePluginShortcuts(keyCode: keyCode, flags: modifierFlags, down: isDown, firstPress: firstPress)
 
-        // 1. Push-to-Talk Handling
-        if let engine = audioEngine, engine.isPushToTalk {
-            if currentKeybind.isModifierKey {
-                if isModifierEvent && currentKeybind.keyCode == keyCode {
-                    let active = PTTKeybind.isModifierDown(keyCode: keyCode, modifierFlags: modifierFlags)
-                    applyPTT(engine, down: active)
-                }
-            } else {
-                if currentKeybind.matches(keyCode: keyCode, modifierFlags: modifierFlags) {
-                    if !isDown || firstPress { applyPTT(engine, down: isDown) }  // ignore key auto-repeat
-                } else if !isDown && currentKeybind.keyCode == keyCode {
-                    applyPTT(engine, down: false)
-                } else if isModifierEvent && engine.isTransmitting && !doublePushLatched {
-                    // Stop transmission if required modifiers were released early
-                    let expectedMods = currentKeybind.modifierFlags & PTTKeybind.relevantModifierMask
-                    let actualMods = modifierFlags & PTTKeybind.relevantModifierMask
-                    if (actualMods & expectedMods) != expectedMods {
-                        engine.setPushToTalkActive(false)
-                    }
-                }
+        guard let store = activeStore else { return }
+
+        // 1. Push-to-talk
+        if (store.audioEngine as? MacAudioEngine)?.isPushToTalk ?? (SettingsState.shared.transmitMode == .pushToTalk) {
+            let change = Self.change(of: currentKeybind, keyCode: keyCode, flags: modifierFlags, isDown: isDown, isModifierEvent: isModifierEvent)
+            // Key auto-repeat isn't a new push.
+            if change == .pressed, firstPress || isModifierEvent {
+                applyPTT(store, down: true)
+            } else if change == .released, store.isTransmissionHeld(.pushToTalk) {
+                applyPTT(store, down: false)
             }
         }
 
-        // 2. Whisper Hotkey Handling
-        if let whisperKey = whisperKeybind {
-            if whisperKey.isModifierKey {
-                if isModifierEvent && whisperKey.keyCode == keyCode {
-                    let active = PTTKeybind.isModifierDown(keyCode: keyCode, modifierFlags: modifierFlags)
-                    audioEngine?.setPushToTalkActive(active)
-                    onWhisperChanged?(active)
-                }
-            } else {
-                if whisperKey.matches(keyCode: keyCode, modifierFlags: modifierFlags) {
-                    audioEngine?.setPushToTalkActive(isDown)
-                    onWhisperChanged?(isDown)
-                } else if !isDown && whisperKey.keyCode == keyCode {
-                    audioEngine?.setPushToTalkActive(false)
-                    onWhisperChanged?(false)
-                } else if isModifierEvent {
-                    let expectedMods = whisperKey.modifierFlags & PTTKeybind.relevantModifierMask
-                    let actualMods = modifierFlags & PTTKeybind.relevantModifierMask
-                    if (actualMods & expectedMods) != expectedMods {
-                        audioEngine?.setPushToTalkActive(false)
-                        onWhisperChanged?(false)
-                    }
-                }
+        // 2. Push-to-whisper: opens the microphone for the chosen whisper target only.
+        if let key = whisperKeybind {
+            switch Self.change(of: key, keyCode: keyCode, flags: modifierFlags, isDown: isDown, isModifierEvent: isModifierEvent) {
+            case .pressed: if !store.isTransmissionHeld(.whisperKey) { store.holdTransmission(.whisperKey, target: 1) }
+            case .released: store.releaseTransmission(.whisperKey)
+            case nil: break
             }
         }
 
-        // 3. Global Toggles (on key down or standalone modifier press)
-        if isModifierEvent {
-            let active = PTTKeybind.isModifierDown(keyCode: keyCode, modifierFlags: modifierFlags)
-            if active && firstPress {
-                if let muteKey = muteToggleKeybind, muteKey.isModifierKey && muteKey.keyCode == keyCode {
-                    if !shouldDebounce(action: .mute) {
-                        onToggleMute?()
-                    }
-                } else if let deafenKey = deafenToggleKeybind, deafenKey.isModifierKey && deafenKey.keyCode == keyCode {
-                    if !shouldDebounce(action: .deafen) {
-                        onToggleDeafen?()
-                    }
-                } else if let overlayKey = overlayToggleKeybind, overlayKey.isModifierKey && overlayKey.keyCode == keyCode {
-                    if !shouldDebounce(action: .overlay) {
-                        onToggleOverlay?()
-                    }
-                }
-            }
-        } else if firstPress {
-            if let muteKey = muteToggleKeybind, muteKey.matches(keyCode: keyCode, modifierFlags: modifierFlags) {
-                if !shouldDebounce(action: .mute) {
-                    onToggleMute?()
-                }
-            } else if let deafenKey = deafenToggleKeybind, deafenKey.matches(keyCode: keyCode, modifierFlags: modifierFlags) {
-                if !shouldDebounce(action: .deafen) {
-                    onToggleDeafen?()
-                }
-            } else if let overlayKey = overlayToggleKeybind, overlayKey.matches(keyCode: keyCode, modifierFlags: modifierFlags) {
-                if !shouldDebounce(action: .overlay) {
-                    onToggleOverlay?()
-                }
-            }
+        // 3. Toggles
+        guard firstPress else { return }
+        let toggles: [(KeybindAction, PTTKeybind?, @MainActor () -> Void)] = [
+            (.mute, muteToggleKeybind, { store.toggleSelfMute() }),
+            (.deafen, deafenToggleKeybind, { store.toggleSelfDeaf() }),
+            (.overlay, overlayToggleKeybind, { FloatingOverlayManager.shared.toggle() }),
+        ]
+        for (action, key, run) in toggles {
+            guard let key, Self.change(of: key, keyCode: keyCode, flags: modifierFlags, isDown: isDown, isModifierEvent: isModifierEvent) == .pressed else { continue }
+            if !shouldDebounce(action: action) { run() }
+            break
         }
+    }
+
+    enum KeyChange { case pressed, released }
+
+    /// What a key event means for a key combination. Letting go of the key or of one of
+    /// its modifiers both end it.
+    static func change(of keybind: PTTKeybind, keyCode: UInt16, flags: UInt, isDown: Bool, isModifierEvent: Bool) -> KeyChange? {
+        if keybind.isModifierKey {
+            guard isModifierEvent, keybind.keyCode == keyCode else { return nil }
+            return isDown ? .pressed : .released
+        }
+        if !isModifierEvent, keybind.keyCode == keyCode {
+            if !isDown { return .released }
+            return keybind.matches(keyCode: keyCode, modifierFlags: flags) ? .pressed : nil
+        }
+        let needed = keybind.modifierFlags & PTTKeybind.relevantModifierMask
+        return isModifierEvent && flags & needed != needed ? .released : nil
     }
 
     private func handleAdvancedShortcuts(keyCode: UInt16, flags: UInt, down: Bool, firstPress: Bool) {
@@ -693,9 +651,11 @@ public final class GlobalPTT: @unchecked Sendable {
             switch item.command {
             case .pushToMute: store.audioEngine.setTemporaryMute(down)
             case .toggleTransmission:
-                if firstPress { latchedTransmission.toggle(); store.audioEngine.setPushToTalkActive(latchedTransmission) }
+                if firstPress {
+                    if store.isTransmissionHeld(.toggle) { store.releaseTransmission(.toggle) } else { store.holdTransmission(.toggle) }
+                }
             case .joinChannel: if firstPress { store.joinChannel(channelId: item.channelId) }
-            case .toggleListening: if firstPress { store.client.setChannelListening(channelId: item.channelId, listening: !store.isListening(to: item.channelId)) }
+            case .toggleListening: if firstPress { store.setListening(channelId: item.channelId, !store.isListening(to: item.channelId)) }
             }
         }
         for (index, preset) in preferences.whisperPresets.prefix(28).enumerated() {
@@ -703,13 +663,14 @@ public final class GlobalPTT: @unchecked Sendable {
             guard preset.serverKey == store.serverPreferenceKey else { continue }
             guard let key = preset.shortcut, key.keyCode == keyCode,
                   !down || key.matches(keyCode: keyCode, modifierFlags: flags) else { continue }
-            let id = UInt32(index + 3)
-            if down {
+            let id = UInt32(index + 3), source = TransmissionSource.preset(index)
+            guard down else { store.releaseTransmission(source); continue }
+            do {
                 let sessions = store.users.filter { $0.certHash.map(preset.userHashes.contains) == true }.map(\.sessionId)
                 store.client.setVoiceTarget(config: VoiceTargetConfig(id: id, sessions: sessions, channelId: preset.channelId,
                     group: preset.group.isEmpty ? nil : preset.group, links: preset.links, children: preset.children))
             }
-            store.setWhispering(down, targetId: UInt8(id)); store.audioEngine.setPushToTalkActive(down)
+            store.holdTransmission(source, target: UInt8(id))
         }
     }
 
@@ -823,41 +784,13 @@ public final class GlobalPTT: @unchecked Sendable {
         }
     }
 
-    private func savePTTKeybind() {
-        if let data = try? JSONEncoder().encode(currentKeybind) {
-            UserDefaults.standard.set(data, forKey: "Swimble_PTTKeybind")
-        }
-    }
-
-    private func saveWhisperKeybind() {
-        if let whisper = whisperKeybind, let data = try? JSONEncoder().encode(whisper) {
-            UserDefaults.standard.set(data, forKey: "Swimble_WhisperKeybind")
-        } else {
-            UserDefaults.standard.removeObject(forKey: "Swimble_WhisperKeybind")
-        }
-    }
-
-    private func saveMuteKeybind() {
-        if let mute = muteToggleKeybind, let data = try? JSONEncoder().encode(mute) {
-            UserDefaults.standard.set(data, forKey: "Swimble_MuteKeybind")
-        } else {
-            UserDefaults.standard.removeObject(forKey: "Swimble_MuteKeybind")
-        }
-    }
-
-    private func saveDeafenKeybind() {
-        if let deafen = deafenToggleKeybind, let data = try? JSONEncoder().encode(deafen) {
-            UserDefaults.standard.set(data, forKey: "Swimble_DeafenKeybind")
-        } else {
-            UserDefaults.standard.removeObject(forKey: "Swimble_DeafenKeybind")
-        }
-    }
-
-    private func saveOverlayKeybind() {
-        if let overlay = overlayToggleKeybind, let data = try? JSONEncoder().encode(overlay) {
-            UserDefaults.standard.set(data, forKey: "Swimble_OverlayKeybind")
-        } else {
-            UserDefaults.standard.removeObject(forKey: "Swimble_OverlayKeybind")
+    private func saveKeybinds() {
+        let saved: [(String, PTTKeybind?)] = [
+            ("Swimble_PTTKeybind", keybinds.pushToTalk), ("Swimble_WhisperKeybind", keybinds.whisper), ("Swimble_MuteKeybind", keybinds.mute),
+            ("Swimble_DeafenKeybind", keybinds.deafen), ("Swimble_OverlayKeybind", keybinds.overlay),
+        ]
+        for (key, keybind) in saved {
+            AppDefaults.standard.set(keybind.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
         }
     }
 }

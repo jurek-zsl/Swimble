@@ -16,7 +16,7 @@ public final class MumbleURLHandler: ObservableObject {
     /// Handles an incoming `mumble://` URL string.
     public func handle(string: String) {
         guard let linkInfo = MumbleURLParser.parse(string: string) else {
-            print("[MumbleURLHandler] Failed to parse URL string: \(string)")
+            report(string)
             return
         }
         dispatchLink(linkInfo)
@@ -25,10 +25,16 @@ public final class MumbleURLHandler: ObservableObject {
     /// Handles an incoming `mumble://` `URL`.
     public func handle(url: URL) {
         guard let linkInfo = MumbleURLParser.parse(url: url) else {
-            print("[MumbleURLHandler] Failed to parse URL: \(url.absoluteString)")
+            report(url.absoluteString)
             return
         }
         dispatchLink(linkInfo)
+    }
+
+    /// Never echoes the link itself: it may hold a password.
+    private func report(_ link: String) {
+        NSLog("Ignored a link that isn't a valid mumble:// address (%d characters)", link.count)
+        SessionWindows.openStores.first?.logWarning(String(localized: "That link isn't a valid Mumble address."))
     }
 
     private func dispatchLink(_ linkInfo: MumbleLinkInfo) {
@@ -41,12 +47,11 @@ public final class MumbleURLHandler: ObservableObject {
         lastHandledURLString = urlStr
         lastHandledTime = now
 
-        print("[MumbleURLHandler] Dispatching mumble link: \(linkInfo.host):\(linkInfo.port), channel path: \(linkInfo.channelPath.joined(separator: "/"))")
-
         // Bring application to the front
         NSApp.activate(ignoringOtherApps: true)
 
-        let activeStores = MumbleStore.activeStores
+        // The active window first, so a link opens where the user is looking.
+        let activeStores = SessionWindows.openStores
 
         // 1. Check if an active store is already connected to this server
         if let connectedStore = activeStores.first(where: {
@@ -54,27 +59,30 @@ public final class MumbleURLHandler: ObservableObject {
             $0.activeBookmark?.host.caseInsensitiveCompare(linkInfo.host) == .orderedSame &&
             $0.activeBookmark?.port == linkInfo.port
         }) {
+            SessionWindows.bringForward(connectedStore)
             connectedStore.handleMumbleLink(linkInfo)
             return
         }
 
         // 2. Check if there is an active store that is currently disconnected
-        if let disconnectedStore = activeStores.first(where: { $0.connectionStatus == .disconnected }) {
+        if let disconnectedStore = activeStores.first(where: { $0.connectionStatus == .disconnected || $0.connectionStatus == .failed }) {
+            SessionWindows.bringForward(disconnectedStore)
             disconnectedStore.activeModal = nil
             disconnectedStore.handleMumbleLink(linkInfo)
             return
         }
 
-        // 3. If there are no stores yet (e.g. cold start launch), queue link
+        // 3. No window yet (the link started the app): the first one takes it.
         if activeStores.isEmpty {
             self.pendingLink = linkInfo
+            SessionWindows.openNew?()
             return
         }
 
         // 4. All existing stores are connected to OTHER servers:
         // Queue the link and open a new server tab
         self.pendingLink = linkInfo
-        NSApp.sendAction(#selector(NSWindow.newWindowForTab(_:)), to: nil, from: nil)
+        SessionWindows.newTab()
     }
 
     /// Consumes and clears any pending cold-start or new-tab link.

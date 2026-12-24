@@ -40,6 +40,15 @@ targets:
           - CFBundleURLName: com.swimble.mumble
             CFBundleURLSchemes:
               - mumble
+        # A user dragged from one channel to another.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.swimble.user
+            UTTypeDescription: "Swimble user"
+            UTTypeConformsTo:
+              - public.data
+        NSBonjourServices:
+          - _mumble._tcp
+        NSLocalNetworkUsageDescription: "Swimble finds and connects to Mumble servers on your local network."
     dependencies:
       - sdk: AudioToolbox.framework
       - sdk: AVFoundation.framework

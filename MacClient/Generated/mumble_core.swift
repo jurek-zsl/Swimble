@@ -689,15 +689,23 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 public protocol MumbleClientProtocol: AnyObject, Sendable {
 
-    func addBan(ip: String, mask: UInt32, reason: String, durationSeconds: UInt32)
-
     func audioBitrate()  -> UInt32
 
     func audioMetrics()  -> AudioMetrics
 
     func audioPortHandle()  -> UInt64
 
-    func banUser(sessionId: UInt32, reason: String?)
+    /**
+     * The outgoing voice settings in effect after adapting to the server's
+     * bandwidth limit.
+     */
+    func audioQuality()  -> AudioQuality
+
+    /**
+     * Ban a user by certificate, by address or both. Servers before Mumble
+     * 1.6 always ban both.
+     */
+    func banUser(sessionId: UInt32, reason: String?, banCertificate: Bool, banAddress: Bool) throws  -> UInt64
 
     /**
      * Description HTML of `channel_id`, fetched on demand like
@@ -706,6 +714,12 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
      */
     func channelDescription(channelId: UInt32)  -> String?
 
+    /**
+     * Whether the server would accept `message` (also a comment or a channel
+     * description).
+     */
+    func checkMessage(message: String)  -> MessageCheck
+
     func clearCommentAndDisconnect()
 
     func configureAudioQuality(bitrate: UInt32, packetMs: UInt32, fec: Bool)
@@ -713,6 +727,12 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
     func configureNetwork(forceTcp: Bool, hideOs: Bool, osVersion: String)
 
     func configurePositioning(minimumDistance: Float, maximumDistance: Float, farVolume: Float, bloom: Float, manual: Bool, x: Float, y: Float, z: Float, heading: Float, context: String)
+
+    /**
+     * Use a proxy from the next connection on. Voice then goes through the
+     * TCP connection.
+     */
+    func configureProxy(proxy: ProxyConfig)
 
     func configureSpatialAudio(spatial: Bool, mumbleLink: Bool, jitterMs: UInt32)
 
@@ -723,15 +743,20 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
      */
     func connectionGeneration()  -> UInt64
 
-    func createChannel(parentId: UInt32, name: String, description: String, position: Int32, isTemporary: Bool)
+    /**
+     * The server's menu actions.
+     */
+    func contextActions()  -> [ContextActionInfo]
+
+    func createChannel(parentId: UInt32, name: String, description: String, position: Int32, isTemporary: Bool)  -> UInt64
 
     func disconnect()
 
     func disconnectReason()  -> String
 
-    func editChannel(channelId: UInt32, name: String, parent: UInt32?, position: Int32, maxUsers: UInt32)
+    func editChannel(channelId: UInt32, name: String, parent: UInt32?, position: Int32, maxUsers: UInt32)  -> UInt64
 
-    func finishMicStream(target: UInt8?)
+    func finishMicStream()
 
     func getActiveVoiceTargetId()  -> UInt8
 
@@ -751,13 +776,13 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
 
     func getUsers()  -> [UserInfo]
 
-    func joinChannel(channelId: UInt32)
+    func joinChannel(channelId: UInt32)  -> UInt64
 
-    func kickUser(sessionId: UInt32, reason: String?)
+    func kickUser(sessionId: UInt32, reason: String?)  -> UInt64
 
     func loadPositionalPlugin(path: String)  -> String
 
-    func moveUser(sessionId: UInt32, channelId: UInt32)
+    func moveUser(sessionId: UInt32, channelId: UInt32)  -> UInt64
 
     /**
      * The plugin host's id of the current connection (once the handshake
@@ -774,6 +799,12 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
 
     func pushMicPcm(samples: [Float], target: UInt8?)
 
+    /**
+     * Look up registered users by id and by name; answered through
+     * `on_users_resolved`.
+     */
+    func queryUsers(ids: [UInt32], names: [String])
+
     func reconnectAllowed()  -> Bool
 
     /**
@@ -781,17 +812,24 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
      */
     func recordingAllowed()  -> Bool
 
-    func registerUser(sessionId: UInt32?)
+    /**
+     * Register a user (`None`: ourselves) with their certificate.
+     */
+    func registerUser(sessionId: UInt32?)  -> UInt64
 
-    func removeAvatar()
+    /**
+     * `Reject.RejectType` of the last refused login (3: wrong user password,
+     * 4: wrong server password, 5: name in use, ...).
+     */
+    func rejectType()  -> UInt32?
 
-    func removeBan(ip: String, mask: UInt32)
+    func removeAvatar()  -> UInt64
 
-    func removeChannel(channelId: UInt32)
+    func removeChannel(channelId: UInt32)  -> UInt64
 
-    func removeRegisteredUser(userId: UInt32)
+    func removeRegisteredUser(userId: UInt32)  -> UInt64
 
-    func renameRegisteredUser(userId: UInt32, newName: String)
+    func renameRegisteredUser(userId: UInt32, newName: String)  -> UInt64
 
     func requestBanList()
 
@@ -805,27 +843,53 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
 
     func requestUserStats(sessionId: UInt32, statsOnly: Bool)
 
+    /**
+     * Remove another user's avatar.
+     */
+    func resetUserAvatar(sessionId: UInt32)  -> UInt64
+
+    /**
+     * Remove another user's comment (needs "Reset user content" on the
+     * root channel).
+     */
+    func resetUserComment(sessionId: UInt32)  -> UInt64
+
     func sendChatMessage(channelId: UInt32, message: String)
 
+    /**
+     * Send one message to channels, to channels with everything below them
+     * (`tree_ids`) and to users.
+     */
+    func sendMessageTo(channelIds: [UInt32], treeIds: [UInt32], sessions: [UInt32], message: String)
+
     func sendUserMessage(sessionId: UInt32, message: String)
+
+    /**
+     * The certificates the connected server presented, its own first.
+     */
+    func serverCertificates()  -> [CertificateInfo]
 
     func setActiveVoiceTargetId(targetId: UInt8)
 
     func setAudioDiagnostics(enabled: Bool)
 
-    func setAvatar(texture: Data)
+    func setAvatar(texture: Data)  -> UInt64
 
-    func setBanList(bans: [BanEntryInfo])
+    func setChannelAcl(acl: ChannelAcl)  -> UInt64
 
-    func setChannelAcl(acl: ChannelAcl)
+    func setChannelDescription(channelId: UInt32, description: String)  -> UInt64
 
-    func setChannelDescription(channelId: UInt32, description: String)
+    func setChannelLink(channelId: UInt32, otherId: UInt32, linked: Bool)  -> UInt64
 
-    func setChannelLink(channelId: UInt32, otherId: UInt32, linked: Bool)
+    func setChannelListening(channelId: UInt32, listening: Bool)  -> UInt64
 
-    func setChannelListening(channelId: UInt32, listening: Bool)
+    /**
+     * Volume factor of what is heard through the listener in `channel_id`
+     * (applied by the server).
+     */
+    func setChannelListeningVolume(channelId: UInt32, volume: Float)
 
-    func setComment(comment: String)
+    func setComment(comment: String)  -> UInt64
 
     func setLoopbackMode(mode: UInt32)
 
@@ -844,17 +908,37 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
 
     func setUserLocalVolume(sessionId: UInt32, volumeMultiplier: Float)
 
-    func setUserPrioritySpeaker(sessionId: UInt32, priority: Bool)
+    func setUserPrioritySpeaker(sessionId: UInt32, priority: Bool)  -> UInt64
 
-    func setUserServerMuteDeaf(sessionId: UInt32, mute: Bool, deaf: Bool)
+    func setUserServerMuteDeaf(sessionId: UInt32, mute: Bool, deaf: Bool)  -> UInt64
 
     func setVoiceTarget(config: VoiceTargetConfig)
 
-    func startRecording(path: String)  -> Bool
+    /**
+     * Record to a WAV file. `on_recording_finished` reports the result.
+     */
+    func startRecording(path: String) throws
 
+    /**
+     * Complete the recording in progress.
+     */
     func stopRecording()
 
+    /**
+     * Run a server action on a user, a channel or (neither) the server.
+     */
+    func triggerContextAction(action: String, sessionId: UInt32?, channelId: UInt32?)  -> UInt64
+
     func unloadPositionalPlugin()
+
+    /**
+     * Replace the server's ban list `base` (as received before) with `bans`.
+     * Mumble can only replace the whole list, so it is read again first:
+     * when somebody changed it meanwhile, nothing is written and the
+     * operation ends in `Conflict`. The current list is reported through
+     * `on_ban_list_updated` either way.
+     */
+    func updateBanList(base: [BanEntryInfo], bans: [BanEntryInfo]) throws  -> UInt64
 
     /**
      * Comment HTML of `session_id`, fetched on demand like
@@ -933,18 +1017,6 @@ public convenience init(handler: MumbleEventHandler) {
 
 
 
-open func addBan(ip: String, mask: UInt32, reason: String, durationSeconds: UInt32)  {try! rustCall() {
-        uniffiCallStatus in
-    uniffi_mumble_core_fn_method_mumbleclient_add_ban(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(ip),
-        FfiConverterUInt32.lower(mask),
-        FfiConverterString.lower(reason),
-        FfiConverterUInt32.lower(durationSeconds),uniffiCallStatus
-    )
-}
-}
-
 open func audioBitrate() -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
         uniffiCallStatus in
@@ -972,14 +1044,34 @@ open func audioPortHandle() -> UInt64  {
 })
 }
 
-open func banUser(sessionId: UInt32, reason: String?)  {try! rustCall() {
+    /**
+     * The outgoing voice settings in effect after adapting to the server's
+     * bandwidth limit.
+     */
+open func audioQuality() -> AudioQuality  {
+    return try!  FfiConverterTypeAudioQuality_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_audio_quality(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+
+    /**
+     * Ban a user by certificate, by address or both. Servers before Mumble
+     * 1.6 always ban both.
+     */
+open func banUser(sessionId: UInt32, reason: String?, banCertificate: Bool, banAddress: Bool)throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMumbleError_lift) {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_ban_user(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(sessionId),
-        FfiConverterOptionString.lower(reason),uniffiCallStatus
+        FfiConverterOptionString.lower(reason),
+        FfiConverterBool.lower(banCertificate),
+        FfiConverterBool.lower(banAddress),uniffiCallStatus
     )
-}
+})
 }
 
     /**
@@ -993,6 +1085,20 @@ open func channelDescription(channelId: UInt32) -> String?  {
     uniffi_mumble_core_fn_method_mumbleclient_channel_description(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),uniffiCallStatus
+    )
+})
+}
+
+    /**
+     * Whether the server would accept `message` (also a comment or a channel
+     * description).
+     */
+open func checkMessage(message: String) -> MessageCheck  {
+    return try!  FfiConverterTypeMessageCheck_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_check_message(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(message),uniffiCallStatus
     )
 })
 }
@@ -1045,6 +1151,19 @@ open func configurePositioning(minimumDistance: Float, maximumDistance: Float, f
 }
 }
 
+    /**
+     * Use a proxy from the next connection on. Voice then goes through the
+     * TCP connection.
+     */
+open func configureProxy(proxy: ProxyConfig)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_configure_proxy(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeProxyConfig_lower(proxy),uniffiCallStatus
+    )
+}
+}
+
 open func configureSpatialAudio(spatial: Bool, mumbleLink: Bool, jitterMs: UInt32)  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_configure_spatial_audio(
@@ -1083,7 +1202,20 @@ open func connectionGeneration() -> UInt64  {
 })
 }
 
-open func createChannel(parentId: UInt32, name: String, description: String, position: Int32, isTemporary: Bool)  {try! rustCall() {
+    /**
+     * The server's menu actions.
+     */
+open func contextActions() -> [ContextActionInfo]  {
+    return try!  FfiConverterSequenceTypeContextActionInfo.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_context_actions(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+
+open func createChannel(parentId: UInt32, name: String, description: String, position: Int32, isTemporary: Bool) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_create_channel(
             self.uniffiCloneHandle(),
@@ -1093,7 +1225,7 @@ open func createChannel(parentId: UInt32, name: String, description: String, pos
         FfiConverterInt32.lower(position),
         FfiConverterBool.lower(isTemporary),uniffiCallStatus
     )
-}
+})
 }
 
 open func disconnect()  {try! rustCall() {
@@ -1113,7 +1245,8 @@ open func disconnectReason() -> String  {
 })
 }
 
-open func editChannel(channelId: UInt32, name: String, parent: UInt32?, position: Int32, maxUsers: UInt32)  {try! rustCall() {
+open func editChannel(channelId: UInt32, name: String, parent: UInt32?, position: Int32, maxUsers: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_edit_channel(
             self.uniffiCloneHandle(),
@@ -1123,14 +1256,13 @@ open func editChannel(channelId: UInt32, name: String, parent: UInt32?, position
         FfiConverterInt32.lower(position),
         FfiConverterUInt32.lower(maxUsers),uniffiCallStatus
     )
-}
+})
 }
 
-open func finishMicStream(target: UInt8?)  {try! rustCall() {
+open func finishMicStream()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_finish_mic_stream(
-            self.uniffiCloneHandle(),
-        FfiConverterOptionUInt8.lower(target),uniffiCallStatus
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
@@ -1216,23 +1348,25 @@ open func getUsers() -> [UserInfo]  {
 })
 }
 
-open func joinChannel(channelId: UInt32)  {try! rustCall() {
+open func joinChannel(channelId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_join_channel(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),uniffiCallStatus
     )
-}
+})
 }
 
-open func kickUser(sessionId: UInt32, reason: String?)  {try! rustCall() {
+open func kickUser(sessionId: UInt32, reason: String?) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_kick_user(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(sessionId),
         FfiConverterOptionString.lower(reason),uniffiCallStatus
     )
-}
+})
 }
 
 open func loadPositionalPlugin(path: String) -> String  {
@@ -1245,14 +1379,15 @@ open func loadPositionalPlugin(path: String) -> String  {
 })
 }
 
-open func moveUser(sessionId: UInt32, channelId: UInt32)  {try! rustCall() {
+open func moveUser(sessionId: UInt32, channelId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_move_user(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(sessionId),
         FfiConverterUInt32.lower(channelId),uniffiCallStatus
     )
-}
+})
 }
 
     /**
@@ -1300,6 +1435,20 @@ open func pushMicPcm(samples: [Float], target: UInt8?)  {try! rustCall() {
 }
 }
 
+    /**
+     * Look up registered users by id and by name; answered through
+     * `on_users_resolved`.
+     */
+open func queryUsers(ids: [UInt32], names: [String])  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_query_users(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceUInt32.lower(ids),
+        FfiConverterSequenceString.lower(names),uniffiCallStatus
+    )
+}
+}
+
 open func reconnectAllowed() -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
         uniffiCallStatus in
@@ -1321,59 +1470,70 @@ open func recordingAllowed() -> Bool  {
 })
 }
 
-open func registerUser(sessionId: UInt32?)  {try! rustCall() {
+    /**
+     * Register a user (`None`: ourselves) with their certificate.
+     */
+open func registerUser(sessionId: UInt32?) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_register_user(
             self.uniffiCloneHandle(),
         FfiConverterOptionUInt32.lower(sessionId),uniffiCallStatus
     )
-}
+})
 }
 
-open func removeAvatar()  {try! rustCall() {
+    /**
+     * `Reject.RejectType` of the last refused login (3: wrong user password,
+     * 4: wrong server password, 5: name in use, ...).
+     */
+open func rejectType() -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_reject_type(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+
+open func removeAvatar() -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_remove_avatar(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
-}
-}
-
-open func removeBan(ip: String, mask: UInt32)  {try! rustCall() {
-        uniffiCallStatus in
-    uniffi_mumble_core_fn_method_mumbleclient_remove_ban(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(ip),
-        FfiConverterUInt32.lower(mask),uniffiCallStatus
-    )
-}
+})
 }
 
-open func removeChannel(channelId: UInt32)  {try! rustCall() {
+open func removeChannel(channelId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_remove_channel(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),uniffiCallStatus
     )
-}
+})
 }
 
-open func removeRegisteredUser(userId: UInt32)  {try! rustCall() {
+open func removeRegisteredUser(userId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_remove_registered_user(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(userId),uniffiCallStatus
     )
-}
+})
 }
 
-open func renameRegisteredUser(userId: UInt32, newName: String)  {try! rustCall() {
+open func renameRegisteredUser(userId: UInt32, newName: String) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_rename_registered_user(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(userId),
         FfiConverterString.lower(newName),uniffiCallStatus
     )
-}
+})
 }
 
 open func requestBanList()  {try! rustCall() {
@@ -1431,11 +1591,54 @@ open func requestUserStats(sessionId: UInt32, statsOnly: Bool)  {try! rustCall()
 }
 }
 
+    /**
+     * Remove another user's avatar.
+     */
+open func resetUserAvatar(sessionId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_reset_user_avatar(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt32.lower(sessionId),uniffiCallStatus
+    )
+})
+}
+
+    /**
+     * Remove another user's comment (needs "Reset user content" on the
+     * root channel).
+     */
+open func resetUserComment(sessionId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_reset_user_comment(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt32.lower(sessionId),uniffiCallStatus
+    )
+})
+}
+
 open func sendChatMessage(channelId: UInt32, message: String)  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_send_chat_message(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),
+        FfiConverterString.lower(message),uniffiCallStatus
+    )
+}
+}
+
+    /**
+     * Send one message to channels, to channels with everything below them
+     * (`tree_ids`) and to users.
+     */
+open func sendMessageTo(channelIds: [UInt32], treeIds: [UInt32], sessions: [UInt32], message: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_send_message_to(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceUInt32.lower(channelIds),
+        FfiConverterSequenceUInt32.lower(treeIds),
+        FfiConverterSequenceUInt32.lower(sessions),
         FfiConverterString.lower(message),uniffiCallStatus
     )
 }
@@ -1449,6 +1652,18 @@ open func sendUserMessage(sessionId: UInt32, message: String)  {try! rustCall() 
         FfiConverterString.lower(message),uniffiCallStatus
     )
 }
+}
+
+    /**
+     * The certificates the connected server presented, its own first.
+     */
+open func serverCertificates() -> [CertificateInfo]  {
+    return try!  FfiConverterSequenceTypeCertificateInfo.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_server_certificates(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
 
 open func setActiveVoiceTargetId(targetId: UInt8)  {try! rustCall() {
@@ -1469,44 +1684,39 @@ open func setAudioDiagnostics(enabled: Bool)  {try! rustCall() {
 }
 }
 
-open func setAvatar(texture: Data)  {try! rustCall() {
+open func setAvatar(texture: Data) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_avatar(
             self.uniffiCloneHandle(),
         FfiConverterData.lower(texture),uniffiCallStatus
     )
-}
-}
-
-open func setBanList(bans: [BanEntryInfo])  {try! rustCall() {
-        uniffiCallStatus in
-    uniffi_mumble_core_fn_method_mumbleclient_set_ban_list(
-            self.uniffiCloneHandle(),
-        FfiConverterSequenceTypeBanEntryInfo.lower(bans),uniffiCallStatus
-    )
-}
+})
 }
 
-open func setChannelAcl(acl: ChannelAcl)  {try! rustCall() {
+open func setChannelAcl(acl: ChannelAcl) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_channel_acl(
             self.uniffiCloneHandle(),
         FfiConverterTypeChannelAcl_lower(acl),uniffiCallStatus
     )
-}
+})
 }
 
-open func setChannelDescription(channelId: UInt32, description: String)  {try! rustCall() {
+open func setChannelDescription(channelId: UInt32, description: String) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_channel_description(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),
         FfiConverterString.lower(description),uniffiCallStatus
     )
-}
+})
 }
 
-open func setChannelLink(channelId: UInt32, otherId: UInt32, linked: Bool)  {try! rustCall() {
+open func setChannelLink(channelId: UInt32, otherId: UInt32, linked: Bool) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_channel_link(
             self.uniffiCloneHandle(),
@@ -1514,26 +1724,42 @@ open func setChannelLink(channelId: UInt32, otherId: UInt32, linked: Bool)  {try
         FfiConverterUInt32.lower(otherId),
         FfiConverterBool.lower(linked),uniffiCallStatus
     )
-}
+})
 }
 
-open func setChannelListening(channelId: UInt32, listening: Bool)  {try! rustCall() {
+open func setChannelListening(channelId: UInt32, listening: Bool) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_channel_listening(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(channelId),
         FfiConverterBool.lower(listening),uniffiCallStatus
     )
+})
+}
+
+    /**
+     * Volume factor of what is heard through the listener in `channel_id`
+     * (applied by the server).
+     */
+open func setChannelListeningVolume(channelId: UInt32, volume: Float)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_set_channel_listening_volume(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt32.lower(channelId),
+        FfiConverterFloat.lower(volume),uniffiCallStatus
+    )
 }
 }
 
-open func setComment(comment: String)  {try! rustCall() {
+open func setComment(comment: String) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_comment(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(comment),uniffiCallStatus
     )
-}
+})
 }
 
 open func setLoopbackMode(mode: UInt32)  {try! rustCall() {
@@ -1603,17 +1829,19 @@ open func setUserLocalVolume(sessionId: UInt32, volumeMultiplier: Float)  {try! 
 }
 }
 
-open func setUserPrioritySpeaker(sessionId: UInt32, priority: Bool)  {try! rustCall() {
+open func setUserPrioritySpeaker(sessionId: UInt32, priority: Bool) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_user_priority_speaker(
             self.uniffiCloneHandle(),
         FfiConverterUInt32.lower(sessionId),
         FfiConverterBool.lower(priority),uniffiCallStatus
     )
-}
+})
 }
 
-open func setUserServerMuteDeaf(sessionId: UInt32, mute: Bool, deaf: Bool)  {try! rustCall() {
+open func setUserServerMuteDeaf(sessionId: UInt32, mute: Bool, deaf: Bool) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_set_user_server_mute_deaf(
             self.uniffiCloneHandle(),
@@ -1621,7 +1849,7 @@ open func setUserServerMuteDeaf(sessionId: UInt32, mute: Bool, deaf: Bool)  {try
         FfiConverterBool.lower(mute),
         FfiConverterBool.lower(deaf),uniffiCallStatus
     )
-}
+})
 }
 
 open func setVoiceTarget(config: VoiceTargetConfig)  {try! rustCall() {
@@ -1633,16 +1861,21 @@ open func setVoiceTarget(config: VoiceTargetConfig)  {try! rustCall() {
 }
 }
 
-open func startRecording(path: String) -> Bool  {
-    return try!  FfiConverterBool.lift(try! rustCall() {
+    /**
+     * Record to a WAV file. `on_recording_finished` reports the result.
+     */
+open func startRecording(path: String)throws   {try rustCallWithError(FfiConverterTypeMumbleError_lift) {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_start_recording(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(path),uniffiCallStatus
     )
-})
+}
 }
 
+    /**
+     * Complete the recording in progress.
+     */
 open func stopRecording()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_stop_recording(
@@ -1651,12 +1884,45 @@ open func stopRecording()  {try! rustCall() {
 }
 }
 
+    /**
+     * Run a server action on a user, a channel or (neither) the server.
+     */
+open func triggerContextAction(action: String, sessionId: UInt32?, channelId: UInt32?) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_trigger_context_action(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(action),
+        FfiConverterOptionUInt32.lower(sessionId),
+        FfiConverterOptionUInt32.lower(channelId),uniffiCallStatus
+    )
+})
+}
+
 open func unloadPositionalPlugin()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_unload_positional_plugin(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+
+    /**
+     * Replace the server's ban list `base` (as received before) with `bans`.
+     * Mumble can only replace the whole list, so it is read again first:
+     * when somebody changed it meanwhile, nothing is written and the
+     * operation ends in `Conflict`. The current list is reported through
+     * `on_ban_list_updated` either way.
+     */
+open func updateBanList(base: [BanEntryInfo], bans: [BanEntryInfo])throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMumbleError_lift) {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_update_ban_list(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeBanEntryInfo.lower(base),
+        FfiConverterSequenceTypeBanEntryInfo.lower(bans),uniffiCallStatus
+    )
+})
 }
 
     /**
@@ -4125,6 +4391,84 @@ public func FfiConverterTypeAudioMetrics_lower(_ value: AudioMetrics) -> RustBuf
 }
 
 
+/**
+ * Outgoing voice settings in effect. They differ from the requested ones
+ * when the server limits bandwidth.
+ */
+public struct AudioQuality: Equatable, Hashable {
+    public var bitrate: UInt32
+    public var packetMs: UInt32
+    public var requestedBitrate: UInt32
+    public var requestedPacketMs: UInt32
+    /**
+     * False: even the smallest stream exceeds the server's limit, so the
+     * server will drop part of the voice.
+     */
+    public var withinServerLimit: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(bitrate: UInt32, packetMs: UInt32, requestedBitrate: UInt32, requestedPacketMs: UInt32,
+        /**
+         * False: even the smallest stream exceeds the server's limit, so the
+         * server will drop part of the voice.
+         */withinServerLimit: Bool) {
+        self.bitrate = bitrate
+        self.packetMs = packetMs
+        self.requestedBitrate = requestedBitrate
+        self.requestedPacketMs = requestedPacketMs
+        self.withinServerLimit = withinServerLimit
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AudioQuality: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAudioQuality: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AudioQuality {
+        return
+            try AudioQuality(
+                bitrate: FfiConverterUInt32.read(from: &buf),
+                packetMs: FfiConverterUInt32.read(from: &buf),
+                requestedBitrate: FfiConverterUInt32.read(from: &buf),
+                requestedPacketMs: FfiConverterUInt32.read(from: &buf),
+                withinServerLimit: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AudioQuality, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.bitrate, into: &buf)
+        FfiConverterUInt32.write(value.packetMs, into: &buf)
+        FfiConverterUInt32.write(value.requestedBitrate, into: &buf)
+        FfiConverterUInt32.write(value.requestedPacketMs, into: &buf)
+        FfiConverterBool.write(value.withinServerLimit, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAudioQuality_lift(_ buf: RustBuffer) throws -> AudioQuality {
+    return try FfiConverterTypeAudioQuality.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAudioQuality_lower(_ value: AudioQuality) -> RustBuffer {
+    return FfiConverterTypeAudioQuality.lower(value)
+}
+
+
 public struct BanEntryInfo: Equatable, Hashable {
     public var ip: String
     public var mask: UInt32
@@ -4196,6 +4540,147 @@ public func FfiConverterTypeBanEntryInfo_lift(_ buf: RustBuffer) throws -> BanEn
 #endif
 public func FfiConverterTypeBanEntryInfo_lower(_ value: BanEntryInfo) -> RustBuffer {
     return FfiConverterTypeBanEntryInfo.lower(value)
+}
+
+
+/**
+ * What a certificate says about itself. All text is untrusted.
+ */
+public struct CertificateInfo: Equatable, Hashable {
+    /**
+     * `CN=…, O=…`.
+     */
+    public var subject: String
+    public var subjectCommonName: String?
+    public var issuer: String
+    public var issuerCommonName: String?
+    /**
+     * Subject alternative name or `emailAddress`.
+     */
+    public var emails: [String]
+    public var dnsNames: [String]
+    /**
+     * Upper-case hex, colon separated.
+     */
+    public var serial: String
+    /**
+     * Seconds since the Unix epoch.
+     */
+    public var notBefore: Int64?
+    public var notAfter: Int64?
+    public var isCa: Bool
+    public var isSelfIssued: Bool
+    /**
+     * Lower-case hex (Mumble's certificate hash).
+     */
+    public var sha1: String
+    /**
+     * Upper-case hex, colon separated (as shown when trusting a server).
+     */
+    public var sha256: String
+    public var der: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * `CN=…, O=…`.
+         */subject: String, subjectCommonName: String?, issuer: String, issuerCommonName: String?,
+        /**
+         * Subject alternative name or `emailAddress`.
+         */emails: [String], dnsNames: [String],
+        /**
+         * Upper-case hex, colon separated.
+         */serial: String,
+        /**
+         * Seconds since the Unix epoch.
+         */notBefore: Int64?, notAfter: Int64?, isCa: Bool, isSelfIssued: Bool,
+        /**
+         * Lower-case hex (Mumble's certificate hash).
+         */sha1: String,
+        /**
+         * Upper-case hex, colon separated (as shown when trusting a server).
+         */sha256: String, der: Data) {
+        self.subject = subject
+        self.subjectCommonName = subjectCommonName
+        self.issuer = issuer
+        self.issuerCommonName = issuerCommonName
+        self.emails = emails
+        self.dnsNames = dnsNames
+        self.serial = serial
+        self.notBefore = notBefore
+        self.notAfter = notAfter
+        self.isCa = isCa
+        self.isSelfIssued = isSelfIssued
+        self.sha1 = sha1
+        self.sha256 = sha256
+        self.der = der
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CertificateInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCertificateInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CertificateInfo {
+        return
+            try CertificateInfo(
+                subject: FfiConverterString.read(from: &buf),
+                subjectCommonName: FfiConverterOptionString.read(from: &buf),
+                issuer: FfiConverterString.read(from: &buf),
+                issuerCommonName: FfiConverterOptionString.read(from: &buf),
+                emails: FfiConverterSequenceString.read(from: &buf),
+                dnsNames: FfiConverterSequenceString.read(from: &buf),
+                serial: FfiConverterString.read(from: &buf),
+                notBefore: FfiConverterOptionInt64.read(from: &buf),
+                notAfter: FfiConverterOptionInt64.read(from: &buf),
+                isCa: FfiConverterBool.read(from: &buf),
+                isSelfIssued: FfiConverterBool.read(from: &buf),
+                sha1: FfiConverterString.read(from: &buf),
+                sha256: FfiConverterString.read(from: &buf),
+                der: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CertificateInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.subject, into: &buf)
+        FfiConverterOptionString.write(value.subjectCommonName, into: &buf)
+        FfiConverterString.write(value.issuer, into: &buf)
+        FfiConverterOptionString.write(value.issuerCommonName, into: &buf)
+        FfiConverterSequenceString.write(value.emails, into: &buf)
+        FfiConverterSequenceString.write(value.dnsNames, into: &buf)
+        FfiConverterString.write(value.serial, into: &buf)
+        FfiConverterOptionInt64.write(value.notBefore, into: &buf)
+        FfiConverterOptionInt64.write(value.notAfter, into: &buf)
+        FfiConverterBool.write(value.isCa, into: &buf)
+        FfiConverterBool.write(value.isSelfIssued, into: &buf)
+        FfiConverterString.write(value.sha1, into: &buf)
+        FfiConverterString.write(value.sha256, into: &buf)
+        FfiConverterData.write(value.der, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCertificateInfo_lift(_ buf: RustBuffer) throws -> CertificateInfo {
+    return try FfiConverterTypeCertificateInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCertificateInfo_lower(_ value: CertificateInfo) -> RustBuffer {
+    return FfiConverterTypeCertificateInfo.lower(value)
 }
 
 
@@ -4583,16 +5068,56 @@ public struct ChatMessage: Equatable, Hashable {
     public var recipientSession: UInt32?
     public var htmlBody: String
     public var timestamp: UInt64
+    /**
+     * Every channel the message was sent to.
+     */
+    public var channelIds: [UInt32]
+    /**
+     * Channels it was sent to together with their subchannels.
+     */
+    public var treeIds: [UInt32]
+    /**
+     * Users it was sent to directly.
+     */
+    public var recipientSessions: [UInt32]
+    /**
+     * Sent to users only, not to a channel.
+     */
+    public var isPrivate: Bool
+    /**
+     * Written by the server itself (no sender).
+     */
+    public var fromServer: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(senderSession: UInt32, senderName: String, channelId: UInt32?, recipientSession: UInt32?, htmlBody: String, timestamp: UInt64) {
+    public init(senderSession: UInt32, senderName: String, channelId: UInt32?, recipientSession: UInt32?, htmlBody: String, timestamp: UInt64,
+        /**
+         * Every channel the message was sent to.
+         */channelIds: [UInt32],
+        /**
+         * Channels it was sent to together with their subchannels.
+         */treeIds: [UInt32],
+        /**
+         * Users it was sent to directly.
+         */recipientSessions: [UInt32],
+        /**
+         * Sent to users only, not to a channel.
+         */isPrivate: Bool,
+        /**
+         * Written by the server itself (no sender).
+         */fromServer: Bool) {
         self.senderSession = senderSession
         self.senderName = senderName
         self.channelId = channelId
         self.recipientSession = recipientSession
         self.htmlBody = htmlBody
         self.timestamp = timestamp
+        self.channelIds = channelIds
+        self.treeIds = treeIds
+        self.recipientSessions = recipientSessions
+        self.isPrivate = isPrivate
+        self.fromServer = fromServer
     }
 
 
@@ -4616,7 +5141,12 @@ public struct FfiConverterTypeChatMessage: FfiConverterRustBuffer {
                 channelId: FfiConverterOptionUInt32.read(from: &buf),
                 recipientSession: FfiConverterOptionUInt32.read(from: &buf),
                 htmlBody: FfiConverterString.read(from: &buf),
-                timestamp: FfiConverterUInt64.read(from: &buf)
+                timestamp: FfiConverterUInt64.read(from: &buf),
+                channelIds: FfiConverterSequenceUInt32.read(from: &buf),
+                treeIds: FfiConverterSequenceUInt32.read(from: &buf),
+                recipientSessions: FfiConverterSequenceUInt32.read(from: &buf),
+                isPrivate: FfiConverterBool.read(from: &buf),
+                fromServer: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -4627,6 +5157,11 @@ public struct FfiConverterTypeChatMessage: FfiConverterRustBuffer {
         FfiConverterOptionUInt32.write(value.recipientSession, into: &buf)
         FfiConverterString.write(value.htmlBody, into: &buf)
         FfiConverterUInt64.write(value.timestamp, into: &buf)
+        FfiConverterSequenceUInt32.write(value.channelIds, into: &buf)
+        FfiConverterSequenceUInt32.write(value.treeIds, into: &buf)
+        FfiConverterSequenceUInt32.write(value.recipientSessions, into: &buf)
+        FfiConverterBool.write(value.isPrivate, into: &buf)
+        FfiConverterBool.write(value.fromServer, into: &buf)
     }
 }
 
@@ -4697,6 +5232,349 @@ public func FfiConverterTypeClientIdentity_lift(_ buf: RustBuffer) throws -> Cli
 #endif
 public func FfiConverterTypeClientIdentity_lower(_ value: ClientIdentity) -> RustBuffer {
     return FfiConverterTypeClientIdentity.lower(value)
+}
+
+
+/**
+ * An action the server offers in its menus (`ContextActionModify`).
+ */
+public struct ContextActionInfo: Equatable, Hashable {
+    public var action: String
+    /**
+     * Untrusted text from the server.
+     */
+    public var title: String
+    public var forServer: Bool
+    public var forChannel: Bool
+    public var forUser: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(action: String,
+        /**
+         * Untrusted text from the server.
+         */title: String, forServer: Bool, forChannel: Bool, forUser: Bool) {
+        self.action = action
+        self.title = title
+        self.forServer = forServer
+        self.forChannel = forChannel
+        self.forUser = forUser
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ContextActionInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeContextActionInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ContextActionInfo {
+        return
+            try ContextActionInfo(
+                action: FfiConverterString.read(from: &buf),
+                title: FfiConverterString.read(from: &buf),
+                forServer: FfiConverterBool.read(from: &buf),
+                forChannel: FfiConverterBool.read(from: &buf),
+                forUser: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ContextActionInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.action, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterBool.write(value.forServer, into: &buf)
+        FfiConverterBool.write(value.forChannel, into: &buf)
+        FfiConverterBool.write(value.forUser, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeContextActionInfo_lift(_ buf: RustBuffer) throws -> ContextActionInfo {
+    return try FfiConverterTypeContextActionInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeContextActionInfo_lower(_ value: ContextActionInfo) -> RustBuffer {
+    return FfiConverterTypeContextActionInfo.lower(value)
+}
+
+
+public struct Denial: Equatable, Hashable {
+    public var kind: DenialKind
+    /**
+     * Mumble permission bit(s) that were missing.
+     */
+    public var permission: UInt32?
+    public var channelId: UInt32?
+    public var channelName: String?
+    /**
+     * The user lacking the permission.
+     */
+    public var user: EventUser?
+    /**
+     * The rejected name.
+     */
+    public var name: String?
+    public var reason: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: DenialKind,
+        /**
+         * Mumble permission bit(s) that were missing.
+         */permission: UInt32?, channelId: UInt32?, channelName: String?,
+        /**
+         * The user lacking the permission.
+         */user: EventUser?,
+        /**
+         * The rejected name.
+         */name: String?, reason: String?) {
+        self.kind = kind
+        self.permission = permission
+        self.channelId = channelId
+        self.channelName = channelName
+        self.user = user
+        self.name = name
+        self.reason = reason
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Denial: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDenial: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Denial {
+        return
+            try Denial(
+                kind: FfiConverterTypeDenialKind.read(from: &buf),
+                permission: FfiConverterOptionUInt32.read(from: &buf),
+                channelId: FfiConverterOptionUInt32.read(from: &buf),
+                channelName: FfiConverterOptionString.read(from: &buf),
+                user: FfiConverterOptionTypeEventUser.read(from: &buf),
+                name: FfiConverterOptionString.read(from: &buf),
+                reason: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Denial, into buf: inout [UInt8]) {
+        FfiConverterTypeDenialKind.write(value.kind, into: &buf)
+        FfiConverterOptionUInt32.write(value.permission, into: &buf)
+        FfiConverterOptionUInt32.write(value.channelId, into: &buf)
+        FfiConverterOptionString.write(value.channelName, into: &buf)
+        FfiConverterOptionTypeEventUser.write(value.user, into: &buf)
+        FfiConverterOptionString.write(value.name, into: &buf)
+        FfiConverterOptionString.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDenial_lift(_ buf: RustBuffer) throws -> Denial {
+    return try FfiConverterTypeDenial.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDenial_lower(_ value: Denial) -> RustBuffer {
+    return FfiConverterTypeDenial.lower(value)
+}
+
+
+public struct EventUser: Equatable, Hashable {
+    public var sessionId: UInt32
+    public var name: String
+    public var isSelf: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sessionId: UInt32, name: String, isSelf: Bool) {
+        self.sessionId = sessionId
+        self.name = name
+        self.isSelf = isSelf
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EventUser: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEventUser: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EventUser {
+        return
+            try EventUser(
+                sessionId: FfiConverterUInt32.read(from: &buf),
+                name: FfiConverterString.read(from: &buf),
+                isSelf: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EventUser, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.sessionId, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterBool.write(value.isSelf, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventUser_lift(_ buf: RustBuffer) throws -> EventUser {
+    return try FfiConverterTypeEventUser.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventUser_lower(_ value: EventUser) -> RustBuffer {
+    return FfiConverterTypeEventUser.lower(value)
+}
+
+
+/**
+ * Volume factor of one channel listener.
+ */
+public struct ListenerVolume: Equatable, Hashable {
+    public var channelId: UInt32
+    public var volume: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(channelId: UInt32, volume: Float) {
+        self.channelId = channelId
+        self.volume = volume
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ListenerVolume: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeListenerVolume: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ListenerVolume {
+        return
+            try ListenerVolume(
+                channelId: FfiConverterUInt32.read(from: &buf),
+                volume: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ListenerVolume, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.channelId, into: &buf)
+        FfiConverterFloat.write(value.volume, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListenerVolume_lift(_ buf: RustBuffer) throws -> ListenerVolume {
+    return try FfiConverterTypeListenerVolume.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListenerVolume_lower(_ value: ListenerVolume) -> RustBuffer {
+    return FfiConverterTypeListenerVolume.lower(value)
+}
+
+
+/**
+ * Outcome of a request that returned an operation id.
+ */
+public struct OperationResult: Equatable, Hashable {
+    public var id: UInt64
+    public var status: OperationStatus
+    public var denial: Denial?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: UInt64, status: OperationStatus, denial: Denial?) {
+        self.id = id
+        self.status = status
+        self.denial = denial
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension OperationResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOperationResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OperationResult {
+        return
+            try OperationResult(
+                id: FfiConverterUInt64.read(from: &buf),
+                status: FfiConverterTypeOperationStatus.read(from: &buf),
+                denial: FfiConverterOptionTypeDenial.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OperationResult, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.id, into: &buf)
+        FfiConverterTypeOperationStatus.write(value.status, into: &buf)
+        FfiConverterOptionTypeDenial.write(value.denial, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOperationResult_lift(_ buf: RustBuffer) throws -> OperationResult {
+    return try FfiConverterTypeOperationResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOperationResult_lower(_ value: OperationResult) -> RustBuffer {
+    return FfiConverterTypeOperationResult.lower(value)
 }
 
 
@@ -5046,6 +5924,159 @@ public func FfiConverterTypePluginUpdate_lower(_ value: PluginUpdate) -> RustBuf
 }
 
 
+/**
+ * The proxy resolves the server's name, and voice is tunneled through TCP
+ * (as in Mumble): neither kind carries the encrypted UDP stream.
+ */
+public struct ProxyConfig: Equatable, Hashable {
+    public var kind: ProxyKind
+    public var host: String
+    public var port: UInt16
+    public var username: String
+    public var password: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: ProxyKind, host: String, port: UInt16, username: String, password: String) {
+        self.kind = kind
+        self.host = host
+        self.port = port
+        self.username = username
+        self.password = password
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProxyConfig: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProxyConfig: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProxyConfig {
+        return
+            try ProxyConfig(
+                kind: FfiConverterTypeProxyKind.read(from: &buf),
+                host: FfiConverterString.read(from: &buf),
+                port: FfiConverterUInt16.read(from: &buf),
+                username: FfiConverterString.read(from: &buf),
+                password: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProxyConfig, into buf: inout [UInt8]) {
+        FfiConverterTypeProxyKind.write(value.kind, into: &buf)
+        FfiConverterString.write(value.host, into: &buf)
+        FfiConverterUInt16.write(value.port, into: &buf)
+        FfiConverterString.write(value.username, into: &buf)
+        FfiConverterString.write(value.password, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProxyConfig_lift(_ buf: RustBuffer) throws -> ProxyConfig {
+    return try FfiConverterTypeProxyConfig.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProxyConfig_lower(_ value: ProxyConfig) -> RustBuffer {
+    return FfiConverterTypeProxyConfig.lower(value)
+}
+
+
+/**
+ * How a recording ended.
+ */
+public struct RecordingResult: Equatable, Hashable {
+    public var path: String
+    /**
+     * Recorded length in 48 kHz frames.
+     */
+    public var frames: UInt64
+    /**
+     * Frames replaced by silence because the disk was too slow.
+     */
+    public var droppedFrames: UInt64
+    /**
+     * Why the recording ended early; the file holds what was written.
+     */
+    public var error: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String,
+        /**
+         * Recorded length in 48 kHz frames.
+         */frames: UInt64,
+        /**
+         * Frames replaced by silence because the disk was too slow.
+         */droppedFrames: UInt64,
+        /**
+         * Why the recording ended early; the file holds what was written.
+         */error: String?) {
+        self.path = path
+        self.frames = frames
+        self.droppedFrames = droppedFrames
+        self.error = error
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension RecordingResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRecordingResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecordingResult {
+        return
+            try RecordingResult(
+                path: FfiConverterString.read(from: &buf),
+                frames: FfiConverterUInt64.read(from: &buf),
+                droppedFrames: FfiConverterUInt64.read(from: &buf),
+                error: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RecordingResult, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterUInt64.write(value.frames, into: &buf)
+        FfiConverterUInt64.write(value.droppedFrames, into: &buf)
+        FfiConverterOptionString.write(value.error, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingResult_lift(_ buf: RustBuffer) throws -> RecordingResult {
+    return try FfiConverterTypeRecordingResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingResult_lower(_ value: RecordingResult) -> RustBuffer {
+    return FfiConverterTypeRecordingResult.lower(value)
+}
+
+
 public struct RegisteredUser: Equatable, Hashable {
     public var userId: UInt32
     public var name: String
@@ -5166,6 +6197,124 @@ public func FfiConverterTypeResolvedEndpoint_lower(_ value: ResolvedEndpoint) ->
 }
 
 
+/**
+ * A registered user found by `query_users`.
+ */
+public struct ResolvedUser: Equatable, Hashable {
+    public var userId: UInt32
+    public var name: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(userId: UInt32, name: String) {
+        self.userId = userId
+        self.name = name
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ResolvedUser: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeResolvedUser: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ResolvedUser {
+        return
+            try ResolvedUser(
+                userId: FfiConverterUInt32.read(from: &buf),
+                name: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ResolvedUser, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.userId, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeResolvedUser_lift(_ buf: RustBuffer) throws -> ResolvedUser {
+    return try FfiConverterTypeResolvedUser.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeResolvedUser_lower(_ value: ResolvedUser) -> RustBuffer {
+    return FfiConverterTypeResolvedUser.lower(value)
+}
+
+
+/**
+ * Packet statistics of the last `window_seconds` (Mumble 1.6).
+ */
+public struct RollingStats: Equatable, Hashable {
+    public var windowSeconds: UInt32?
+    public var fromClient: PacketStats?
+    public var fromServer: PacketStats?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(windowSeconds: UInt32?, fromClient: PacketStats?, fromServer: PacketStats?) {
+        self.windowSeconds = windowSeconds
+        self.fromClient = fromClient
+        self.fromServer = fromServer
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension RollingStats: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRollingStats: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RollingStats {
+        return
+            try RollingStats(
+                windowSeconds: FfiConverterOptionUInt32.read(from: &buf),
+                fromClient: FfiConverterOptionTypePacketStats.read(from: &buf),
+                fromServer: FfiConverterOptionTypePacketStats.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RollingStats, into buf: inout [UInt8]) {
+        FfiConverterOptionUInt32.write(value.windowSeconds, into: &buf)
+        FfiConverterOptionTypePacketStats.write(value.fromClient, into: &buf)
+        FfiConverterOptionTypePacketStats.write(value.fromServer, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRollingStats_lift(_ buf: RustBuffer) throws -> RollingStats {
+    return try FfiConverterTypeRollingStats.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRollingStats_lower(_ value: RollingStats) -> RustBuffer {
+    return FfiConverterTypeRollingStats.lower(value)
+}
+
+
 public struct ServerConnectionInfo: Equatable, Hashable {
     public var serverVersion: String
     public var serverOs: String
@@ -5197,6 +6346,20 @@ public struct ServerConnectionInfo: Equatable, Hashable {
      * Server policy: false when the server forbids clients from recording.
      */
     public var recordingAllowed: Bool
+    /**
+     * Longest text message in UTF-16 units (0: unlimited or not known yet).
+     */
+    public var maxMessageLength: UInt32
+    /**
+     * Longest message including images.
+     */
+    public var maxImageMessageLength: UInt32
+    public var allowHtml: Bool?
+    /**
+     * The server can ban only the certificate or only the address
+     * (Mumble 1.6).
+     */
+    public var selectiveBans: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -5209,7 +6372,17 @@ public struct ServerConnectionInfo: Equatable, Hashable {
          */localGoodPackets: UInt32, localLatePackets: UInt32, localLostPackets: UInt32, localResyncPackets: UInt32, udpPacketsSent: UInt32, tcpPacketsSent: UInt32,
         /**
          * Server policy: false when the server forbids clients from recording.
-         */recordingAllowed: Bool) {
+         */recordingAllowed: Bool,
+        /**
+         * Longest text message in UTF-16 units (0: unlimited or not known yet).
+         */maxMessageLength: UInt32,
+        /**
+         * Longest message including images.
+         */maxImageMessageLength: UInt32, allowHtml: Bool?,
+        /**
+         * The server can ban only the certificate or only the address
+         * (Mumble 1.6).
+         */selectiveBans: Bool) {
         self.serverVersion = serverVersion
         self.serverOs = serverOs
         self.serverOsVersion = serverOsVersion
@@ -5231,6 +6404,10 @@ public struct ServerConnectionInfo: Equatable, Hashable {
         self.udpPacketsSent = udpPacketsSent
         self.tcpPacketsSent = tcpPacketsSent
         self.recordingAllowed = recordingAllowed
+        self.maxMessageLength = maxMessageLength
+        self.maxImageMessageLength = maxImageMessageLength
+        self.allowHtml = allowHtml
+        self.selectiveBans = selectiveBans
     }
 
 
@@ -5269,7 +6446,11 @@ public struct FfiConverterTypeServerConnectionInfo: FfiConverterRustBuffer {
                 localResyncPackets: FfiConverterUInt32.read(from: &buf),
                 udpPacketsSent: FfiConverterUInt32.read(from: &buf),
                 tcpPacketsSent: FfiConverterUInt32.read(from: &buf),
-                recordingAllowed: FfiConverterBool.read(from: &buf)
+                recordingAllowed: FfiConverterBool.read(from: &buf),
+                maxMessageLength: FfiConverterUInt32.read(from: &buf),
+                maxImageMessageLength: FfiConverterUInt32.read(from: &buf),
+                allowHtml: FfiConverterOptionBool.read(from: &buf),
+                selectiveBans: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -5295,6 +6476,10 @@ public struct FfiConverterTypeServerConnectionInfo: FfiConverterRustBuffer {
         FfiConverterUInt32.write(value.udpPacketsSent, into: &buf)
         FfiConverterUInt32.write(value.tcpPacketsSent, into: &buf)
         FfiConverterBool.write(value.recordingAllowed, into: &buf)
+        FfiConverterUInt32.write(value.maxMessageLength, into: &buf)
+        FfiConverterUInt32.write(value.maxImageMessageLength, into: &buf)
+        FfiConverterOptionBool.write(value.allowHtml, into: &buf)
+        FfiConverterBool.write(value.selectiveBans, into: &buf)
     }
 }
 
@@ -5314,21 +6499,143 @@ public func FfiConverterTypeServerConnectionInfo_lower(_ value: ServerConnection
 }
 
 
+public struct ServerEvent: Equatable, Hashable {
+    public var kind: ServerEventKind
+    /**
+     * Who did it (absent: the server or unknown).
+     */
+    public var actor: EventUser?
+    /**
+     * Who it happened to.
+     */
+    public var target: EventUser?
+    public var channelId: UInt32?
+    public var channelName: String?
+    public var previousName: String?
+    public var proximity: EventProximity
+    public var enabled: Bool?
+    /**
+     * Reason or other text from the server; untrusted.
+     */
+    public var text: String?
+    public var denial: Denial?
+    /**
+     * Milliseconds since the Unix epoch.
+     */
+    public var timestamp: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: ServerEventKind,
+        /**
+         * Who did it (absent: the server or unknown).
+         */actor: EventUser?,
+        /**
+         * Who it happened to.
+         */target: EventUser?, channelId: UInt32?, channelName: String?, previousName: String?, proximity: EventProximity, enabled: Bool?,
+        /**
+         * Reason or other text from the server; untrusted.
+         */text: String?, denial: Denial?,
+        /**
+         * Milliseconds since the Unix epoch.
+         */timestamp: UInt64) {
+        self.kind = kind
+        self.actor = actor
+        self.target = target
+        self.channelId = channelId
+        self.channelName = channelName
+        self.previousName = previousName
+        self.proximity = proximity
+        self.enabled = enabled
+        self.text = text
+        self.denial = denial
+        self.timestamp = timestamp
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ServerEvent: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerEvent: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerEvent {
+        return
+            try ServerEvent(
+                kind: FfiConverterTypeServerEventKind.read(from: &buf),
+                actor: FfiConverterOptionTypeEventUser.read(from: &buf),
+                target: FfiConverterOptionTypeEventUser.read(from: &buf),
+                channelId: FfiConverterOptionUInt32.read(from: &buf),
+                channelName: FfiConverterOptionString.read(from: &buf),
+                previousName: FfiConverterOptionString.read(from: &buf),
+                proximity: FfiConverterTypeEventProximity.read(from: &buf),
+                enabled: FfiConverterOptionBool.read(from: &buf),
+                text: FfiConverterOptionString.read(from: &buf),
+                denial: FfiConverterOptionTypeDenial.read(from: &buf),
+                timestamp: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ServerEvent, into buf: inout [UInt8]) {
+        FfiConverterTypeServerEventKind.write(value.kind, into: &buf)
+        FfiConverterOptionTypeEventUser.write(value.actor, into: &buf)
+        FfiConverterOptionTypeEventUser.write(value.target, into: &buf)
+        FfiConverterOptionUInt32.write(value.channelId, into: &buf)
+        FfiConverterOptionString.write(value.channelName, into: &buf)
+        FfiConverterOptionString.write(value.previousName, into: &buf)
+        FfiConverterTypeEventProximity.write(value.proximity, into: &buf)
+        FfiConverterOptionBool.write(value.enabled, into: &buf)
+        FfiConverterOptionString.write(value.text, into: &buf)
+        FfiConverterOptionTypeDenial.write(value.denial, into: &buf)
+        FfiConverterUInt64.write(value.timestamp, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerEvent_lift(_ buf: RustBuffer) throws -> ServerEvent {
+    return try FfiConverterTypeServerEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerEvent_lower(_ value: ServerEvent) -> RustBuffer {
+    return FfiConverterTypeServerEvent.lower(value)
+}
+
+
 public struct ServerIdentityChallenge: Equatable, Hashable {
     public var host: String
     public var port: UInt16
     public var fingerprint: String
     public var previousFingerprint: String?
     public var reason: String
+    /**
+     * What the server presented, its own certificate first.
+     */
+    public var chain: [CertificateInfo]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(host: String, port: UInt16, fingerprint: String, previousFingerprint: String?, reason: String) {
+    public init(host: String, port: UInt16, fingerprint: String, previousFingerprint: String?, reason: String,
+        /**
+         * What the server presented, its own certificate first.
+         */chain: [CertificateInfo]) {
         self.host = host
         self.port = port
         self.fingerprint = fingerprint
         self.previousFingerprint = previousFingerprint
         self.reason = reason
+        self.chain = chain
     }
 
 
@@ -5351,7 +6658,8 @@ public struct FfiConverterTypeServerIdentityChallenge: FfiConverterRustBuffer {
                 port: FfiConverterUInt16.read(from: &buf),
                 fingerprint: FfiConverterString.read(from: &buf),
                 previousFingerprint: FfiConverterOptionString.read(from: &buf),
-                reason: FfiConverterString.read(from: &buf)
+                reason: FfiConverterString.read(from: &buf),
+                chain: FfiConverterSequenceTypeCertificateInfo.read(from: &buf)
         )
     }
 
@@ -5361,6 +6669,7 @@ public struct FfiConverterTypeServerIdentityChallenge: FfiConverterRustBuffer {
         FfiConverterString.write(value.fingerprint, into: &buf)
         FfiConverterOptionString.write(value.previousFingerprint, into: &buf)
         FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterSequenceTypeCertificateInfo.write(value.chain, into: &buf)
     }
 }
 
@@ -5525,6 +6834,11 @@ public struct UserInfo: Equatable, Hashable {
      */
     public var textureHash: String?
     public var listeningChannels: [UInt32]
+    /**
+     * Volume of the channels listened to, where it is not 1 (known only for
+     * the local user).
+     */
+    public var listeningVolumes: [ListenerVolume]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -5536,7 +6850,11 @@ public struct UserInfo: Equatable, Hashable {
         /**
          * SHA-1 (lower-case hex) of the user's avatar, `None` without one. The
          * bytes are fetched on demand with `MumbleClient::user_texture`.
-         */textureHash: String?, listeningChannels: [UInt32]) {
+         */textureHash: String?, listeningChannels: [UInt32],
+        /**
+         * Volume of the channels listened to, where it is not 1 (known only for
+         * the local user).
+         */listeningVolumes: [ListenerVolume]) {
         self.sessionId = sessionId
         self.channelId = channelId
         self.name = name
@@ -5554,6 +6872,7 @@ public struct UserInfo: Equatable, Hashable {
         self.certHash = certHash
         self.textureHash = textureHash
         self.listeningChannels = listeningChannels
+        self.listeningVolumes = listeningVolumes
     }
 
 
@@ -5588,7 +6907,8 @@ public struct FfiConverterTypeUserInfo: FfiConverterRustBuffer {
                 talkingState: FfiConverterTypeTalkingState.read(from: &buf),
                 certHash: FfiConverterOptionString.read(from: &buf),
                 textureHash: FfiConverterOptionString.read(from: &buf),
-                listeningChannels: FfiConverterSequenceUInt32.read(from: &buf)
+                listeningChannels: FfiConverterSequenceUInt32.read(from: &buf),
+                listeningVolumes: FfiConverterSequenceTypeListenerVolume.read(from: &buf)
         )
     }
 
@@ -5610,6 +6930,7 @@ public struct FfiConverterTypeUserInfo: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.certHash, into: &buf)
         FfiConverterOptionString.write(value.textureHash, into: &buf)
         FfiConverterSequenceUInt32.write(value.listeningChannels, into: &buf)
+        FfiConverterSequenceTypeListenerVolume.write(value.listeningVolumes, into: &buf)
     }
 }
 
@@ -5629,57 +6950,88 @@ public func FfiConverterTypeUserInfo_lower(_ value: UserInfo) -> RustBuffer {
 }
 
 
+/**
+ * `None`: the server did not tell, usually because the user may not see it.
+ */
 public struct UserStatsInfo: Equatable, Hashable {
     public var sessionId: UInt32
     public var userName: String
-    public var versionV: String
-    public var versionOs: String
-    public var versionOsVersion: String
-    public var versionRelease: String
-    public var ipAddress: String
-    public var certificateName: String
-    public var certificateDetails: String
-    public var certificateDer: Data?
+    public var version: String?
+    public var release: String?
+    public var os: String?
+    public var osVersion: String?
+    public var ipAddress: String?
+    /**
+     * The user's certificate first, then its issuers.
+     */
+    public var certificates: [CertificateInfo]
+    /**
+     * Issued by an authority the server trusts.
+     */
     public var strongCertificate: Bool
-    public var opusSupported: Bool
-    public var tcpPingAvg: Float
-    public var tcpPingVar: Float
-    public var udpPingAvg: Float
-    public var udpPingVar: Float
-    public var tcpPackets: UInt32
-    public var udpPackets: UInt32
-    public var fromClient: PacketStats
-    public var fromServer: PacketStats
-    public var bandwidth: UInt32
-    public var onlinesecs: UInt32
-    public var idlesecs: UInt32
+    public var opusSupported: Bool?
+    public var tcpPingAvgMs: Float?
+    /**
+     * Standard deviation.
+     */
+    public var tcpPingDevMs: Float?
+    public var udpPingAvgMs: Float?
+    public var udpPingDevMs: Float?
+    public var tcpPackets: UInt32?
+    public var udpPackets: UInt32?
+    /**
+     * What the server received from the user.
+     */
+    public var fromClient: PacketStats?
+    /**
+     * What the user received from the server.
+     */
+    public var fromServer: PacketStats?
+    public var rolling: RollingStats?
+    public var bandwidthKbps: Float?
+    public var onlineSeconds: UInt32?
+    public var idleSeconds: UInt32?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(sessionId: UInt32, userName: String, versionV: String, versionOs: String, versionOsVersion: String, versionRelease: String, ipAddress: String, certificateName: String, certificateDetails: String, certificateDer: Data?, strongCertificate: Bool, opusSupported: Bool, tcpPingAvg: Float, tcpPingVar: Float, udpPingAvg: Float, udpPingVar: Float, tcpPackets: UInt32, udpPackets: UInt32, fromClient: PacketStats, fromServer: PacketStats, bandwidth: UInt32, onlinesecs: UInt32, idlesecs: UInt32) {
+    public init(sessionId: UInt32, userName: String, version: String?, release: String?, os: String?, osVersion: String?, ipAddress: String?,
+        /**
+         * The user's certificate first, then its issuers.
+         */certificates: [CertificateInfo],
+        /**
+         * Issued by an authority the server trusts.
+         */strongCertificate: Bool, opusSupported: Bool?, tcpPingAvgMs: Float?,
+        /**
+         * Standard deviation.
+         */tcpPingDevMs: Float?, udpPingAvgMs: Float?, udpPingDevMs: Float?, tcpPackets: UInt32?, udpPackets: UInt32?,
+        /**
+         * What the server received from the user.
+         */fromClient: PacketStats?,
+        /**
+         * What the user received from the server.
+         */fromServer: PacketStats?, rolling: RollingStats?, bandwidthKbps: Float?, onlineSeconds: UInt32?, idleSeconds: UInt32?) {
         self.sessionId = sessionId
         self.userName = userName
-        self.versionV = versionV
-        self.versionOs = versionOs
-        self.versionOsVersion = versionOsVersion
-        self.versionRelease = versionRelease
+        self.version = version
+        self.release = release
+        self.os = os
+        self.osVersion = osVersion
         self.ipAddress = ipAddress
-        self.certificateName = certificateName
-        self.certificateDetails = certificateDetails
-        self.certificateDer = certificateDer
+        self.certificates = certificates
         self.strongCertificate = strongCertificate
         self.opusSupported = opusSupported
-        self.tcpPingAvg = tcpPingAvg
-        self.tcpPingVar = tcpPingVar
-        self.udpPingAvg = udpPingAvg
-        self.udpPingVar = udpPingVar
+        self.tcpPingAvgMs = tcpPingAvgMs
+        self.tcpPingDevMs = tcpPingDevMs
+        self.udpPingAvgMs = udpPingAvgMs
+        self.udpPingDevMs = udpPingDevMs
         self.tcpPackets = tcpPackets
         self.udpPackets = udpPackets
         self.fromClient = fromClient
         self.fromServer = fromServer
-        self.bandwidth = bandwidth
-        self.onlinesecs = onlinesecs
-        self.idlesecs = idlesecs
+        self.rolling = rolling
+        self.bandwidthKbps = bandwidthKbps
+        self.onlineSeconds = onlineSeconds
+        self.idleSeconds = idleSeconds
     }
 
 
@@ -5700,54 +7052,52 @@ public struct FfiConverterTypeUserStatsInfo: FfiConverterRustBuffer {
             try UserStatsInfo(
                 sessionId: FfiConverterUInt32.read(from: &buf),
                 userName: FfiConverterString.read(from: &buf),
-                versionV: FfiConverterString.read(from: &buf),
-                versionOs: FfiConverterString.read(from: &buf),
-                versionOsVersion: FfiConverterString.read(from: &buf),
-                versionRelease: FfiConverterString.read(from: &buf),
-                ipAddress: FfiConverterString.read(from: &buf),
-                certificateName: FfiConverterString.read(from: &buf),
-                certificateDetails: FfiConverterString.read(from: &buf),
-                certificateDer: FfiConverterOptionData.read(from: &buf),
+                version: FfiConverterOptionString.read(from: &buf),
+                release: FfiConverterOptionString.read(from: &buf),
+                os: FfiConverterOptionString.read(from: &buf),
+                osVersion: FfiConverterOptionString.read(from: &buf),
+                ipAddress: FfiConverterOptionString.read(from: &buf),
+                certificates: FfiConverterSequenceTypeCertificateInfo.read(from: &buf),
                 strongCertificate: FfiConverterBool.read(from: &buf),
-                opusSupported: FfiConverterBool.read(from: &buf),
-                tcpPingAvg: FfiConverterFloat.read(from: &buf),
-                tcpPingVar: FfiConverterFloat.read(from: &buf),
-                udpPingAvg: FfiConverterFloat.read(from: &buf),
-                udpPingVar: FfiConverterFloat.read(from: &buf),
-                tcpPackets: FfiConverterUInt32.read(from: &buf),
-                udpPackets: FfiConverterUInt32.read(from: &buf),
-                fromClient: FfiConverterTypePacketStats.read(from: &buf),
-                fromServer: FfiConverterTypePacketStats.read(from: &buf),
-                bandwidth: FfiConverterUInt32.read(from: &buf),
-                onlinesecs: FfiConverterUInt32.read(from: &buf),
-                idlesecs: FfiConverterUInt32.read(from: &buf)
+                opusSupported: FfiConverterOptionBool.read(from: &buf),
+                tcpPingAvgMs: FfiConverterOptionFloat.read(from: &buf),
+                tcpPingDevMs: FfiConverterOptionFloat.read(from: &buf),
+                udpPingAvgMs: FfiConverterOptionFloat.read(from: &buf),
+                udpPingDevMs: FfiConverterOptionFloat.read(from: &buf),
+                tcpPackets: FfiConverterOptionUInt32.read(from: &buf),
+                udpPackets: FfiConverterOptionUInt32.read(from: &buf),
+                fromClient: FfiConverterOptionTypePacketStats.read(from: &buf),
+                fromServer: FfiConverterOptionTypePacketStats.read(from: &buf),
+                rolling: FfiConverterOptionTypeRollingStats.read(from: &buf),
+                bandwidthKbps: FfiConverterOptionFloat.read(from: &buf),
+                onlineSeconds: FfiConverterOptionUInt32.read(from: &buf),
+                idleSeconds: FfiConverterOptionUInt32.read(from: &buf)
         )
     }
 
     public static func write(_ value: UserStatsInfo, into buf: inout [UInt8]) {
         FfiConverterUInt32.write(value.sessionId, into: &buf)
         FfiConverterString.write(value.userName, into: &buf)
-        FfiConverterString.write(value.versionV, into: &buf)
-        FfiConverterString.write(value.versionOs, into: &buf)
-        FfiConverterString.write(value.versionOsVersion, into: &buf)
-        FfiConverterString.write(value.versionRelease, into: &buf)
-        FfiConverterString.write(value.ipAddress, into: &buf)
-        FfiConverterString.write(value.certificateName, into: &buf)
-        FfiConverterString.write(value.certificateDetails, into: &buf)
-        FfiConverterOptionData.write(value.certificateDer, into: &buf)
+        FfiConverterOptionString.write(value.version, into: &buf)
+        FfiConverterOptionString.write(value.release, into: &buf)
+        FfiConverterOptionString.write(value.os, into: &buf)
+        FfiConverterOptionString.write(value.osVersion, into: &buf)
+        FfiConverterOptionString.write(value.ipAddress, into: &buf)
+        FfiConverterSequenceTypeCertificateInfo.write(value.certificates, into: &buf)
         FfiConverterBool.write(value.strongCertificate, into: &buf)
-        FfiConverterBool.write(value.opusSupported, into: &buf)
-        FfiConverterFloat.write(value.tcpPingAvg, into: &buf)
-        FfiConverterFloat.write(value.tcpPingVar, into: &buf)
-        FfiConverterFloat.write(value.udpPingAvg, into: &buf)
-        FfiConverterFloat.write(value.udpPingVar, into: &buf)
-        FfiConverterUInt32.write(value.tcpPackets, into: &buf)
-        FfiConverterUInt32.write(value.udpPackets, into: &buf)
-        FfiConverterTypePacketStats.write(value.fromClient, into: &buf)
-        FfiConverterTypePacketStats.write(value.fromServer, into: &buf)
-        FfiConverterUInt32.write(value.bandwidth, into: &buf)
-        FfiConverterUInt32.write(value.onlinesecs, into: &buf)
-        FfiConverterUInt32.write(value.idlesecs, into: &buf)
+        FfiConverterOptionBool.write(value.opusSupported, into: &buf)
+        FfiConverterOptionFloat.write(value.tcpPingAvgMs, into: &buf)
+        FfiConverterOptionFloat.write(value.tcpPingDevMs, into: &buf)
+        FfiConverterOptionFloat.write(value.udpPingAvgMs, into: &buf)
+        FfiConverterOptionFloat.write(value.udpPingDevMs, into: &buf)
+        FfiConverterOptionUInt32.write(value.tcpPackets, into: &buf)
+        FfiConverterOptionUInt32.write(value.udpPackets, into: &buf)
+        FfiConverterOptionTypePacketStats.write(value.fromClient, into: &buf)
+        FfiConverterOptionTypePacketStats.write(value.fromServer, into: &buf)
+        FfiConverterOptionTypeRollingStats.write(value.rolling, into: &buf)
+        FfiConverterOptionFloat.write(value.bandwidthKbps, into: &buf)
+        FfiConverterOptionUInt32.write(value.onlineSeconds, into: &buf)
+        FfiConverterOptionUInt32.write(value.idleSeconds, into: &buf)
     }
 }
 
@@ -5863,6 +7213,10 @@ public enum ConnectionErrorKind: Equatable, Hashable {
      * Reading from or writing to the socket failed or stalled.
      */
     case io
+    /**
+     * The proxy could not be reached or refused the connection.
+     */
+    case proxy
 
 
 
@@ -5894,6 +7248,8 @@ public struct FfiConverterTypeConnectionErrorKind: FfiConverterRustBuffer {
 
         case 5: return .io
 
+        case 6: return .proxy
+
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -5920,6 +7276,10 @@ public struct FfiConverterTypeConnectionErrorKind: FfiConverterRustBuffer {
 
         case .io:
             writeInt(&buf, Int32(5))
+
+
+        case .proxy:
+            writeInt(&buf, Int32(6))
 
         }
     }
@@ -6029,6 +7389,350 @@ public func FfiConverterTypeConnectionStatus_lower(_ value: ConnectionStatus) ->
 
 
 
+/**
+ * `PermissionDenied.DenyType`.
+ */
+
+public enum DenialKind: Equatable, Hashable {
+
+    /**
+     * Only `reason` explains it.
+     */
+    case other
+    /**
+     * `permission` is missing in the channel.
+     */
+    case permission
+    case superUser
+    case channelName
+    case textTooLong
+    case temporaryChannel
+    case missingCertificate
+    /**
+     * `name` is not accepted.
+     */
+    case userName
+    case channelFull
+    case nestingLimit
+    case channelCountLimit
+    case channelListenerLimit
+    case userListenerLimit
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DenialKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDenialKind: FfiConverterRustBuffer {
+    typealias SwiftType = DenialKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DenialKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .other
+
+        case 2: return .permission
+
+        case 3: return .superUser
+
+        case 4: return .channelName
+
+        case 5: return .textTooLong
+
+        case 6: return .temporaryChannel
+
+        case 7: return .missingCertificate
+
+        case 8: return .userName
+
+        case 9: return .channelFull
+
+        case 10: return .nestingLimit
+
+        case 11: return .channelCountLimit
+
+        case 12: return .channelListenerLimit
+
+        case 13: return .userListenerLimit
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DenialKind, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .other:
+            writeInt(&buf, Int32(1))
+
+
+        case .permission:
+            writeInt(&buf, Int32(2))
+
+
+        case .superUser:
+            writeInt(&buf, Int32(3))
+
+
+        case .channelName:
+            writeInt(&buf, Int32(4))
+
+
+        case .textTooLong:
+            writeInt(&buf, Int32(5))
+
+
+        case .temporaryChannel:
+            writeInt(&buf, Int32(6))
+
+
+        case .missingCertificate:
+            writeInt(&buf, Int32(7))
+
+
+        case .userName:
+            writeInt(&buf, Int32(8))
+
+
+        case .channelFull:
+            writeInt(&buf, Int32(9))
+
+
+        case .nestingLimit:
+            writeInt(&buf, Int32(10))
+
+
+        case .channelCountLimit:
+            writeInt(&buf, Int32(11))
+
+
+        case .channelListenerLimit:
+            writeInt(&buf, Int32(12))
+
+
+        case .userListenerLimit:
+            writeInt(&buf, Int32(13))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDenialKind_lift(_ buf: RustBuffer) throws -> DenialKind {
+    return try FfiConverterTypeDenialKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDenialKind_lower(_ value: DenialKind) -> RustBuffer {
+    return FfiConverterTypeDenialKind.lower(value)
+}
+
+
+
+/**
+ * How an event relates to the channel the local user is in.
+ */
+
+public enum EventProximity: Equatable, Hashable {
+
+    case elsewhere
+    /**
+     * In the local user's channel or one linked to it.
+     */
+    case myChannel
+    /**
+     * The target entered the local user's channel.
+     */
+    case enteredMyChannel
+    /**
+     * The target left the local user's channel.
+     */
+    case leftMyChannel
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EventProximity: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEventProximity: FfiConverterRustBuffer {
+    typealias SwiftType = EventProximity
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EventProximity {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .elsewhere
+
+        case 2: return .myChannel
+
+        case 3: return .enteredMyChannel
+
+        case 4: return .leftMyChannel
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EventProximity, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .elsewhere:
+            writeInt(&buf, Int32(1))
+
+
+        case .myChannel:
+            writeInt(&buf, Int32(2))
+
+
+        case .enteredMyChannel:
+            writeInt(&buf, Int32(3))
+
+
+        case .leftMyChannel:
+            writeInt(&buf, Int32(4))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventProximity_lift(_ buf: RustBuffer) throws -> EventProximity {
+    return try FfiConverterTypeEventProximity.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEventProximity_lower(_ value: EventProximity) -> RustBuffer {
+    return FfiConverterTypeEventProximity.lower(value)
+}
+
+
+
+
+public enum MessageCheck: Equatable, Hashable {
+
+    case ok
+    /**
+     * The server strips HTML: images would be lost.
+     */
+    case imagesNotAllowed
+    /**
+     * Longer than the text limit (both in UTF-16 units).
+     */
+    case textTooLong(length: UInt32, limit: UInt32
+    )
+    /**
+     * Longer than the limit for messages with images.
+     */
+    case imageTooLong(length: UInt32, limit: UInt32
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension MessageCheck: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMessageCheck: FfiConverterRustBuffer {
+    typealias SwiftType = MessageCheck
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MessageCheck {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .ok
+
+        case 2: return .imagesNotAllowed
+
+        case 3: return .textTooLong(length: try FfiConverterUInt32.read(from: &buf), limit: try FfiConverterUInt32.read(from: &buf)
+        )
+
+        case 4: return .imageTooLong(length: try FfiConverterUInt32.read(from: &buf), limit: try FfiConverterUInt32.read(from: &buf)
+        )
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: MessageCheck, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .ok:
+            writeInt(&buf, Int32(1))
+
+
+        case .imagesNotAllowed:
+            writeInt(&buf, Int32(2))
+
+
+        case let .textTooLong(length,limit):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt32.write(length, into: &buf)
+            FfiConverterUInt32.write(limit, into: &buf)
+
+
+        case let .imageTooLong(length,limit):
+            writeInt(&buf, Int32(4))
+            FfiConverterUInt32.write(length, into: &buf)
+            FfiConverterUInt32.write(limit, into: &buf)
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMessageCheck_lift(_ buf: RustBuffer) throws -> MessageCheck {
+    return try FfiConverterTypeMessageCheck.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMessageCheck_lower(_ value: MessageCheck) -> RustBuffer {
+    return FfiConverterTypeMessageCheck.lower(value)
+}
+
+
+
 public
 enum MumbleError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -6039,6 +7743,47 @@ enum MumbleError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case CertificateError(String
     )
     case ProtocolError(String
+    )
+    /**
+     * The file is not a PKCS#12 bundle.
+     */
+    case InvalidPkcs12
+    /**
+     * The bundle's password is wrong (or it uses an unknown cipher).
+     */
+    case WrongPassword
+    case NoCertificate
+    case NoPrivateKey
+    /**
+     * The private key does not belong to the certificate.
+     */
+    case KeyMismatch
+    /**
+     * The bundle holds more than one certificate with its key.
+     */
+    case MultipleIdentities
+    case UnsupportedKey(String
+    )
+    /**
+     * A ban without a usable address or certificate hash.
+     */
+    case InvalidBan
+    /**
+     * Neither the certificate nor the address was chosen.
+     */
+    case EmptyBan
+    /**
+     * The server is too old for this request.
+     */
+    case UnsupportedByServer
+    /**
+     * The server forbids recording.
+     */
+    case RecordingForbidden
+    /**
+     * The recording file could not be created.
+     */
+    case RecordingFailed(String
     )
 
 
@@ -6078,6 +7823,22 @@ public struct FfiConverterTypeMumbleError: FfiConverterRustBuffer {
         case 3: return .ProtocolError(
             try FfiConverterString.read(from: &buf)
             )
+        case 4: return .InvalidPkcs12
+        case 5: return .WrongPassword
+        case 6: return .NoCertificate
+        case 7: return .NoPrivateKey
+        case 8: return .KeyMismatch
+        case 9: return .MultipleIdentities
+        case 10: return .UnsupportedKey(
+            try FfiConverterString.read(from: &buf)
+            )
+        case 11: return .InvalidBan
+        case 12: return .EmptyBan
+        case 13: return .UnsupportedByServer
+        case 14: return .RecordingForbidden
+        case 15: return .RecordingFailed(
+            try FfiConverterString.read(from: &buf)
+            )
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -6104,6 +7865,56 @@ public struct FfiConverterTypeMumbleError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
             FfiConverterString.write(v1, into: &buf)
 
+
+        case .InvalidPkcs12:
+            writeInt(&buf, Int32(4))
+
+
+        case .WrongPassword:
+            writeInt(&buf, Int32(5))
+
+
+        case .NoCertificate:
+            writeInt(&buf, Int32(6))
+
+
+        case .NoPrivateKey:
+            writeInt(&buf, Int32(7))
+
+
+        case .KeyMismatch:
+            writeInt(&buf, Int32(8))
+
+
+        case .MultipleIdentities:
+            writeInt(&buf, Int32(9))
+
+
+        case let .UnsupportedKey(v1):
+            writeInt(&buf, Int32(10))
+            FfiConverterString.write(v1, into: &buf)
+
+
+        case .InvalidBan:
+            writeInt(&buf, Int32(11))
+
+
+        case .EmptyBan:
+            writeInt(&buf, Int32(12))
+
+
+        case .UnsupportedByServer:
+            writeInt(&buf, Int32(13))
+
+
+        case .RecordingForbidden:
+            writeInt(&buf, Int32(14))
+
+
+        case let .RecordingFailed(v1):
+            writeInt(&buf, Int32(15))
+            FfiConverterString.write(v1, into: &buf)
+
         }
     }
 }
@@ -6122,6 +7933,112 @@ public func FfiConverterTypeMumbleError_lift(_ buf: RustBuffer) throws -> Mumble
 public func FfiConverterTypeMumbleError_lower(_ value: MumbleError) -> RustBuffer {
     return FfiConverterTypeMumbleError.lower(value)
 }
+
+
+
+public enum OperationStatus: Equatable, Hashable {
+
+    /**
+     * The server processed the request without refusing it.
+     */
+    case accepted
+    case denied
+    /**
+     * No answer in time; the request may still have been carried out.
+     */
+    case timedOut
+    case connectionClosed
+    /**
+     * Somebody else changed the data meanwhile; nothing was written.
+     */
+    case conflict
+    /**
+     * The request could not be sent.
+     */
+    case failed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension OperationStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOperationStatus: FfiConverterRustBuffer {
+    typealias SwiftType = OperationStatus
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OperationStatus {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .accepted
+
+        case 2: return .denied
+
+        case 3: return .timedOut
+
+        case 4: return .connectionClosed
+
+        case 5: return .conflict
+
+        case 6: return .failed
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: OperationStatus, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .accepted:
+            writeInt(&buf, Int32(1))
+
+
+        case .denied:
+            writeInt(&buf, Int32(2))
+
+
+        case .timedOut:
+            writeInt(&buf, Int32(3))
+
+
+        case .connectionClosed:
+            writeInt(&buf, Int32(4))
+
+
+        case .conflict:
+            writeInt(&buf, Int32(5))
+
+
+        case .failed:
+            writeInt(&buf, Int32(6))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOperationStatus_lift(_ buf: RustBuffer) throws -> OperationStatus {
+    return try FfiConverterTypeOperationStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOperationStatus_lower(_ value: OperationStatus) -> RustBuffer {
+    return FfiConverterTypeOperationStatus.lower(value)
+}
+
 
 
 /**
@@ -6440,6 +8357,391 @@ public func FfiConverterTypePluginError_lower(_ value: PluginError) -> RustBuffe
 }
 
 
+/**
+ * How the TCP connection reaches the server.
+ */
+
+public enum ProxyKind: Equatable, Hashable {
+
+    case none
+    /**
+     * HTTP `CONNECT`.
+     */
+    case http
+    case socks5
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProxyKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProxyKind: FfiConverterRustBuffer {
+    typealias SwiftType = ProxyKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProxyKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .none
+
+        case 2: return .http
+
+        case 3: return .socks5
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProxyKind, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .none:
+            writeInt(&buf, Int32(1))
+
+
+        case .http:
+            writeInt(&buf, Int32(2))
+
+
+        case .socks5:
+            writeInt(&buf, Int32(3))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProxyKind_lift(_ buf: RustBuffer) throws -> ProxyKind {
+    return try FfiConverterTypeProxyKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProxyKind_lower(_ value: ProxyKind) -> RustBuffer {
+    return FfiConverterTypeProxyKind.lower(value)
+}
+
+
+
+/**
+ * What happened. Fields of [`ServerEvent`] that do not apply stay empty.
+ */
+
+public enum ServerEventKind: Equatable, Hashable {
+
+    /**
+     * Synchronization finished.
+     */
+    case connected
+    /**
+     * The established connection ended without the user asking for it.
+     */
+    case disconnected
+    /**
+     * The server refused the login (`text`: reason).
+     */
+    case connectionRejected
+    case channelCreated
+    /**
+     * `previous_name` is the old name.
+     */
+    case channelRenamed
+    case channelRemoved
+    case userConnected
+    case userDisconnected
+    /**
+     * `previous_name` is the channel left, `channel_name` the one entered.
+     */
+    case userMoved
+    /**
+     * `previous_name` is the old user name.
+     */
+    case userRenamed
+    /**
+     * `enabled`: server mute set or cleared by the actor.
+     */
+    case serverMute
+    case serverDeafen
+    /**
+     * Muted and deafened (or both cleared) in one step.
+     */
+    case serverMuteDeafen
+    /**
+     * `enabled`: the user may not speak in the channel.
+     */
+    case suppressed
+    /**
+     * Another user changed their own mute/deafen state.
+     */
+    case selfMute
+    case selfDeafen
+    case registered
+    case recording
+    case prioritySpeaker
+    case commentChanged
+    case avatarChanged
+    /**
+     * `enabled`: started or stopped listening to `channel_name`.
+     */
+    case channelListening
+    case userKicked
+    case userBanned
+    /**
+     * See `denial`.
+     */
+    case permissionDenied
+    /**
+     * The server asks for a newer client (`text`: version).
+     */
+    case suggestedVersion
+    /**
+     * The server asks for positional audio to be on or off (`enabled`).
+     */
+    case suggestedPositional
+    /**
+     * The server asks for push-to-talk to be on or off (`enabled`).
+     */
+    case suggestedPushToTalk
+    /**
+     * The server requires a codec other than Opus; the client disconnects.
+     */
+    case codecIncompatible
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ServerEventKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerEventKind: FfiConverterRustBuffer {
+    typealias SwiftType = ServerEventKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerEventKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .connected
+
+        case 2: return .disconnected
+
+        case 3: return .connectionRejected
+
+        case 4: return .channelCreated
+
+        case 5: return .channelRenamed
+
+        case 6: return .channelRemoved
+
+        case 7: return .userConnected
+
+        case 8: return .userDisconnected
+
+        case 9: return .userMoved
+
+        case 10: return .userRenamed
+
+        case 11: return .serverMute
+
+        case 12: return .serverDeafen
+
+        case 13: return .serverMuteDeafen
+
+        case 14: return .suppressed
+
+        case 15: return .selfMute
+
+        case 16: return .selfDeafen
+
+        case 17: return .registered
+
+        case 18: return .recording
+
+        case 19: return .prioritySpeaker
+
+        case 20: return .commentChanged
+
+        case 21: return .avatarChanged
+
+        case 22: return .channelListening
+
+        case 23: return .userKicked
+
+        case 24: return .userBanned
+
+        case 25: return .permissionDenied
+
+        case 26: return .suggestedVersion
+
+        case 27: return .suggestedPositional
+
+        case 28: return .suggestedPushToTalk
+
+        case 29: return .codecIncompatible
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ServerEventKind, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .connected:
+            writeInt(&buf, Int32(1))
+
+
+        case .disconnected:
+            writeInt(&buf, Int32(2))
+
+
+        case .connectionRejected:
+            writeInt(&buf, Int32(3))
+
+
+        case .channelCreated:
+            writeInt(&buf, Int32(4))
+
+
+        case .channelRenamed:
+            writeInt(&buf, Int32(5))
+
+
+        case .channelRemoved:
+            writeInt(&buf, Int32(6))
+
+
+        case .userConnected:
+            writeInt(&buf, Int32(7))
+
+
+        case .userDisconnected:
+            writeInt(&buf, Int32(8))
+
+
+        case .userMoved:
+            writeInt(&buf, Int32(9))
+
+
+        case .userRenamed:
+            writeInt(&buf, Int32(10))
+
+
+        case .serverMute:
+            writeInt(&buf, Int32(11))
+
+
+        case .serverDeafen:
+            writeInt(&buf, Int32(12))
+
+
+        case .serverMuteDeafen:
+            writeInt(&buf, Int32(13))
+
+
+        case .suppressed:
+            writeInt(&buf, Int32(14))
+
+
+        case .selfMute:
+            writeInt(&buf, Int32(15))
+
+
+        case .selfDeafen:
+            writeInt(&buf, Int32(16))
+
+
+        case .registered:
+            writeInt(&buf, Int32(17))
+
+
+        case .recording:
+            writeInt(&buf, Int32(18))
+
+
+        case .prioritySpeaker:
+            writeInt(&buf, Int32(19))
+
+
+        case .commentChanged:
+            writeInt(&buf, Int32(20))
+
+
+        case .avatarChanged:
+            writeInt(&buf, Int32(21))
+
+
+        case .channelListening:
+            writeInt(&buf, Int32(22))
+
+
+        case .userKicked:
+            writeInt(&buf, Int32(23))
+
+
+        case .userBanned:
+            writeInt(&buf, Int32(24))
+
+
+        case .permissionDenied:
+            writeInt(&buf, Int32(25))
+
+
+        case .suggestedVersion:
+            writeInt(&buf, Int32(26))
+
+
+        case .suggestedPositional:
+            writeInt(&buf, Int32(27))
+
+
+        case .suggestedPushToTalk:
+            writeInt(&buf, Int32(28))
+
+
+        case .codecIncompatible:
+            writeInt(&buf, Int32(29))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerEventKind_lift(_ buf: RustBuffer) throws -> ServerEventKind {
+    return try FfiConverterTypeServerEventKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerEventKind_lower(_ value: ServerEventKind) -> RustBuffer {
+    return FfiConverterTypeServerEventKind.lower(value)
+}
+
+
+
 
 public enum TalkingState: Equatable, Hashable {
 
@@ -6722,6 +9024,33 @@ public protocol MumbleEventHandler: AnyObject, Sendable {
      * independent of the connection, so local loopback previews see it too.
      */
     func onLocalTransmissionChanged(transmitting: Bool)
+
+    /**
+     * Something happened on the server that may be worth telling the user.
+     */
+    func onServerEvent(event: ServerEvent)
+
+    /**
+     * A request that returned an operation id was answered.
+     */
+    func onOperationFinished(result: OperationResult)
+
+    /**
+     * The actions the server offers in its menus changed.
+     */
+    func onContextActionsUpdated(actions: [ContextActionInfo])
+
+    /**
+     * Registered users asked for with `query_users`. Unknown ones are left
+     * out; without the permission to edit any channel there is no answer.
+     */
+    func onUsersResolved(users: [ResolvedUser])
+
+    /**
+     * A recording is complete, or ended early (`error`). Called on the
+     * recorder thread.
+     */
+    func onRecordingFinished(result: RecordingResult)
 
 }
 
@@ -7191,6 +9520,126 @@ fileprivate struct UniffiCallbackInterfaceMumbleEventHandler {
                 makeCall: makeCall,
                 writeReturn: writeReturn
             )
+        },
+        onServerEvent: { (
+            uniffiHandle: UInt64,
+            event: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceMumbleEventHandler.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onServerEvent(
+                     event: try FfiConverterTypeServerEvent_lift(event)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        onOperationFinished: { (
+            uniffiHandle: UInt64,
+            result: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceMumbleEventHandler.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onOperationFinished(
+                     result: try FfiConverterTypeOperationResult_lift(result)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        onContextActionsUpdated: { (
+            uniffiHandle: UInt64,
+            actions: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceMumbleEventHandler.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onContextActionsUpdated(
+                     actions: try FfiConverterSequenceTypeContextActionInfo.lift(actions)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        onUsersResolved: { (
+            uniffiHandle: UInt64,
+            users: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceMumbleEventHandler.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onUsersResolved(
+                     users: try FfiConverterSequenceTypeResolvedUser.lift(users)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        onRecordingFinished: { (
+            uniffiHandle: UInt64,
+            result: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceMumbleEventHandler.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onRecordingFinished(
+                     result: try FfiConverterTypeRecordingResult_lift(result)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
         }
     )
 
@@ -7346,6 +9795,78 @@ fileprivate struct FfiConverterOptionInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionInt64: FfiConverterRustBuffer {
+    typealias SwiftType = Int64?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionFloat: FfiConverterRustBuffer {
+    typealias SwiftType = Float?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterFloat.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterFloat.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -7386,6 +9907,102 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterData.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeDenial: FfiConverterRustBuffer {
+    typealias SwiftType = Denial?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeDenial.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeDenial.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeEventUser: FfiConverterRustBuffer {
+    typealias SwiftType = EventUser?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeEventUser.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeEventUser.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePacketStats: FfiConverterRustBuffer {
+    typealias SwiftType = PacketStats?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePacketStats.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePacketStats.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeRollingStats: FfiConverterRustBuffer {
+    typealias SwiftType = RollingStats?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeRollingStats.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeRollingStats.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -7494,6 +10111,31 @@ fileprivate struct FfiConverterSequenceTypeBanEntryInfo: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeCertificateInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [CertificateInfo]
+
+    public static func write(_ value: [CertificateInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCertificateInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CertificateInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CertificateInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCertificateInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeChannelAclEntry: FfiConverterRustBuffer {
     typealias SwiftType = [ChannelAclEntry]
 
@@ -7594,6 +10236,56 @@ fileprivate struct FfiConverterSequenceTypeChatCommand: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeContextActionInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [ContextActionInfo]
+
+    public static func write(_ value: [ContextActionInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeContextActionInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ContextActionInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ContextActionInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeContextActionInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeListenerVolume: FfiConverterRustBuffer {
+    typealias SwiftType = [ListenerVolume]
+
+    public static func write(_ value: [ListenerVolume], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeListenerVolume.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ListenerVolume] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ListenerVolume]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeListenerVolume.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePluginInfo: FfiConverterRustBuffer {
     typealias SwiftType = [PluginInfo]
 
@@ -7661,6 +10353,31 @@ fileprivate struct FfiConverterSequenceTypeRegisteredUser: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeRegisteredUser.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeResolvedUser: FfiConverterRustBuffer {
+    typealias SwiftType = [ResolvedUser]
+
+    public static func write(_ value: [ResolvedUser], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeResolvedUser.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ResolvedUser] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ResolvedUser]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeResolvedUser.read(from: &buf))
         }
         return seq
     }
@@ -7763,20 +10480,24 @@ fileprivate func uniffiFutureContinuationCallback(handle: UInt64, pollResult: In
         print("uniffiFutureContinuationCallback invalid handle")
     }
 }
+/**
+ * Whether a new or changed entry is one the server accepts: an address with
+ * a prefix of at least 8 bits, or (`certificate_only`, Mumble 1.6) just a
+ * certificate hash.
+ */
+public func isValidBan(ban: BanEntryInfo, certificateOnly: Bool) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_func_is_valid_ban(
+        FfiConverterTypeBanEntryInfo_lower(ban),
+        FfiConverterBool.lower(certificateOnly),uniffiCallStatus
+    )
+})
+}
 public func exportIdentityToPkcs12(certPem: String, keyPem: String, password: String)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMumbleError_lift) {
         uniffiCallStatus in
     uniffi_mumble_core_fn_func_export_identity_to_pkcs12(
-        FfiConverterString.lower(certPem),
-        FfiConverterString.lower(keyPem),
-        FfiConverterString.lower(password),uniffiCallStatus
-    )
-})
-}
-public func exportPkcs12ViaOpenssl(certPem: String, keyPem: String, password: String)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMumbleError_lift) {
-        uniffiCallStatus in
-    uniffi_mumble_core_fn_func_export_pkcs12_via_openssl(
         FfiConverterString.lower(certPem),
         FfiConverterString.lower(keyPem),
         FfiConverterString.lower(password),uniffiCallStatus
@@ -7797,6 +10518,29 @@ public func importIdentityFromPkcs12(p12Bytes: Data, password: String)throws  ->
     uniffi_mumble_core_fn_func_import_identity_from_pkcs12(
         FfiConverterData.lower(p12Bytes),
         FfiConverterString.lower(password),uniffiCallStatus
+    )
+})
+}
+/**
+ * Whether an identity can be used to log in: a readable certificate and the
+ * private key that belongs to it.
+ */
+public func validateClientIdentity(certPem: String, keyPem: String)throws   {try rustCallWithError(FfiConverterTypeMumbleError_lift) {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_func_validate_client_identity(
+        FfiConverterString.lower(certPem),
+        FfiConverterString.lower(keyPem),uniffiCallStatus
+    )
+}
+}
+/**
+ * Certificates in a PEM text (an identity's certificate and its chain).
+ */
+public func inspectCertificatesPem(pem: String) -> [CertificateInfo]  {
+    return try!  FfiConverterSequenceTypeCertificateInfo.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_func_inspect_certificates_pem(
+        FfiConverterString.lower(pem),uniffiCallStatus
     )
 })
 }
@@ -7874,16 +10618,22 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_mumble_core_checksum_func_export_identity_to_pkcs12() != 3741) {
+    if (uniffi_mumble_core_checksum_func_is_valid_ban() != 57119) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_func_export_pkcs12_via_openssl() != 2143) {
+    if (uniffi_mumble_core_checksum_func_export_identity_to_pkcs12() != 3741) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_func_generate_client_identity() != 56389) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_func_import_identity_from_pkcs12() != 27912) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_func_validate_client_identity() != 94) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_func_inspect_certificates_pem() != 43424) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_func_resolve_mumble_srv() != 42716) {
@@ -7901,9 +10651,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_func_take_local_commands() != 58729) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_add_ban() != 45975) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_audio_bitrate() != 30480) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -7913,10 +10660,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_audio_port_handle() != 38066) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_ban_user() != 6515) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_audio_quality() != 54471) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_ban_user() != 12917) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_channel_description() != 37316) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_check_message() != 30597) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_clear_comment_and_disconnect() != 16762) {
@@ -7931,6 +10684,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_configure_positioning() != 33102) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_configure_proxy() != 13561) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_configure_spatial_audio() != 33553) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -7940,7 +10696,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_connection_generation() != 58163) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_create_channel() != 52355) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_context_actions() != 3655) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_create_channel() != 21384) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_disconnect() != 26373) {
@@ -7949,10 +10708,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_disconnect_reason() != 44841) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_edit_channel() != 39121) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_edit_channel() != 9500) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_finish_mic_stream() != 51272) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_finish_mic_stream() != 2710) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_get_active_voice_target_id() != 44603) {
@@ -7982,16 +10741,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_get_users() != 18115) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_join_channel() != 53954) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_join_channel() != 62615) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_kick_user() != 23803) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_kick_user() != 37244) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_load_positional_plugin() != 26810) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_move_user() != 18408) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_move_user() != 28991) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_plugin_connection_id() != 39863) {
@@ -8006,28 +10765,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_push_mic_pcm() != 51399) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_query_users() != 40519) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_reconnect_allowed() != 6676) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_recording_allowed() != 9909) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_register_user() != 9871) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_register_user() != 14859) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_avatar() != 16144) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_reject_type() != 50324) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_ban() != 9082) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_avatar() != 42633) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_channel() != 19881) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_channel() != 41584) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_registered_user() != 60828) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_remove_registered_user() != 31067) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_rename_registered_user() != 16460) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_rename_registered_user() != 41966) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_request_ban_list() != 48848) {
@@ -8048,10 +10810,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_request_user_stats() != 61536) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_reset_user_avatar() != 60948) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_reset_user_comment() != 17363) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_send_chat_message() != 59388) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_send_message_to() != 37110) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_send_user_message() != 40490) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_server_certificates() != 44998) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_active_voice_target_id() != 37431) {
@@ -8060,25 +10834,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_audio_diagnostics() != 38857) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_avatar() != 35231) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_avatar() != 61026) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_ban_list() != 8610) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_acl() != 27610) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_acl() != 59796) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_description() != 29543) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_description() != 1452) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_link() != 64752) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_link() != 58359) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_listening() != 38044) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_listening() != 48190) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_channel_listening_volume() != 41200) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_comment() != 3351) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_comment() != 42693) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_loopback_mode() != 62716) {
@@ -8102,22 +10876,28 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_user_local_volume() != 60604) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_user_priority_speaker() != 36427) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_user_priority_speaker() != 61728) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_set_user_server_mute_deaf() != 47078) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_user_server_mute_deaf() != 32411) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_voice_target() != 5564) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_start_recording() != 23682) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_start_recording() != 5172) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_stop_recording() != 59193) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_stop_recording() != 1156) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_trigger_context_action() != 14989) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_unload_positional_plugin() != 1374) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_update_ban_list() != 29346) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_user_comment() != 666) {
@@ -8388,6 +11168,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_local_transmission_changed() != 3346) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_server_event() != 36420) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_operation_finished() != 44795) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_context_actions_updated() != 472) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_users_resolved() != 23923) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_recording_finished() != 61184) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_localcommandlistener_on_local_commands_available() != 53173) {

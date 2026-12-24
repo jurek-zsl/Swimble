@@ -4,7 +4,6 @@ import SwiftUI
 /// and the overlaid FloatingVoiceHUD.
 public struct ServerSplitView: View {
     @Bindable public var store: MumbleStore
-    @State private var showConnectSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     /// The user's choice for the plugin inspector (shown only when a plugin fills it).
     @State private var showPluginInspector = true
@@ -58,7 +57,7 @@ public struct ServerSplitView: View {
 
     public var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            ChannelTreeSidebar(store: store, showConnectSheet: $showConnectSheet)
+            ChannelTreeSidebar(store: store)
                 .frame(minWidth: 220, idealWidth: 260)
         } detail: {
             VStack(spacing: 0) {
@@ -83,7 +82,7 @@ public struct ServerSplitView: View {
                         if !docked.isEmpty {
                             PluginStageDock(windows: docked, columnHeight: proxy.size.height)
                         }
-                        ChatAndActivityView(store: store, showConnectSheet: $showConnectSheet)
+                        ChatAndActivityView(store: store)
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 }
@@ -116,9 +115,6 @@ public struct ServerSplitView: View {
             }
             .inspectorColumnWidth(min: 200, ideal: 260, max: 420)
         }
-        .sheet(isPresented: $showConnectSheet) {
-            ServerConnectSheet(store: store)
-        }
         .sheet(item: $store.activeModal) { modal in
             Group {
                 switch modal {
@@ -133,7 +129,7 @@ public struct ServerSplitView: View {
                 case .banList:
                     BanListModal(store: store)
                 case .changeComment:
-                    ChangeCommentModal(store: store)
+                    RichTextEditorSheet(store: store, subject: .ownComment)
                 case .audioStatistics:
                     AudioStatisticsModal(store: store)
                 case .audioWizard:
@@ -153,11 +149,6 @@ public struct ServerSplitView: View {
         }
         .sheet(item: $store.serverIdentityChallenge) { challenge in
             ServerIdentityReview(store: store, challenge: challenge)
-        }
-        .onDisappear {
-            // Docked/PiP plugin stage windows move to another server window
-            // (or close) instead of playing on in a window that is gone.
-            PluginCenter.shared.serverWindowWillClose(store)
         }
         .toolbar {
             // Plugin status chips (`status` slot).
@@ -195,7 +186,8 @@ public struct ServerSplitView: View {
                     Button(action: { showPluginInspector.toggle() }) {
                         Image(systemName: "sidebar.trailing")
                     }
-                    .help(showPluginInspector ? "Hide Plugin Panel" : "Show Plugin Panel")
+                    .accessibilityLabel(showPluginInspector ? "Hide plugin panel" : "Show plugin panel")
+                    .help(showPluginInspector ? "Hide plugin panel" : "Show plugin panel")
                 }
             }
 
@@ -218,77 +210,45 @@ public struct ServerSplitView: View {
                         .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .help("Voice chat recording in progress. Click to stop and save.")
+                    .accessibilityLabel("Recording, \(Duration.seconds(store.recordingDuration).formatted(.units(allowed: [.minutes, .seconds], width: .wide)))")
+                    .accessibilityHint("Stops and saves the recording")
+                    .help("Recording. Click to stop and save.")
                 }
             }
 
             ToolbarItem(placement: .automatic) {
                 Menu {
-                    Button(action: { store.activeModal = .serverInfo }) {
-                        Label("Server Information", systemImage: "info.circle")
-                    }
-                    .disabled(store.connectionStatus != .connected)
-
-                    Button(action: { store.activeModal = .accessTokens }) {
-                        Label("Access Tokens...", systemImage: "key.fill")
-                    }
-                    .disabled(store.connectionStatus != .connected)
-
-                    Button(action: { store.activeModal = .registeredUsers }) {
-                        Label("Registered Users...", systemImage: "person.2.fill")
-                    }
-                    .disabled(store.connectionStatus != .connected)
-
-                    Button(action: { store.activeModal = .banList }) {
-                        Label("Ban List...", systemImage: "slash.circle.fill")
-                    }
-                    .disabled(store.connectionStatus != .connected)
-
+                    ServerCommands(store: store)
                     Divider()
-
-                    Button(action: {
-                        store.toggleAudioRecording()
-                    }) {
-                        Label(
-                            store.isRecordingAudio ? "Stop Recording Audio" : "Record Audio",
-                            systemImage: store.isRecordingAudio ? "stop.circle.fill" : "record.circle"
-                        )
-                    }
-                    .keyboardShortcut("r", modifiers: [.command, .shift])
-
-                    Button(action: { store.activeModal = .audioStatistics }) {
-                        Label("Audio Statistics...", systemImage: "waveform.path.ecg")
-                    }
-
-                    Button(action: { store.activeModal = .audioWizard }) {
-                        Label("Audio Wizard...", systemImage: "wand.and.stars")
-                    }
-
-                    Button(action: { store.activeModal = .certificateWizard }) {
-                        Label("Certificate Wizard...", systemImage: "lock.shield")
-                    }
+                    SelfCommands(store: store)
+                    Divider()
+                    ConfigureCommands(store: store)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .help("Server & Audio Actions")
+                .accessibilityLabel("Server and audio actions")
+                .help("Server and audio actions")
             }
 
             ToolbarItem(placement: .automatic) {
                 Button(action: {
-                    FloatingOverlayManager.shared.toggle(store: store)
+                    FloatingOverlayManager.shared.toggle()
                 }) {
                     Image(systemName: "pip.fill")
                 }
-                .help("Toggle 'Who's Talking' Game Overlay (Cmd+Shift+O)")
+                .accessibilityLabel("Who's talking overlay")
+                .accessibilityValue(FloatingOverlayManager.shared.isVisible ? "Shown" : "Hidden")
+                .help("Show or hide the who's talking overlay (⇧⌘O)")
             }
 
             ToolbarItem(placement: .automatic) {
                 Button(action: {
-                    showConnectSheet = true
+                    store.activeModal = .serverConnect
                 }) {
                     Image(systemName: "server.rack")
                 }
-                .help("Manage Servers & Bookmarks")
+                .accessibilityLabel("Servers")
+                .help("Connect to a server or edit saved servers")
             }
 
             ToolbarItem(placement: .automatic) {
@@ -298,7 +258,8 @@ public struct ServerSplitView: View {
                 }) {
                     Image(systemName: "gearshape")
                 }
-                .help("Settings (Cmd+,)")
+                .accessibilityLabel("Settings")
+                .help("Settings (⌘,)")
             }
         }
     }

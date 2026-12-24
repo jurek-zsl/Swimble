@@ -5,7 +5,7 @@ import AppKit
 
 /// The one provider behind every menu-like plugin slot (`user_menu`,
 /// `channel_menu`, `app_menu`, `menubar`). Both the SwiftUI menus
-/// (`PluginMenuSlotView`) and the AppKit user menu (`PluginNSMenuBuilder`)
+/// (`PluginMenuSlotView`) and the user menu (`entries(slot:context:)`)
 /// render the same `PluginMenuSection`s and report the same events.
 @MainActor
 enum PluginMenuProvider {
@@ -25,6 +25,29 @@ enum PluginMenuProvider {
     static func send(section: PluginMenuSection, node: String, action: String, value: PluginJSON, context: [String: PluginJSON]) {
         PluginCenter.shared.sendUiEvent(pluginKey: section.pluginKey,
                                         json: SUIEvent.json(slot: section.slot, node: node, action: action, value: value, context: context))
+    }
+
+    /// The slot's items as entries of one of our own menus, each plugin's after a separator.
+    static func entries(slot: String, context: [String: PluginJSON]) -> [MenuEntry] {
+        sections(slot: slot).flatMap { section in
+            [.separator] + section.items.map { entry(for: $0, section: section, context: context) }
+        }
+    }
+
+    private static func entry(for item: PluginMenuItem, section: PluginMenuSection, context: [String: PluginJSON]) -> MenuEntry {
+        func report(_ node: String, _ action: String, _ value: PluginJSON) { send(section: section, node: node, action: action, value: value, context: context) }
+        switch item {
+        case .button(let id, let label, let symbol, let destructive, let disabled):
+            return .button(label, icon: symbol, isEnabled: !disabled, isDestructive: destructive) { report(id, SUIEvent.click, .null) }
+        case .toggle(let id, let label, let isOn, let disabled):
+            return .button(label, isOn: isOn, isEnabled: !disabled) { report(id, SUIEvent.change, .bool(!isOn)) }
+        case .submenu(_, let label, _, let children):
+            return .submenu(label, children.map { entry(for: $0, section: section, context: context) })
+        case .divider:
+            return .separator
+        case .label(_, let text, let symbol):
+            return .button(text, icon: symbol, isEnabled: false) {}
+        }
     }
 
     /// `context` for the user menu (`conn`, `session`); nil without a plugin connection.
@@ -100,89 +123,5 @@ struct PluginMenuItemsView: View {
                 if let symbol { Label(text, systemImage: symbol) } else { Text(text) }
             }
         }
-    }
-}
-
-// MARK: - AppKit menus
-
-/// Appends plugin items to an `NSMenu` (the AppKit user context menu).
-@MainActor
-enum PluginNSMenuBuilder {
-    /// Adds each plugin's items for `slot`, separated from what is already in
-    /// `menu` by a separator. Returns whether anything was added.
-    @discardableResult
-    static func append(to menu: NSMenu, slot: String, context: [String: PluginJSON]) -> Bool {
-        let sections = PluginMenuProvider.sections(slot: slot)
-        for section in sections {
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            for item in section.items {
-                menu.addItem(menuItem(for: item, section: section, context: context))
-            }
-        }
-        return !sections.isEmpty
-    }
-
-    private static func menuItem(for item: PluginMenuItem, section: PluginMenuSection, context: [String: PluginJSON]) -> NSMenuItem {
-        switch item {
-        case .button(let id, let label, let symbol, _, let disabled):
-            let menuItem = NSMenuItem(title: label, action: #selector(PluginNSMenuTarget.pluginMenuItemChosen(_:)), keyEquivalent: "")
-            menuItem.target = PluginNSMenuTarget.shared
-            menuItem.representedObject = PluginMenuActionBox(section: section, node: id, action: SUIEvent.click, value: .null, context: context)
-            menuItem.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-            menuItem.isEnabled = !disabled
-            return menuItem
-        case .toggle(let id, let label, let isOn, let disabled):
-            let menuItem = NSMenuItem(title: label, action: #selector(PluginNSMenuTarget.pluginMenuItemChosen(_:)), keyEquivalent: "")
-            menuItem.target = PluginNSMenuTarget.shared
-            menuItem.representedObject = PluginMenuActionBox(section: section, node: id, action: SUIEvent.change, value: .bool(!isOn), context: context)
-            menuItem.state = isOn ? .on : .off
-            menuItem.isEnabled = !disabled
-            return menuItem
-        case .submenu(_, let label, let symbol, let children):
-            let submenu = NSMenu(title: label)
-            submenu.autoenablesItems = false
-            for child in children {
-                submenu.addItem(menuItem(for: child, section: section, context: context))
-            }
-            let menuItem = NSMenuItem(title: label, action: nil, keyEquivalent: "")
-            menuItem.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-            menuItem.submenu = submenu
-            return menuItem
-        case .divider:
-            return .separator()
-        case .label(_, let text, let symbol):
-            let menuItem = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-            menuItem.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-            menuItem.isEnabled = false
-            return menuItem
-        }
-    }
-}
-
-/// What an AppKit plugin menu item reports when chosen.
-final class PluginMenuActionBox: NSObject {
-    let section: PluginMenuSection
-    let node: String
-    let action: String
-    let value: PluginJSON
-    let context: [String: PluginJSON]
-
-    init(section: PluginMenuSection, node: String, action: String, value: PluginJSON, context: [String: PluginJSON]) {
-        self.section = section
-        self.node = node
-        self.action = action
-        self.value = value
-        self.context = context
-    }
-}
-
-/// Target of every AppKit plugin menu item (menu items hold their target weakly).
-@MainActor
-final class PluginNSMenuTarget: NSObject {
-    static let shared = PluginNSMenuTarget()
-
-    @objc(pluginMenuItemChosen:) func pluginMenuItemChosen(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? PluginMenuActionBox else { return }
-        PluginMenuProvider.send(section: box.section, node: box.node, action: box.action, value: box.value, context: box.context)
     }
 }

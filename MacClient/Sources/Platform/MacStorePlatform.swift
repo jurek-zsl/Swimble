@@ -24,10 +24,14 @@ final class MacStorePlatform: StorePlatform {
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
-    func dispatchEvent(eventName: String, detail: String, store: MumbleStore,
-                       ttsOverride: String?, soundNameOverride: String?) {
-        EventNotificationManager.shared.dispatch(eventName: eventName, detail: detail, store: store,
-                                                 ttsOverride: ttsOverride, soundNameOverride: soundNameOverride)
+    func dispatchEvent(_ notice: StoreNotice, store: MumbleStore) {
+        EventNotificationManager.shared.dispatch(notice, store: store)
+    }
+
+    /// Any app's keyboard, mouse or trackpad; needs no permission.
+    var secondsSinceUserInput: TimeInterval? {
+        guard !AppDefaults.isTesting, let anyInput = CGEventType(rawValue: ~0) else { return nil }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
     }
 
     func playWhisperCue() {
@@ -36,10 +40,6 @@ final class MacStorePlatform: StorePlatform {
 
     func playPrioritySpeakerCue(isActive: Bool) {
         SoundManager.shared.playPrioritySpeaker(isActive: isActive)
-    }
-
-    func speak(_ text: String) {
-        TTSEngine.shared.speakEvent(text)
     }
 
     func pluginConnectionChanged(store: MumbleStore) {

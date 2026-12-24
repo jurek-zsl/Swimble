@@ -75,7 +75,7 @@ public final class PluginCenter {
 
     static let migrationDefaultsKey = "Swimble_PluginPathsMigrated"
     /// Honest description of the security model, shown wherever grants are.
-    public static let privilegeNotice = "Plugins run inside Swimble with full privileges; permissions are a courtesy, not a sandbox."
+    public static var privilegeNotice: String { String(localized: "Plugins run inside Swimble with full privileges; permissions are a courtesy, not a sandbox.") }
 
     private init() {}
 
@@ -95,13 +95,13 @@ public final class PluginCenter {
         observeAppState()
 
         let preferences = ClientPreferences.shared
-        let migrated = UserDefaults.standard.bool(forKey: Self.migrationDefaultsKey)
+        let migrated = AppDefaults.standard.bool(forKey: Self.migrationDefaultsKey)
         let legacy = PluginMigration.legacyPathsForBootstrap(paths: preferences.pluginPaths, alreadyMigrated: migrated)
         Task { @MainActor in
             do {
                 let list = try await manager.bootstrap(legacyPaths: legacy, safeMode: safeMode)
                 if !migrated {
-                    UserDefaults.standard.set(true, forKey: Self.migrationDefaultsKey)
+                    AppDefaults.standard.set(true, forKey: Self.migrationDefaultsKey)
                     if !preferences.pluginPaths.isEmpty { preferences.pluginPaths = [] }
                 }
                 self.plugins = list
@@ -471,7 +471,7 @@ public final class PluginCenter {
             guard stageHostStore(for: id) != nil else { return }
         }
         stageModes[id] = mode
-        UserDefaults.standard.set(mode.rawValue, forKey: Self.stageModeDefaultsKey(id))
+        AppDefaults.standard.set(mode.rawValue, forKey: Self.stageModeDefaultsKey(id))
         if mode == .window {
             pendingWindowOpen = id
         } else if pendingWindowOpen == id {
@@ -532,7 +532,7 @@ public final class PluginCenter {
     }
 
     private static func rememberedStageMode(_ id: PluginWindowID) -> PluginStageMode? {
-        UserDefaults.standard.string(forKey: stageModeDefaultsKey(id)).flatMap(PluginStageMode.init(rawValue:))
+        AppDefaults.standard.string(forKey: stageModeDefaultsKey(id)).flatMap(PluginStageMode.init(rawValue:))
     }
 
     // MARK: Prompts, bind and permission requests
@@ -598,7 +598,7 @@ public final class PluginCenter {
             return
         }
         guard let title = obj["title"]?.stringValue else { return }
-        _ = EventNotificationManager.shared // makes sure authorization was requested
+        EventNotificationManager.shared.requestNotificationPermissions()
         let content = UNMutableNotificationContent()
         content.title = title
         content.subtitle = displayName(for: pluginKey)
@@ -754,7 +754,7 @@ public final class PluginCenter {
         guard let manager else { return }
         if GlobalPTT.shared.activeStore === store || GlobalPTT.shared.activeStore == nil { focusDidChange(to: store) }
         if let conn = store.client?.pluginConnectionId() {
-            manager.replaceLocalMutes(connId: conn, sessions: store.userLocalMutes.filter(\.value).map(\.key).sorted())
+            manager.replaceLocalMutes(connId: conn, sessions: store.users.filter { store.localSetting(for: $0).isMuted }.map(\.sessionId).sorted())
             store.client?.setPluginConnectionTitle(title: store.activeBookmark?.name ?? "Swimble")
         }
     }

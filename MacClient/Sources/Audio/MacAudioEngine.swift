@@ -92,13 +92,20 @@ final class MicProcessor: @unchecked Sendable {
     }
 }
 
+/// Something that keeps the user from hearing or being heard.
+public struct AudioProblem: Equatable, Sendable {
+    public var text: String
+    /// Fixed in System Settings, not by trying again.
+    public var isMicrophoneAccess: Bool
+}
+
 enum AudioEngineError: LocalizedError {
     case invalidInputFormat(String)
     case invalidOutputFormat(String)
     var errorDescription: String? {
         switch self {
-        case .invalidInputFormat(let f): return "The microphone reported an unusable audio format (\(f))."
-        case .invalidOutputFormat(let f): return "The output device reported an unusable audio format (\(f))."
+        case .invalidInputFormat(let f): return String(localized: "The microphone reported an unusable audio format (\(f)).")
+        case .invalidOutputFormat(let f): return String(localized: "The output device reported an unusable audio format (\(f)).")
         }
     }
 }
@@ -150,7 +157,9 @@ public final class MacAudioEngine: @unchecked Sendable {
     /// Posts user-visible audio problems (wired to the chat log by MumbleStore).
     @ObservationIgnored public var onStatusMessage: ((String) -> Void)?
     private var sourceNode: AVAudioSourceNode?
-    private var testPlayers: [UUID: AVAudioPlayerNode] = [:]
+    /// Plays the test sound; nil when none is playing.
+    private var testPlayer: AVAudioPlayerNode?
+    public var isPlayingTestSound: Bool { testPlayer != nil }
     private let client: MumbleClient
     private let endpoint: NativeAudioEndpoint
     private var meterTimer: Timer?
@@ -162,9 +171,11 @@ public final class MacAudioEngine: @unchecked Sendable {
     private var selectedOutputUID = ""
     private var routedInput = false
     private var routedOutput = false
-    public var lastError: String?
+    /// What keeps the user from hearing or being heard, until audio works again.
+    public private(set) var problem: AudioProblem?
+    @ObservationIgnored private var recoveryAttempts = 0
     public var isPreviewing: Bool { previewUsers > 0 }
-    public func beginPreview() { previewUsers += 1; do { try start() } catch { lastError = error.localizedDescription } }
+    public func beginPreview() { previewUsers += 1; try? start() }
     public func endPreview() { previewUsers = max(0, previewUsers - 1); if previewUsers == 0 && client.getMySession() == nil { stop() } }
     public func selectDevices(input: String, output: String) {
         guard selectedInputUID != input || selectedOutputUID != output else { return }
@@ -179,8 +190,29 @@ public final class MacAudioEngine: @unchecked Sendable {
         guard shouldRun, !restarting else { return }
         if resetFailures { splitCaptureFailed = false }
         restarting = true; stopGraph()
-        do { try start() } catch { lastError = error.localizedDescription }
+        try? start()
         restarting = false
+    }
+    /// Starts from scratch, giving every mode that failed before another chance.
+    public func retry() {
+        voiceProcessingFailed = false
+        sinkCaptureFailed = false
+        splitCaptureFailed = false
+        recoveryAttempts = 0
+        reportedMessages.removeAll()
+        if shouldRun { restartForHardwareChange() } else { try? start() }
+    }
+    /// No mode worked: try again when a device appears, and a few times by itself.
+    private func recoverLater() {
+        startDeviceListener()
+        guard recoveryAttempts < 5 else { return }
+        recoveryAttempts += 1
+        let delay = Duration.seconds(2 * recoveryAttempts)
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, self.shouldRun, !self.isRunning else { return }
+            self.restartForHardwareChange()
+        }
     }
 
 
@@ -316,7 +348,7 @@ public final class MacAudioEngine: @unchecked Sendable {
     public var isAirPodsAudioLockEnabled: Bool = true {
         didSet {
             if oldValue != isAirPodsAudioLockEnabled && isRunning { restartForHardwareChange() }
-            UserDefaults.standard.set(isAirPodsAudioLockEnabled, forKey: "Swimble_AirPodsAudioLock")
+            AppDefaults.standard.set(isAirPodsAudioLockEnabled, forKey: "Swimble_AirPodsAudioLock")
         }
     }
 
@@ -324,7 +356,7 @@ public final class MacAudioEngine: @unchecked Sendable {
     /// Disabled selects Apple's minimum attenuation; enabled follows speech activity.
     public var isAudioDuckingEnabled: Bool = false {
         didSet {
-            UserDefaults.standard.set(isAudioDuckingEnabled, forKey: "Swimble_AudioDucking")
+            AppDefaults.standard.set(isAudioDuckingEnabled, forKey: "Swimble_AudioDucking")
             applyAudioDuckingConfig()
         }
     }
@@ -333,7 +365,7 @@ public final class MacAudioEngine: @unchecked Sendable {
     public var isVoiceProcessingEnabled: Bool = true {
         didSet {
             guard oldValue != isVoiceProcessingEnabled else { return }
-            UserDefaults.standard.set(isVoiceProcessingEnabled, forKey: "Swimble_VoiceProcessing")
+            AppDefaults.standard.set(isVoiceProcessingEnabled, forKey: "Swimble_VoiceProcessing")
             applyVoiceProcessingConfig()
         }
     }
@@ -344,22 +376,22 @@ public final class MacAudioEngine: @unchecked Sendable {
         self.client = client
         self.endpoint = NativeAudioEndpoint(client: client)
         self.transmitState = AudioTransmitState()
-        if UserDefaults.standard.object(forKey: "Swimble_AirPodsAudioLock") != nil {
-            self.isAirPodsAudioLockEnabled = UserDefaults.standard.bool(forKey: "Swimble_AirPodsAudioLock")
-        } else if UserDefaults.standard.object(forKey: "MumbleGlass_AirPodsAudioLock") != nil {
-            self.isAirPodsAudioLockEnabled = UserDefaults.standard.bool(forKey: "MumbleGlass_AirPodsAudioLock")
+        if AppDefaults.standard.object(forKey: "Swimble_AirPodsAudioLock") != nil {
+            self.isAirPodsAudioLockEnabled = AppDefaults.standard.bool(forKey: "Swimble_AirPodsAudioLock")
+        } else if AppDefaults.standard.object(forKey: "MumbleGlass_AirPodsAudioLock") != nil {
+            self.isAirPodsAudioLockEnabled = AppDefaults.standard.bool(forKey: "MumbleGlass_AirPodsAudioLock")
         } else {
             self.isAirPodsAudioLockEnabled = true
         }
 
-        if UserDefaults.standard.object(forKey: "Swimble_AudioDucking") != nil {
-            self.isAudioDuckingEnabled = UserDefaults.standard.bool(forKey: "Swimble_AudioDucking")
+        if AppDefaults.standard.object(forKey: "Swimble_AudioDucking") != nil {
+            self.isAudioDuckingEnabled = AppDefaults.standard.bool(forKey: "Swimble_AudioDucking")
         } else {
             self.isAudioDuckingEnabled = false
         }
 
-        if UserDefaults.standard.object(forKey: "Swimble_VoiceProcessing") != nil {
-            self.isVoiceProcessingEnabled = UserDefaults.standard.bool(forKey: "Swimble_VoiceProcessing")
+        if AppDefaults.standard.object(forKey: "Swimble_VoiceProcessing") != nil {
+            self.isVoiceProcessingEnabled = AppDefaults.standard.bool(forKey: "Swimble_VoiceProcessing")
         } else {
             self.isVoiceProcessingEnabled = true
         }
@@ -405,8 +437,8 @@ public final class MacAudioEngine: @unchecked Sendable {
         captureUnit.stop()
         stopDeviceListener()
         engine.stop()
-        for player in testPlayers.values { player.stop() }
-        testPlayers.removeAll()
+        testPlayer?.stop()
+        testPlayer = nil
         sourceNode = nil
         sinkNode = nil
         engine = AVAudioEngine()
@@ -478,7 +510,7 @@ public final class MacAudioEngine: @unchecked Sendable {
                     guard self.shouldRun else { return }
                     self.stopGraph()
                     self.shouldRun = true
-                    do { try self.start() } catch { self.lastError = error.localizedDescription }
+                    try? self.start()
                 }
             }
         }
@@ -515,7 +547,7 @@ public final class MacAudioEngine: @unchecked Sendable {
 
     /// Tries each mode on a fresh engine until one starts.
     private func startFirstWorking(_ modes: [AudioGraphMode], micStatus: AVAuthorizationStatus, wouldRoute: Bool) throws {
-        lastError = nil
+        problem = nil
         statusNote = nil
         var lastFailure: Error?
         for (index, mode) in modes.enumerated() {
@@ -529,6 +561,7 @@ public final class MacAudioEngine: @unchecked Sendable {
                 currentMode = mode
                 undoDuckingIfDisabled()
                 fallbackModes = Array(modes.dropFirst(index + 1))
+                recoveryAttempts = 0
                 describeRunningMode(mode, micStatus: micStatus, wouldRoute: wouldRoute)
                 scheduleWatchdog(micStatus: micStatus, wouldRoute: wouldRoute)
                 return
@@ -547,8 +580,8 @@ public final class MacAudioEngine: @unchecked Sendable {
             }
         }
         let error = lastFailure ?? AudioEngineError.invalidOutputFormat("no modes")
-        lastError = error.localizedDescription
-        report("Audio could not start on any device configuration: \(error.localizedDescription)")
+        report(AudioProblem(text: String(localized: "Audio couldn't start: \(error.localizedDescription)"), isMicrophoneAccess: false))
+        recoverLater()
         throw error
     }
 
@@ -557,29 +590,35 @@ public final class MacAudioEngine: @unchecked Sendable {
         audioLog.notice("Audio running: \(mode.description, privacy: .public) input=\(inputDevice) output=\(self.engine.outputNode.auAudioUnit.deviceID) playbackFormat=\(self.engine.outputNode.inputFormat(forBus: 0).description, privacy: .public)")
         if !mode.input {
             if micStatus == .notDetermined {
-                statusNote = "Waiting for microphone permission."
+                statusNote = String(localized: "Waiting for microphone permission.")
             } else if micStatus == .denied || micStatus == .restricted {
-                statusNote = "Microphone access is turned off for Swimble."
-                report("Swimble can't use the microphone: access is turned off in System Settings ▸ Privacy & Security ▸ Microphone. You can hear others but they can't hear you.")
+                statusNote = String(localized: "Microphone access is turned off for Swimble.")
+                report(AudioProblem(text: String(localized: "Swimble can't use the microphone: access is turned off in System Settings ▸ Privacy & Security ▸ Microphone. You can hear others but they can't hear you."), isMicrophoneAccess: true))
             } else {
-                statusNote = "Playback only: the microphone could not be opened."
-                report("Audio is running without the microphone, so others can't hear you. Check the selected input device.")
+                statusNote = String(localized: "Playback only: the microphone could not be opened.")
+                report(AudioProblem(text: String(localized: "Audio is running without the microphone, so others can't hear you. Check the selected input device."), isMicrophoneAccess: false))
             }
         } else if !mode.routeDevices && wouldRoute {
-            statusNote = "Using the system default devices: the selected devices could not be opened."
-            report("Audio is using the system default microphone and speakers because the selected devices could not be opened.")
+            statusNote = String(localized: "Using the system default devices: the selected devices could not be opened.")
+            tell(String(localized: "Audio is using the system default microphone and speakers because the selected devices could not be opened."))
         } else if !mode.voiceProcessing && isVoiceProcessingEnabled {
-            statusNote = "Echo cancellation is unavailable on this device setup, so it is turned off for now."
-            report("Echo cancellation could not start on this device setup, so audio is running without it.")
+            statusNote = String(localized: "Echo cancellation is unavailable on this device setup, so it is turned off for now.")
+            tell(String(localized: "Echo cancellation could not start on this device setup, so audio is running without it."))
         } else if mode.voiceProcessing && !mode.splitCapture {
-            statusNote = "Echo cancellation is on, so playback is mono on this device setup."
+            statusNote = String(localized: "Echo cancellation is on, so playback is mono on this device setup.")
         } else {
             statusNote = nil
         }
     }
 
-    /// Posts a problem to the chat once per app session.
-    private func report(_ message: String) {
+    /// Keeps the problem on screen and posts it to the chat.
+    private func report(_ found: AudioProblem) {
+        problem = found
+        tell(found.text)
+    }
+
+    /// Posts a message to the chat once per app session.
+    private func tell(_ message: String) {
         audioLog.notice("\(message, privacy: .public)")
         guard reportedMessages.insert(message).inserted else { return }
         onStatusMessage?(message)
@@ -622,11 +661,11 @@ public final class MacAudioEngine: @unchecked Sendable {
             if self.splitCaptureFailed { remaining.removeAll { $0.splitCapture } }
             guard !remaining.isEmpty else {
                 if inputStalled {
-                    self.statusNote = "No audio is arriving from the microphone."
-                    self.report("No audio is arriving from the microphone. Check the input device and System Settings ▸ Privacy & Security ▸ Microphone.")
+                    self.statusNote = String(localized: "No audio is arriving from the microphone.")
+                    self.report(AudioProblem(text: String(localized: "No audio is arriving from the microphone. Check the input device and System Settings ▸ Privacy & Security ▸ Microphone."), isMicrophoneAccess: false))
                 } else {
-                    self.statusNote = "The output device is not playing audio."
-                    self.report("The audio output device is not playing anything. Try another output device.")
+                    self.statusNote = String(localized: "The output device is not playing audio.")
+                    self.report(AudioProblem(text: String(localized: "The audio output device is not playing anything. Try another output device."), isMicrophoneAccess: false))
                 }
                 return
             }
@@ -755,7 +794,7 @@ public final class MacAudioEngine: @unchecked Sendable {
         updateMeterTimer()
     }
 
-    public func stop() { shouldRun = false; statusNote = nil; stopGraph() }
+    public func stop() { shouldRun = false; statusNote = nil; problem = nil; recoveryAttempts = 0; stopGraph() }
     private func stopGraph() {
         meterTimer?.invalidate(); meterTimer = nil
         // Before deactivating Rust: edges posted until now belong to this run.
@@ -768,8 +807,7 @@ public final class MacAudioEngine: @unchecked Sendable {
         guard isRunning else { swimble_audio_active(endpoint.handle, false); return }
         engine.stop()
         swimble_audio_active(endpoint.handle, false)
-        for player in testPlayers.values { player.stop(); engine.detach(player) }
-        testPlayers.removeAll()
+        if let testPlayer { testPlayer.stop(); engine.detach(testPlayer); self.testPlayer = nil }
 
         if let sink = sinkNode {
             engine.disconnectNodeInput(sink)
@@ -807,41 +845,47 @@ public final class MacAudioEngine: @unchecked Sendable {
                 if !pttOnCuePath.isEmpty {
                     SoundManager.shared.playSound(filePath: pttOnCuePath)
                 } else {
-                    NSSound(named: "Pop")?.play()
+                    SoundManager.shared.play(.on)
                 }
             } else {
                 if !pttOffCuePath.isEmpty {
                     SoundManager.shared.playSound(filePath: pttOffCuePath)
                 } else {
-                    NSSound(named: "Tink")?.play()
+                    SoundManager.shared.play(.joined)
                 }
             }
         }
     }
 
-    public func playTestTone() {
-        do {
-            try start()
-            let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
-            let player = AVAudioPlayerNode()
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 28800), let data = buffer.floatChannelData else { return }
-            let id = UUID()
-            testPlayers[id] = player
-            engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: format)
-            buffer.frameLength = 28800
-            for i in 0..<28800 {
-                let envelope = min(1.0, Double(i)/240.0) * min(1.0, Double(28800-i)/2400.0)
-                let value = Float(sin(2.0 * .pi * 440.0 * Double(i)/48000.0) * 0.12 * envelope)
-                data[0][i] = value; data[1][i] = value
-            }
-            player.scheduleBuffer(buffer) { [weak self] in
-                Task { @MainActor [weak self] in
-                    guard let self, let completed = self.testPlayers.removeValue(forKey: id) else { return }
-                    completed.stop(); self.engine.detach(completed)
-                }
-            }
-            player.play()
-        } catch { lastError = error.localizedDescription }
+    /// A quiet repeated tone, about `seconds` long.
+    /// It stops with `stopTestSound()` or by itself.
+    public func playTestSound(seconds: Double = 0.6) {
+        stopTestSound()
+        do { try start() } catch { return }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+        let half = 28_800, rounds = max(1, Int((seconds / 0.6).rounded()))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(half)), let data = buffer.floatChannelData else { return }
+        buffer.frameLength = AVAudioFrameCount(half)
+        for i in 0..<half {
+            let envelope = min(1.0, Double(i) / 240) * min(1.0, Double(half - i) / 2400)
+            let value = Float(sin(2 * .pi * 440 * Double(i) / 48_000) * 0.12 * envelope)
+            data[0][i] = value; data[1][i] = value
+        }
+        let player = AVAudioPlayerNode()
+        testPlayer = player
+        engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: format)
+        for _ in 1..<max(1, rounds) { player.scheduleBuffer(buffer, completionHandler: nil) }
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { @MainActor [weak self] in if self?.testPlayer === player { self?.stopTestSound() } }
+        }
+        player.play()
+    }
+
+    public func stopTestSound() {
+        guard let player = testPlayer else { return }
+        testPlayer = nil
+        player.stop()
+        engine.detach(player)
     }
 
     private func configureDeviceRouting(voiceProcessing: Bool, includeInput: Bool) throws {
@@ -975,6 +1019,7 @@ public final class MacAudioEngine: @unchecked Sendable {
     }
 
     private func splitCaptureDevicesChanged() {
+        if shouldRun, !isRunning, !restarting { restartForHardwareChange(); return }
         guard isRunning, !restarting, currentMode?.splitCapture == true else { return }
         let outputID = engine.outputNode.auAudioUnit.deviceID
         let alive = Self.deviceIsAlive(captureUnit.inputDevice) && Self.deviceIsAlive(captureUnit.outputDevice)

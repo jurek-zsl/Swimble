@@ -1,141 +1,27 @@
 import SwiftUI
-import AppKit
 
-/// Helper function to quickly check if an HTML or text string contains embedded or remote images.
-public func containsImages(_ text: String) -> Bool {
-    text.contains("<img") ||
-    text.contains("data:image/") ||
-    text.contains("![](") ||
-    text.contains("![") ||
-    text.contains(".png") ||
-    text.contains(".jpg") ||
-    text.contains(".jpeg") ||
-    text.contains(".webp") ||
-    text.contains(".gif")
+/// Whether a comment or description has pictures in it.
+func containsImages(_ html: String) -> Bool {
+    let content = ChatContentCache.shared.content(of: html)
+    return !content.inlineImages.isEmpty || !content.remoteImages.isEmpty
 }
 
-/// View that renders rich text alongside embedded Base64 images and remote URLs
-/// found in channel descriptions, user bios/comments, or server notices.
-public struct RichDescriptionView: View {
-    public let rawHtml: String
-    public let accentTint: Color
-    public var maxImageHeight: CGFloat = 200
-
-    @State private var previewImageItem: IdentifiableImage? = nil
-
-    public init(rawHtml: String, accentTint: Color = .cyan, maxImageHeight: CGFloat = 200) {
-        self.rawHtml = rawHtml
-        self.accentTint = accentTint
-        self.maxImageHeight = maxImageHeight
-    }
-
-    private var cleanAttributedText: AttributedString {
-        let stripped = cleanChatMessageText(from: rawHtml)
-        return parseChatMessageBody(stripped)
-    }
-
-    private var dataUriImages: [NSImage] {
-        extractDataUriImages(from: rawHtml)
-    }
-
-    private var remoteImageUrls: [URL] {
-        extractRemoteImageUrls(from: rawHtml)
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Render text portion
-            if !cleanAttributedText.characters.isEmpty {
-                Text(cleanAttributedText)
-                    .font(.system(size: 13))
-                    .lineSpacing(3)
-                    .lineLimit(nil)
-                    .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Render inline Base64 data-uri images
-            if !dataUriImages.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(dataUriImages.enumerated()), id: \.offset) { _, img in
-                        Image(nsImage: img)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(maxHeight: maxImageHeight)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                            }
-                            .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                previewImageItem = IdentifiableImage(image: img)
-                            }
-                            .contextMenu {
-                                Button("Copy Image") {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.writeObjects([img])
-                                }
-                                Button("Save Image to Downloads...") {
-                                    ChatImageHelper.saveImageToDisk(img)
-                                }
-                            }
-                    }
-                }
-            }
-
-            // Render remote URL images
-            if !remoteImageUrls.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(remoteImageUrls, id: \.self) { url in
-                        RemoteChatImageView(url: url) { selectedImg in
-                            previewImageItem = IdentifiableImage(image: selectedImg)
-                        }
-                    }
-                }
-            }
-        }
-        .sheet(item: $previewImageItem) { item in
-            ImagePreviewModal(image: item.image)
-        }
-    }
-}
-
-/// Rich text that may still be on its way from the server (comments and channel
-/// descriptions are fetched on demand): shows a spinner until `rawHtml` arrives,
-/// and a Retry button if it takes too long.
-public struct LazyRichDescriptionView: View {
-    public let rawHtml: String?
-    public let accentTint: Color
-    /// Asks for the content again (Rust allows a new request after a few seconds).
-    public var retry: (() -> Void)?
-
+/// A comment or description that may still be on its way from the server.
+struct LazyRichDescriptionView: View {
+    let html: String?
+    /// Asks again; the core allows that after a few seconds.
+    let retry: () -> Void
     @State private var attempt = 0
     @State private var timedOut = false
 
-    public init(rawHtml: String?, accentTint: Color = .cyan, retry: (() -> Void)? = nil) {
-        self.rawHtml = rawHtml
-        self.accentTint = accentTint
-        self.retry = retry
-    }
-
-    public var body: some View {
-        if let rawHtml {
-            RichDescriptionView(rawHtml: rawHtml, accentTint: accentTint)
+    var body: some View {
+        if let html {
+            ChatContentView(html: html, maxImageHeight: 220)
         } else {
             HStack(spacing: 8) {
                 if timedOut {
-                    Text("Couldn't load.").foregroundStyle(.secondary)
-                    if let retry {
-                        Button("Retry") {
-                            timedOut = false
-                            attempt += 1
-                            retry()
-                        }
-                        .controlSize(.small)
-                    }
+                    Text("This couldn't be loaded.").foregroundStyle(.secondary)
+                    Button("Try Again") { timedOut = false; attempt += 1; retry() }.controlSize(.small)
                 } else {
                     ProgressView().controlSize(.small)
                     Text("Loading…").foregroundStyle(.secondary)
@@ -150,40 +36,50 @@ public struct LazyRichDescriptionView: View {
     }
 }
 
-/// Covers a comment/description editor until the current text was fetched, so
-/// typing cannot be overwritten when it arrives. After a timeout it offers to
-/// edit anyway (starting from empty text).
-public struct BlobEditorLoadingOverlay: View {
-    public let failed: Bool
-    public let editAnyway: () -> Void
+/// The popover for a channel's description or a user's comment.
+struct RichTextCard<Header: View>: View {
+    let html: String?
+    let retry: () -> Void
+    let close: () -> Void
+    @ViewBuilder let header: Header
 
-    public init(failed: Bool, editAnyway: @escaping () -> Void) {
-        self.failed = failed
-        self.editAnyway = editAnyway
-    }
-
-    public var body: some View {
-        VStack(spacing: 10) {
-            if failed {
-                Text("Couldn't load the current text.")
-                    .foregroundStyle(.secondary)
-                Button("Edit Anyway", action: editAnyway)
-                    .controlSize(.small)
-            } else {
-                ProgressView().controlSize(.small)
-                Text("Loading current text…").foregroundStyle(.secondary)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                header.font(.headline).lineLimit(1)
+                Spacer()
+                Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel("Close")
             }
+            Divider()
+            ScrollView { LazyRichDescriptionView(html: html, retry: retry).frame(maxWidth: .infinity, alignment: .leading) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .padding(14)
+        .frame(minWidth: 340, idealWidth: 420, maxWidth: 520, minHeight: 120, maxHeight: 460)
+        // The rows this opens from limit their own text to one line.
+        .lineLimit(nil)
+    }
+}
+
+struct ChannelDescriptionCard: View {
+    let store: MumbleStore
+    let channel: ChannelInfo
+    let close: () -> Void
+
+    var body: some View {
+        RichTextCard(html: store.channelDescription(for: channel), retry: { _ = store.channelDescription(for: channel) }, close: close) {
+            Label { Text(verbatim: channel.name) } icon: { Image(systemName: "folder.fill").foregroundStyle(store.accentTint) }
+        }
     }
 }
 
 /// A popover for text fetched on demand (comments, channel descriptions). It
 /// opens only once `text` is here, so it is sized for the real content rather
 /// than for a spinner (a popover keeps the size it opened with). If the text
-/// takes longer than `timeout`, it opens anyway (the content shows Retry), and
-/// it reopens at the right size when the text then arrives.
+/// takes longer than `timeout`, it opens anyway (the content offers to try again),
+/// and it reopens at the right size when the text then arrives.
 private struct OnDemandPopover<PopoverContent: View>: ViewModifier {
     @Binding var isPresented: Bool
     let text: String?
@@ -209,7 +105,7 @@ private struct OnDemandPopover<PopoverContent: View>: ViewModifier {
             .onChange(of: isPresented, initial: true) { sync() }
             .onChange(of: text != nil) {
                 if shown && shownWithoutText && text != nil {
-                    // Opened on the Retry state: reopen sized for the content.
+                    // Opened without the text: reopen sized for the content.
                     shown = false
                     Task { @MainActor in sync() }
                 } else {
@@ -231,7 +127,7 @@ private struct OnDemandPopover<PopoverContent: View>: ViewModifier {
     }
 }
 
-public extension View {
+extension View {
     /// Like `.popover(isPresented:)`, but waits for `text` (read it only while
     /// presenting, so the fetch starts then) before opening.
     func onDemandPopover<C: View>(isPresented: Binding<Bool>, text: String?, arrowEdge: Edge = .top,
@@ -239,5 +135,44 @@ public extension View {
                                   @ViewBuilder content: @escaping () -> C) -> some View {
         modifier(OnDemandPopover(isPresented: isPresented, text: text, arrowEdge: arrowEdge,
                                  timeout: timeout, popoverContent: content))
+    }
+}
+
+/// Shows a channel's description after the pointer rested on its row, and hides
+/// it once the pointer left both the row and the popover, unless it was opened
+/// on purpose.
+struct ChannelDescriptionPopover: ViewModifier {
+    let store: MumbleStore
+    let channel: ChannelInfo
+    @Binding var isPinned: Bool
+    @State private var isShown = false
+    @State private var isOverRow = false
+    @State private var isOverPopover = false
+    @State private var change: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                isOverRow = inside
+                guard channel.descriptionHash != nil else { return }
+                // Fetch now, so the text is usually here when the popover opens.
+                if inside { _ = store.channelDescription(for: channel) }
+                schedule(show: inside)
+            }
+            .onChange(of: isPinned) { _, pinned in if pinned { change?.cancel(); isShown = true } }
+            .onChange(of: isShown) { _, shown in if !shown { isPinned = false; change?.cancel() } }
+            .onDisappear { change?.cancel() }
+            .onDemandPopover(isPresented: $isShown, text: isShown ? store.channelDescription(for: channel) : nil, arrowEdge: .trailing) {
+                ChannelDescriptionCard(store: store, channel: channel) { isShown = false }
+                    .onHover { inside in isOverPopover = inside; if !inside { schedule(show: false) } }
+            }
+    }
+
+    private func schedule(show: Bool) {
+        change?.cancel()
+        change = Task {
+            guard (try? await Task.sleep(for: .milliseconds(show ? 1200 : 250))) != nil else { return }
+            if show { if isOverRow { isShown = true } } else if !isOverRow, !isOverPopover, !isPinned { isShown = false }
+        }
     }
 }

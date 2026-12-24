@@ -12,10 +12,13 @@ protocol IdentityStoring: AnyObject {
     var identityError: String? { get }
     /// Saves to the Keychain first; on failure throws and leaves the identity as it was.
     func updateClientIdentity(_ newIdentity: ClientIdentity) async throws
+    /// The identity in use now also exists in a file of the user's.
+    func markIdentityBackedUp()
 }
 
 extension MumbleStore: IdentityStoring {
     var currentIdentity: ClientIdentity? { isIdentityReady ? clientIdentity : nil }
+    func markIdentityBackedUp() { IdentityStore.shared.markBackedUp() }
 }
 
 /// The crypto the flow runs, swappable in tests.
@@ -115,7 +118,7 @@ final class CertificateFlow {
         } catch let error as CertificateActionError {
             status = .failure(error.localizedDescription); return
         } catch {
-            status = .failure("The file couldn't be read. Try copying it to On My iPhone in Files first.")
+            status = .failure(String(localized: "The file couldn't be read. Copy it to this device first, then try again."))
             return
         }
         await beginImport(data: data, fileName: url.lastPathComponent)
@@ -164,14 +167,14 @@ final class CertificateFlow {
         } catch let error as CertificateActionError {
             return .failure(error)
         } catch {
-            return .failure(.wrongPassword)
+            return .failure(.other(error.localizedDescription))
         }
     }
 
     private func stage(_ identity: ClientIdentity, fileName: String) {
         let fingerprint = MumbleStore.computeFingerprint(pem: identity.certPem)
         if store.isIdentityReady && fingerprint == store.certFingerprint {
-            status = .success("This certificate is already your identity. Nothing changed.")
+            status = .success(String(localized: "This certificate is already your identity. Nothing changed."))
             return
         }
         pendingReplacement = PendingReplacement(fileName: fileName, fingerprint: fingerprint, identity: identity)
@@ -183,7 +186,7 @@ final class CertificateFlow {
         guard let pending = pendingReplacement else { return }
         pendingReplacement = nil
         guard canReplace else { return }
-        await install(pending.identity, success: "Imported \(pending.fileName). It is now your identity.")
+        await install(pending.identity, success: String(localized: "Imported \(pending.fileName). It is now your identity."), fromFile: true)
     }
 
     // MARK: Generate
@@ -198,20 +201,21 @@ final class CertificateFlow {
         isWorking = false
         switch result {
         case .success(let identity):
-            await install(identity, success: "A new certificate is now your identity.")
+            await install(identity, success: String(localized: "A new certificate is now your identity."), fromFile: false)
         case .failure(let error):
-            status = .failure("A new certificate could not be created. \(error.localizedDescription)")
+            status = .failure(String(localized: "A new certificate could not be created. \(error.localizedDescription)"))
         }
     }
 
-    private func install(_ identity: ClientIdentity, success: String) async {
+    private func install(_ identity: ClientIdentity, success: String, fromFile: Bool) async {
         isWorking = true
         defer { isWorking = false }
         do {
             try await store.updateClientIdentity(identity)
+            if fromFile { store.markIdentityBackedUp() }
             status = .success(success)
         } catch {
-            status = .failure("Your identity was not changed: it could not be saved to the Keychain.")
+            status = .failure(String(localized: "Your identity was not changed: it could not be saved to the Keychain."))
         }
     }
 
@@ -219,7 +223,7 @@ final class CertificateFlow {
 
     /// Nil when the export password is acceptable. Blank is allowed, as on the Mac.
     static func exportPasswordProblem(password: String, confirmation: String) -> String? {
-        password == confirmation ? nil : "The passwords don't match."
+        password == confirmation ? nil : String(localized: "The passwords don't match.")
     }
 
     /// Writes the current identity to a new, protected temp file for the share sheet.
@@ -248,7 +252,29 @@ final class CertificateFlow {
         } catch let error as CertificateActionError {
             status = .failure(error.localizedDescription)
         } catch {
-            status = .failure("The certificate file could not be written.")
+            status = .failure(String(localized: "The certificate file could not be written."))
+        }
+    }
+
+    /// Writes the current identity to a place the user chose.
+    func export(password: String, to url: URL) async {
+        status = nil
+        guard let identity = store.currentIdentity else {
+            status = .failure(CertificateActionError.identityUnavailable.localizedDescription)
+            return
+        }
+        let exportP12 = operations.exportP12
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await Task.detached { try exportP12(identity, password).write(to: url, options: .atomic) }.value
+            // Somebody may have replaced the identity in the meantime.
+            if store.currentIdentity?.certPem == identity.certPem { store.markIdentityBackedUp() }
+            status = .success(String(localized: "Your certificate was saved to \(url.lastPathComponent)."))
+        } catch let error as CertificateActionError {
+            status = .failure(error.localizedDescription)
+        } catch {
+            status = .failure(String(localized: "The certificate file could not be written."))
         }
     }
 

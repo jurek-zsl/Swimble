@@ -19,8 +19,8 @@ struct PluginSettingsPane: View {
                 if center.safeMode { safeModeBanner }
 
                 SettingsCard {
-                    SettingsSectionHeader("Plugins", systemImage: "puzzlepiece.extension.fill",
-                                          subtitle: "Swimble loads Mumble plugins (positional audio and the Mumble plugin API) and Swimble extensions. " + PluginCenter.privilegeNotice)
+                    SettingsSectionHeader(title: Text("Plugins"), systemImage: "puzzlepiece.extension.fill",
+                                          subtitle: Text("Swimble loads Mumble plugins and its own extensions. \(PluginCenter.privilegeNotice)"))
                     HStack {
                         Button("Install Plugin…") { PluginInstallFlow.presentOpenPanel(origin: .settings) }
                             .buttonStyle(.borderedProminent)
@@ -351,7 +351,7 @@ private struct PluginRowCard: View {
 
     private var grantControls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SettingsRowLabel(title: "Capabilities", subtitle: PluginCenter.privilegeNotice)
+            SettingsRowLabel(title: Text("Capabilities"), subtitle: Text(verbatim: PluginCenter.privilegeNotice))
             let capabilities = Array(Set(info.requestedCaps).union(info.grantedCaps)).sorted()
             if capabilities.isEmpty {
                 Text("This plugin requests no Swimble capabilities.").font(.caption).foregroundStyle(.secondary)
@@ -406,7 +406,7 @@ struct PluginSettingsPageView: View {
                     }
                     if let schema = center.settingsSchemas[pluginKey], !schema.fields.isEmpty {
                         SettingsCard {
-                            SettingsSectionHeader(info.name, systemImage: "slider.horizontal.3")
+                            SettingsSectionHeader(title: Text(verbatim: info.name), systemImage: "slider.horizontal.3")
                             ForEach(schema.fields) { field in
                                 PluginSettingsFieldRow(pluginKey: pluginKey, field: field, value: binding(for: field))
                             }
@@ -460,7 +460,7 @@ private struct PluginSettingsFieldRow: View {
     private var control: some View {
         switch field.type {
         case "bool":
-            SettingsToggleRow(field.label, isOn: Binding(get: { value.boolValue ?? false }, set: { value = .bool($0) }))
+            Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { value = .bool($0) })) { Text(verbatim: field.label) }.toggleStyle(.switch)
         case "choice":
             Picker(field.label, selection: Binding(get: { value }, set: { value = $0 })) {
                 ForEach(field.options, id: \.value) { option in Text(option.label).tag(option.value) }

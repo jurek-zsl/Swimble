@@ -1,349 +1,209 @@
 import SwiftUI
 
-/// Server Ban List dialog allowing administrators to view, add, and remove IP/user bans.
+/// The server's ban list. Changes are collected and written together, because the
+/// server only knows "replace the whole list"; if it changed in the meantime,
+/// nothing is written.
 public struct BanListModal: View {
-    @Bindable public var store: MumbleStore
-    @Environment(\.dismiss) private var dismiss
+    let store: MumbleStore
+    /// What the server had when editing started, and what it should become.
+    @State private var base: [BanEntryInfo] = []
+    @State private var bans: [BanEntryInfo] = []
+    @State private var search = ""
+    @State private var selection: Int?
+    @State private var editing: Edit?
+    @State private var isSaving = false
+    @State private var problem: String?
 
-    @State private var searchText: String = ""
-    @State private var showAddSheet: Bool = false
-    @State private var newIp: String = ""
-    @State private var newMask: Int = 32
-    @State private var newReason: String = ""
-    @State private var selectedDurationPreset: DurationPreset = .oneDay
-    @State private var customDurationHours: Int = 24
-    @State private var banToRemove: BanEntryInfo? = nil
-    @State private var showConfirmRemove: Bool = false
-
-    public enum DurationPreset: String, CaseIterable, Identifiable {
-        case oneHour = "1 Hour"
-        case oneDay = "24 Hours"
-        case oneWeek = "7 Days"
-        case oneMonth = "30 Days"
-        case permanent = "Permanent"
-        case custom = "Custom"
-
-        public var id: String { rawValue }
-
-        public var hours: UInt32 {
-            match: switch self {
-            case .oneHour: return 1
-            case .oneDay: return 24
-            case .oneWeek: return 24 * 7
-            case .oneMonth: return 24 * 30
-            case .permanent: return 0
-            case .custom: return 24
-            }
-        }
+    private struct Edit: Identifiable {
+        let id = UUID()
+        let index: Int?
+        let ban: BanEntryInfo
     }
 
-    public init(store: MumbleStore) {
-        self.store = store
-    }
+    public init(store: MumbleStore) { self.store = store }
 
-    private var filteredBans: [BanEntryInfo] {
-        if searchText.isEmpty {
-            return store.banList
-        }
-        return store.banList.filter { ban in
-            ban.ip.localizedCaseInsensitiveContains(searchText) ||
-            ban.reason.localizedCaseInsensitiveContains(searchText) ||
-            ban.name.localizedCaseInsensitiveContains(searchText)
+    private var hasChanges: Bool { bans != base }
+    private var isLoading: Bool { store.banListState == .loading }
+
+    private var visible: [Int] {
+        bans.indices.filter { index in
+            search.isEmpty || [bans[index].ip, bans[index].name, bans[index].reason, bans[index].hash].contains { $0.localizedStandardContains(search) }
         }
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Header
+        DialogFrame(title: "Ban List", subtitle: "Who can't connect to \(store.sessionTitle)", icon: "nosign", tint: .red, isLoading: isLoading || isSaving,
+                    reload: { problem = nil; store.requestBanList() }) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    TextField("Search", text: $search, prompt: Text("Search bans")).textFieldStyle(.roundedBorder)
+                    Button("Add Ban…") { editing = Edit(index: nil, ban: BanEntryInfo(ip: "", mask: 32, name: "", hash: "", reason: "", start: "", duration: 0)) }
+                        .disabled(store.banListState != .loaded)
+                }
+                List(selection: $selection) {
+                    ForEach(visible, id: \.self) { index in
+                        row(bans[index]).tag(index)
+                            .contextMenu { actions(index) }
+                    }
+                }
+                .overlay {
+                    if let text = store.banListState.problem {
+                        ContentUnavailableView("Can't Load the Ban List", systemImage: "exclamationmark.triangle", description: Text(verbatim: text))
+                    } else if bans.isEmpty, store.banListState == .loaded {
+                        ContentUnavailableView("No Bans", systemImage: "checkmark.circle")
+                    } else if visible.isEmpty, !search.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    }
+                }
+                if let problem { ProblemLabel(problem) }
+                HStack {
+                    if let selection, bans.indices.contains(selection) { actions(selection) }
+                    Spacer()
+                    Button("Revert") { bans = base; selection = nil; problem = nil }.disabled(!hasChanges || isSaving)
+                    Button("Save Changes", action: save).buttonStyle(.borderedProminent).disabled(!hasChanges || isSaving)
+                }
+            }
+            .padding(20)
+        }
+        .frame(minWidth: 540, idealWidth: 640, minHeight: 400, idealHeight: 520)
+        .interactiveDismissDisabled(hasChanges)
+        .onAppear { store.requestBanList() }
+        .onChange(of: store.banListState) { if store.banListState == .loaded { adopt() } }
+        .sheet(item: $editing) { edit in
+            BanEditor(ban: edit.ban, allowsCertificateOnly: store.connectionInfo?.selectiveBans == true) { ban in
+                if let index = edit.index, bans.indices.contains(index) { bans[index] = ban } else { bans.append(ban) }
+            }
+        }
+    }
+
+    /// Takes over the server's list, unless that would throw away edits.
+    private func adopt() {
+        if hasChanges, store.banList != base {
+            problem = String(localized: "The list on the server changed while you were editing. Revert to see it.")
+        } else if !hasChanges {
+            bans = store.banList
+        }
+        base = store.banList
+        selection = nil
+    }
+
+    private func save() {
+        isSaving = true
+        problem = nil
+        Task {
+            let outcome = await store.updateBanList(from: base, to: bans)
+            isSaving = false
+            if let text = outcome.problem { problem = text } else { base = bans; store.requestBanList() }
+        }
+    }
+
+    @ViewBuilder private func actions(_ index: Int) -> some View {
+        Button("Edit…") { editing = Edit(index: index, ban: bans[index]) }
+        Button("Remove", role: .destructive) { bans.remove(at: index); selection = nil }
+    }
+
+    private func row(_ ban: BanEntryInfo) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "slash.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.red)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Server Ban List")
-                            .font(.headline.bold())
-                        Text("Manage network IP bans, certificate bans, and timeouts on this server.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
+                Text(verbatim: ban.name.isEmpty ? BanText.address(ban) : ban.name).font(.headline)
+                if !ban.name.isEmpty, !ban.ip.isEmpty { Text(verbatim: BanText.address(ban)).monospacedDigit().foregroundStyle(.secondary) }
                 Spacer()
-
-                Button {
-                    store.requestBanList()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.plain)
-                .help("Refresh ban list from server")
-
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
+                Text(verbatim: BanText.end(ban)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
+            if !ban.reason.isEmpty { Text(verbatim: ban.reason) }
+            HStack {
+                if let start = Format.serverDate(ban.start) { Text("Since \(start)") }
+                if !ban.hash.isEmpty { Text("Certificate \(String(ban.hash.prefix(12)))…").monospaced() }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
+}
 
-            Divider()
+enum BanText {
+    static func address(_ ban: BanEntryInfo) -> String {
+        guard !ban.ip.isEmpty else { return String(localized: "Certificate only") }
+        let isWhole = ban.mask == (ban.ip.contains(":") ? 128 : 32)
+        return isWhole ? ban.ip : "\(ban.ip)/\(ban.mask)"
+    }
+    static func end(_ ban: BanEntryInfo) -> String {
+        ban.duration == 0 ? String(localized: "Permanent") : Format.seconds(ban.duration) ?? ""
+    }
+}
 
-            VStack(spacing: 14) {
-                // Action Bar
-                HStack {
-                    // Search Bar
+private struct BanEditor: View {
+    let original: BanEntryInfo
+    let allowsCertificateOnly: Bool
+    let done: (BanEntryInfo) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var ban: BanEntryInfo
+    @State private var isPermanent: Bool
+    @State private var hours: Int
+
+    init(ban: BanEntryInfo, allowsCertificateOnly: Bool, done: @escaping (BanEntryInfo) -> Void) {
+        original = ban
+        self.allowsCertificateOnly = allowsCertificateOnly
+        self.done = done
+        _ban = State(initialValue: ban)
+        _isPermanent = State(initialValue: ban.duration == 0)
+        _hours = State(initialValue: ban.duration == 0 ? 24 : max(1, Int(ban.duration) / 3600))
+    }
+
+    private var result: BanEntryInfo {
+        var result = ban
+        result.ip = ban.ip.trimmingCharacters(in: .whitespacesAndNewlines)
+        result.hash = ban.hash.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // An untouched end keeps its exact seconds.
+        let wasPermanent = original.duration == 0
+        if isPermanent { result.duration = 0 } else if wasPermanent || hours != max(1, Int(original.duration) / 3600) { result.duration = UInt32(clamping: hours * 3600) }
+        return result
+    }
+    private var isValid: Bool { Swimble.isValidBan(ban: result, certificateOnly: allowsCertificateOnly) }
+
+    var body: some View {
+        Form {
+            TextField("Address", text: $ban.ip, prompt: Text(verbatim: "203.0.113.7"))
+                .onChange(of: ban.ip) { old, new in
+                    // Switching between IPv4 and IPv6 changes what "one address" means.
+                    if new.contains(":") != old.contains(":") { ban.mask = new.contains(":") ? 128 : 32 }
+                }
+            LabeledContent("Prefix length") {
+                Stepper(value: Binding(get: { Int(ban.mask) }, set: { ban.mask = UInt32($0) }), in: 8...(ban.ip.contains(":") ? 128 : 32)) {
+                    Text(verbatim: "/\(ban.mask)").monospacedDigit()
+                }
+            }
+            TextField("Certificate (SHA-1)", text: $ban.hash)
+            TextField("Name", text: $ban.name)
+            TextField("Reason", text: $ban.reason)
+            Toggle("Permanent", isOn: $isPermanent)
+            if !isPermanent {
+                LabeledContent("Ends after") {
                     HStack {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Filter bans by IP or reason...", text: $searchText)
-                            .textFieldStyle(.plain)
-                        if !searchText.isEmpty {
-                            Button {
-                                searchText = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
+                        TextField("Hours", value: $hours, format: .number).labelsHidden().frame(width: 70)
+                        Text("hours")
+                        Menu("Presets") {
+                            Button("1 hour") { hours = 1 }
+                            Button("1 day") { hours = 24 }
+                            Button("1 week") { hours = 168 }
+                            Button("30 days") { hours = 720 }
                         }
-                    }
-                    .padding(8)
-                    .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-
-                    Button {
-                        newIp = ""
-                        newMask = 32
-                        newReason = ""
-                        selectedDurationPreset = .oneDay
-                        showAddSheet = true
-                    } label: {
-                        Label("Add Ban", systemImage: "plus")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                }
-
-                HStack {
-                    Text("\(filteredBans.count) Active Ban\(filteredBans.count == 1 ? "" : "s")")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-
-                // Ban list table
-                if filteredBans.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "hand.raised.slash")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary.opacity(0.4))
-                            .padding(.top, 36)
-
-                        Text("No Active Bans")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.secondary)
-
-                        Text(searchText.isEmpty ? "There are currently no active bans on this server." : "No bans matched '\(searchText)'.")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        ForEach(filteredBans) { ban in
-                            HStack(spacing: 12) {
-                                Image(systemName: "shield.slash.fill")
-                                    .foregroundStyle(.red)
-                                    .font(.title3)
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(formatIpWithMask(ip: ban.ip, mask: ban.mask))
-                                            .font(.system(.body, design: .monospaced).bold())
-
-                                        if !ban.name.isEmpty {
-                                            Text("(\(ban.name))")
-                                                .font(.caption.bold())
-                                                .foregroundStyle(.secondary)
-                                        }
-
-                                        Text(formatDuration(seconds: ban.duration))
-                                            .font(.system(size: 9, weight: .bold))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 1)
-                                            .background(ban.duration == 0 ? Color.red.opacity(0.18) : Color.orange.opacity(0.18), in: Capsule())
-                                            .foregroundStyle(ban.duration == 0 ? Color.red : Color.orange)
-                                    }
-
-                                    HStack(spacing: 6) {
-                                        if !ban.reason.isEmpty {
-                                            Text("Reason: \(ban.reason)")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        } else {
-                                            Text("No reason specified")
-                                                .font(.caption)
-                                                .foregroundStyle(.tertiary)
-                                        }
-
-                                        if !ban.start.isEmpty {
-                                            Text("• Since: \(formatDate(ban.start))")
-                                                .font(.caption2)
-                                                .foregroundStyle(.tertiary)
-                                        }
-                                    }
-                                }
-
-                                Spacer()
-
-                                Button(role: .destructive) {
-                                    banToRemove = ban
-                                    showConfirmRemove = true
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(.red.opacity(0.8))
-                                }
-                                .buttonStyle(.borderless)
-                                .help("Remove ban")
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    .listStyle(.inset)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        .fixedSize()
                     }
                 }
             }
-            .padding(20)
-        }
-        .frame(width: 560, height: 500)
-        .onAppear {
-            store.requestBanList()
-        }
-        .confirmationDialog(
-            "Remove Ban",
-            isPresented: $showConfirmRemove,
-            presenting: banToRemove
-        ) { target in
-            Button("Remove Ban on '\(formatIpWithMask(ip: target.ip, mask: target.mask))'", role: .destructive) {
-                store.removeBan(ip: target.ip, mask: target.mask)
+            if !isValid, !ban.ip.isEmpty || !ban.hash.isEmpty {
+                ProblemLabel(allowsCertificateOnly ? MumbleErrorText.text(for: MumbleError.InvalidBan) : String(localized: "This server needs a valid address for every ban."))
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { target in
-            Text("Are you sure you want to lift the ban on \(formatIpWithMask(ip: target.ip, mask: target.mask))?")
         }
-        .sheet(isPresented: $showAddSheet) {
-            VStack(spacing: 16) {
-                HStack {
-                    Text("Add IP Address Ban")
-                        .font(.headline.bold())
-                    Spacer()
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Target IP Address")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-                    HStack {
-                        TextField("e.g. 192.168.1.100 or 10.0.0.0", text: $newIp)
-                            .textFieldStyle(.roundedBorder)
-
-                        Text("/")
-                            .font(.headline)
-                            .foregroundStyle(.secondary)
-
-                        TextField("Mask", value: $newMask, format: .number)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 55)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Ban Reason (optional)")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-                    TextField("Reason shown to banned user", text: $newReason)
-                        .textFieldStyle(.roundedBorder)
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Ban Duration")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-
-                    Picker("Duration", selection: $selectedDurationPreset) {
-                        ForEach(DurationPreset.allCases) { preset in
-                            Text(preset.rawValue).tag(preset)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
-                    if selectedDurationPreset == .custom {
-                        Stepper("Custom duration: \(customDurationHours) hour\(customDurationHours == 1 ? "" : "s")", value: $customDurationHours, in: 1...8760)
-                            .font(.caption)
-                    }
-                }
-
-                HStack {
-                    Button("Cancel") {
-                        showAddSheet = false
-                    }
-                    Spacer()
-                    Button("Add Ban") {
-                        let trimmed = newIp.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty {
-                            let hours: UInt32 = selectedDurationPreset == .custom
-                                ? UInt32(max(1, customDurationHours))
-                                : selectedDurationPreset.hours
-                            store.addBan(ip: trimmed, mask: UInt32(newMask), reason: newReason, durationHours: hours)
-                            showAddSheet = false
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .disabled(newIp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                .padding(.top, 8)
-            }
-            .padding(20)
-            .frame(width: 420)
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("OK") { done(result); dismiss() }.disabled(!isValid || !isPermanent && hours < 1) }
         }
-    }
-
-    private func formatIpWithMask(ip: String, mask: UInt32) -> String {
-        if mask == 32 || mask == 128 {
-            return ip
-        }
-        return "\(ip)/\(mask)"
-    }
-
-    private func formatDuration(seconds: UInt32) -> String {
-        if seconds == 0 {
-            return "PERMANENT"
-        }
-        let hours = seconds / 3600
-        if hours < 24 {
-            return "\(hours)h"
-        }
-        let days = hours / 24
-        return "\(days)d"
-    }
-
-    private func formatDate(_ raw: String) -> String {
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = isoFormatter.date(from: raw) {
-            return date.formatted(date: .abbreviated, time: .shortened)
-        }
-        isoFormatter.formatOptions = [.withInternetDateTime]
-        if let date = isoFormatter.date(from: raw) {
-            return date.formatted(date: .abbreviated, time: .shortened)
-        }
-        return raw.prefix(10).description
     }
 }

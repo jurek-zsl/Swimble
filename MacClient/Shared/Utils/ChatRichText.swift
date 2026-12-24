@@ -9,28 +9,46 @@ struct ChatMessageContent: Equatable {
     /// `http(s)` images. Loading one tells its host you read the message, so
     /// the chat shows a tap-to-load placeholder instead.
     var remoteImages: [URL]
+    /// ASCII art or a table drawn with characters: lines must not wrap.
+    var isPreformatted = false
+}
+
+/// What one message may cost to show. Anyone can send one, so parsing stops at
+/// these limits however long the message is.
+enum ChatContentBudget {
+    static let htmlCharacters = 4_000_000
+    static let textCharacters = 60_000
+    static let styledRuns = 4_000
+    static let images = 12
+    static let tagCharacters = 8_192
 }
 
 /// Turns Mumble message HTML (the Qt rich-text subset other clients send) or
-/// plain/Markdown text into an `AttributedString`, without WebKit and without
-/// touching the network. The Mac renderer uses AppKit's HTML importer; this is
-/// the iOS equivalent for chat.
+/// plain/Markdown text into an `AttributedString`, without WebKit or AppKit's
+/// HTML importer, so nothing in a message can touch the network or a file.
 enum ChatRichText {
     static func content(of html: String) -> ChatMessageContent {
+        let html = html.utf8.count > ChatContentBudget.htmlCharacters ? String(html.prefix(ChatContentBudget.htmlCharacters)) : html
         let images = images(in: html)
-        return ChatMessageContent(text: attributedText(from: html),
-                                  inlineImages: images.inline, remoteImages: images.remote)
+        return ChatMessageContent(text: attributedText(from: html), inlineImages: images.inline,
+                                  remoteImages: images.remote, isPreformatted: looksPreformatted(html))
     }
 
     /// Styled text with images removed, bare URLs linked and unsafe links dropped.
     static func attributedText(from html: String) -> AttributedString {
-        let cleaned = cleanChatMessageText(from: html)
+        var cleaned = cleanChatMessageText(from: html)
+        let isCut = cleaned.utf8.count > ChatContentBudget.textCharacters * 4
+        if isCut { cleaned = String(cleaned.prefix(ChatContentBudget.textCharacters * 4)) }
         var result: AttributedString
         if containsTag(cleaned) {
-            var parser = HTMLChatParser()
+            var parser = HTMLChatParser(keepsWhitespace: looksPreformatted(cleaned))
             result = parser.parse(cleaned)
         } else {
             result = plainText(cleaned)
+        }
+        if isCut || result.characters.count > ChatContentBudget.textCharacters {
+            let end = result.characters.index(result.startIndex, offsetBy: ChatContentBudget.textCharacters, limitedBy: result.endIndex) ?? result.endIndex
+            result = AttributedString(result[result.startIndex..<end]) + AttributedString("…")
         }
         dropUnsafeLinks(in: &result)
         linkBareURLs(in: &result)
@@ -66,7 +84,7 @@ enum ChatRichText {
     }
 
     private static func containsTag(_ text: String) -> Bool {
-        text.range(of: #"<[A-Za-z!/][^>]*>"#, options: .regularExpression) != nil
+        text.range(of: #"<[A-Za-z!/][^<>]*>"#, options: .regularExpression) != nil
     }
 
     // MARK: Links
@@ -110,9 +128,9 @@ enum ChatRichText {
     static func images(in html: String) -> (inline: [Data], remote: [URL]) {
         var sources: [String] = []
         let patterns = [
-            #"(?is)<img\b[^>]*?\bsrc\s*=\s*"([^"]*)""#,
-            #"(?is)<img\b[^>]*?\bsrc\s*=\s*'([^']*)'"#,
-            #"(?s)!\[[^\]]*\]\(\s*((?:https?:|data:)[^)\s]+)\s*\)"#,
+            #"(?is)<img\b[^<>]*?\bsrc\s*=\s*"([^"<>]*)""#,
+            #"(?is)<img\b[^<>]*?\bsrc\s*=\s*'([^'<>]*)'"#,
+            #"(?s)!\[[^\[\]]*\]\(\s*((?:https?:|data:)[^()\s]+)\s*\)"#,
         ]
         for pattern in patterns {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
@@ -124,7 +142,7 @@ enum ChatRichText {
         }
         var inline: [Data] = []
         var remote: [URL] = []
-        for source in sources {
+        for source in sources where inline.count + remote.count < ChatContentBudget.images {
             if source.lowercased().hasPrefix("data:image/") {
                 if let data = decodeDataURI(source), !inline.contains(data) { inline.append(data) }
             } else if let url = URL(string: decodeEntities(source)),
@@ -213,6 +231,13 @@ private struct HTMLChatParser {
     private var atLineStart = true
     private var pendingSpace = false
     private var lists: [(ordered: Bool, count: Int)] = []
+    private var runs = 0
+    private var hasOpenComment = false
+
+    /// `keepsWhitespace` keeps columns aligned in messages that draw with characters.
+    init(keepsWhitespace: Bool) {
+        if keepsWhitespace { preDepth = 1; style.code = true }
+    }
 
     private static let blockTags: Set<String> = [
         "p", "div", "pre", "blockquote", "ul", "ol", "li", "table", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -224,7 +249,7 @@ private struct HTMLChatParser {
     mutating func parse(_ html: String) -> AttributedString {
         var index = html.startIndex
         var textStart = index
-        while index < html.endIndex {
+        while index < html.endIndex, runs < ChatContentBudget.styledRuns {
             guard html[index] == "<", let tagEnd = endOfTag(in: html, from: index) else {
                 index = html.index(after: index)
                 continue
@@ -239,18 +264,25 @@ private struct HTMLChatParser {
             index = html.index(after: tagEnd)
             textStart = index
         }
-        appendText(html[textStart..<html.endIndex])
+        appendText(html[textStart..<(runs < ChatContentBudget.styledRuns ? html.endIndex : index)])
+        if runs >= ChatContentBudget.styledRuns { output += AttributedString("…") }
         return output
     }
 
     /// The `>` closing a tag starting at `start`, skipping quoted attribute values.
-    private func endOfTag(in html: String, from start: String.Index) -> String.Index? {
+    private mutating func endOfTag(in html: String, from start: String.Index) -> String.Index? {
         if html[start...].hasPrefix("<!--") {
-            return html[start...].range(of: "-->").map { html.index(before: $0.upperBound) }
+            guard !hasOpenComment else { return nil }
+            let end = html[start...].range(of: "-->").map { html.index(before: $0.upperBound) }
+            // Never closed: don't search the whole rest again for the next one.
+            hasOpenComment = end == nil
+            return end
         }
         var quote: Character?
         var index = html.index(after: start)
-        while index < html.endIndex {
+        var length = 0
+        while index < html.endIndex, length < ChatContentBudget.tagCharacters {
+            length += 1
             let character = html[index]
             if let open = quote {
                 if character == open { quote = nil }
@@ -399,6 +431,7 @@ private struct HTMLChatParser {
         if let link = style.link { piece.link = link }
         if let color = style.color { piece.foregroundColor = color }
         output += piece
+        runs += 1
         if !text.isEmpty { atLineStart = false }
     }
 
@@ -534,9 +567,34 @@ enum ChatOutgoingText {
             case "<": out += "&lt;"
             case ">": out += "&gt;"
             case "\"": out += "&quot;"
+            case "\n": out += "<br/>"
             default: out.append(character)
             }
         }
         return out
+    }
+}
+
+/// Parsed messages by their HTML, so scrolling never parses one twice.
+final class ChatContentCache: @unchecked Sendable {
+    static let shared = ChatContentCache()
+
+    private final class Entry {
+        let content: ChatMessageContent
+        init(_ content: ChatMessageContent) { self.content = content }
+    }
+    private let cache = NSCache<NSString, Entry>()
+
+    init() {
+        cache.countLimit = 1_000
+        cache.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func content(of html: String) -> ChatMessageContent {
+        if let hit = cache.object(forKey: html as NSString) { return hit.content }
+        let content = ChatRichText.content(of: html)
+        cache.setObject(Entry(content), forKey: html as NSString,
+                        cost: html.utf8.count + content.inlineImages.reduce(0) { $0 + $1.count })
+        return content
     }
 }
