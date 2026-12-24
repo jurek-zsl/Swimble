@@ -78,6 +78,7 @@ pub struct AudioPort {
     pub diagnostics: AtomicBool,
     pub loopback: std::sync::atomic::AtomicU32,
     recorder: crate::recorder::RecorderSlot,
+    speech: Mutex<Option<crate::speech_tap::SpeechTap>>,
     /// The worker thread (set once it runs), for [`AudioPort::wake`].
     worker: OnceLock<std::thread::Thread>,
     /// The worker is not rendering (nothing to play): the playback callback
@@ -132,6 +133,7 @@ impl AudioPort {
             diagnostics: AtomicBool::new(false),
             loopback: std::sync::atomic::AtomicU32::new(0),
             recorder: Default::default(),
+            speech: Mutex::new(None),
             worker: OnceLock::new(),
             render_idle: AtomicBool::new(true),
             // Until the worker publishes it, every block reaches the worker.
@@ -182,6 +184,9 @@ impl AudioPort {
         // Recording keeps the worker rendering and capturing.
         self.wake();
         Ok(())
+    }
+    pub fn set_speech_listener(&self, listener: Option<Box<dyn crate::SpeechListener>>) {
+        *self.speech.lock().unwrap() = listener.map(crate::speech_tap::SpeechTap::new);
     }
     /// Complete the file (bounded wait, never holding the audio worker).
     pub fn stop_recording(&self) {
@@ -634,7 +639,8 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                     break;
                 }
                 let mut speakers = Vec::new();
-                if port.recorder.wants_speakers() {
+                let captioning = port.speech.lock().unwrap().is_some();
+                if captioning || port.recorder.wants_speakers() {
                     client.render_into(
                         480,
                         &mut speaker,
@@ -642,6 +648,9 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                     );
                 } else {
                     client.render_into(480, &mut speaker, None);
+                }
+                if let Some(tap) = port.speech.lock().unwrap().as_mut() {
+                    tap.push(&speakers);
                 }
                 let mut recorder = port.recorder.lock();
                 if let Some(file) = recorder.as_mut() {
@@ -682,6 +691,9 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
             // After the first refill, so an idle-to-live transition never
             // counts the still-empty ring as an underrun.
             port.render_idle.store(false, Ordering::SeqCst);
+        } else if let Some(tap) = port.speech.lock().unwrap().as_mut() {
+            // Nobody talks anymore.
+            tap.push(&[]);
         }
         drop(client);
         std::thread::park();

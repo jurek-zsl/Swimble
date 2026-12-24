@@ -1,4 +1,5 @@
 use prost::Message;
+use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
@@ -294,6 +295,10 @@ pub struct MumbleClient {
     plugin_title: Arc<RwLock<String>>,
     proxy: RwLock<ProxyConfig>,
     next_operation: AtomicU64,
+    /// Our end of the current connection, and the generation of the last one
+    /// whose address the Mac no longer has (see `network_changed`).
+    local_address: Arc<Mutex<Option<SocketAddr>>>,
+    address_lost: watch::Sender<u64>,
 }
 
 #[uniffi::export]
@@ -336,6 +341,8 @@ impl MumbleClient {
             plugin_title: Arc::new(RwLock::new(String::new())),
             proxy: RwLock::new(ProxyConfig::default()),
             next_operation: AtomicU64::new(1),
+            local_address: Arc::new(Mutex::new(None)),
+            address_lost: watch::Sender::new(0),
         })
     }
 
@@ -369,6 +376,9 @@ impl MumbleClient {
         *self.voice_tx.write().unwrap() = Some(voice_tx);
         *self.shutdown_tx.write().unwrap() = Some(shutdown_tx.clone());
         let connection_shutdown = shutdown_tx;
+        *self.local_address.lock().unwrap() = None;
+        let local_address = Arc::clone(&self.local_address);
+        let mut address_lost_rx = self.address_lost.subscribe();
         *self.crypt_state.lock().unwrap() = None;
         *self.last_udp_ping_received.write().unwrap() = Instant::now()
             .checked_sub(Duration::from_secs(60))
@@ -588,6 +598,9 @@ impl MumbleClient {
             let udp_peer = (!proxy.is_active())
                 .then(|| tls_stream.get_ref().0.peer_addr().ok())
                 .flatten();
+            if generation_arc.load(Ordering::SeqCst) == my_gen {
+                *local_address.lock().unwrap() = tls_stream.get_ref().0.local_addr().ok();
+            }
             let (mut reader, mut writer) = tokio::io::split(tls_stream);
 
             // Send Version (packet type 0)
@@ -785,6 +798,14 @@ impl MumbleClient {
                             handler_arc.on_connection_error(ConnectionErrorKind::Io, msg);
                             ended_failed = !handshake_done;
                         }
+                        break;
+                    }
+                    Ok(()) = address_lost_rx.changed() => {
+                        if *address_lost_rx.borrow_and_update() != my_gen { continue; }
+                        let msg = "The network changed".to_string();
+                        { let mut st = state_arc.write().unwrap(); st.disconnect_reason = msg.clone(); }
+                        handler_arc.on_connection_error(ConnectionErrorKind::Io, msg);
+                        ended_failed = !handshake_done;
                         break;
                     }
                     _ = &mut handshake_deadline, if !handshake_done => {
@@ -1661,6 +1682,25 @@ impl MumbleClient {
         }
         self.handler
             .on_connection_status_changed(ConnectionStatus::Disconnected);
+    }
+
+    /// Call when the device switched networks. A connection from an address
+    /// the device no longer has can't work anymore; it ends at once instead of
+    /// after its timeout. Returns whether it did.
+    pub fn network_changed(&self) -> bool {
+        let address = *self.local_address.lock().unwrap();
+        let lost = address.is_some_and(|a| !crate::connection::is_local(a));
+        if lost {
+            *self.local_address.lock().unwrap() = None;
+            self.address_lost
+                .send_replace(self.generation.load(Ordering::SeqCst));
+        }
+        lost
+    }
+
+    /// Hears what each other person says, for captions; `None` stops it.
+    pub fn set_speech_listener(&self, listener: Option<Box<dyn crate::SpeechListener>>) {
+        self.audio_port.set_speech_listener(listener);
     }
 
     /// `prioritize_voice` asks the network to deliver our packets before
@@ -2784,6 +2824,12 @@ impl MumbleClient {
         self.handshake_timeout_ms
             .store(handshake_ms, Ordering::Relaxed);
         self.write_timeout_ms.store(write_ms, Ordering::Relaxed);
+    }
+
+    /// Pretends the current connection came from `address` (used by tests).
+    #[doc(hidden)]
+    pub fn set_local_address(&self, address: SocketAddr) {
+        *self.local_address.lock().unwrap() = Some(address);
     }
 
     /// Queue a user-composed text message: it passes the outgoing plugin
