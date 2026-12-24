@@ -239,7 +239,7 @@ fn aes_decrypt_block(cipher: &Aes128, block: &mut [u8; 16]) {
 fn s2(block: &mut [u8; 16]) {
     let b0 = u64::from_be_bytes(block[0..8].try_into().unwrap());
     let b1 = u64::from_be_bytes(block[8..16].try_into().unwrap());
-    let carry = (b0 >> 63) as u64;
+    let carry = b0 >> 63;
 
     let new_b0 = (b0 << 1) | (b1 >> 63);
     let new_b1 = (b1 << 1) ^ (carry * 0x87);

@@ -111,7 +111,7 @@ extension MumbleStore {
         guard !name.isEmpty else { return nil }
         let path = name.split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }
         if case .found(let channel) = ChannelPath.resolve(path, in: channels), channel.id != 0 { return channel }
-        let matches = channels.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        let matches = channels.filter { $0.id != 0 && $0.name.caseInsensitiveCompare(name) == .orderedSame }
         return matches.count == 1 ? matches[0] : nil
     }
 }

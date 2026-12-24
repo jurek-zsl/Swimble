@@ -338,9 +338,7 @@ mod tests {
         flush();
         assert_eq!(
             d.take(),
-            vec![format!(
-                r#"shortcuts_changed:sc-rt:[{{"hold":false,"id":"air","label":"Airhorn"}},{{"hold":true,"id":"ptt","label":"Talk"}}]"#
-            )]
+            vec![r#"shortcuts_changed:sc-rt:[{"hold":false,"id":"air","label":"Airhorn"},{"hold":true,"id":"ptt","label":"Talk"}]"#.to_string()]
         );
         set_bindings("sc-rt", r#"{"air":"⌥F5","gone":"F1"}"#).unwrap();
         assert_eq!(

@@ -152,7 +152,7 @@ async fn ping_mumble_server_impl(
 }
 
 async fn probe_address(addr: SocketAddr, timeout_ms: u64) -> Result<ServerPingInfo, MumbleError> {
-    let udp_timeout = Duration::from_millis(timeout_ms.min(1000).max(400));
+    let udp_timeout = Duration::from_millis(timeout_ms.clamp(400, 1000));
     let tcp_timeout = Duration::from_millis(timeout_ms.max(1500));
 
     let udp_fut = ping_udp_target(addr, udp_timeout);
@@ -277,11 +277,34 @@ async fn ping_tcp_target(
 mod tests {
     use super::*;
 
+    /// Answers one ping the way Murmur does: version, the sender's
+    /// timestamp, users, limit, bandwidth.
+    fn answer_one_ping() -> u16 {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let port = socket.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut probe = [0u8; 64];
+            let (n, from) = socket.recv_from(&mut probe).unwrap();
+            assert_eq!((n, &probe[..4]), (12, &[0u8; 4][..]));
+            let mut reply = vec![0, 1, 5, 9];
+            reply.extend_from_slice(&probe[4..12]);
+            for value in [7u32, 100, 72_000] {
+                reply.extend_from_slice(&value.to_be_bytes());
+            }
+            socket.send_to(&reply, from).unwrap();
+        });
+        port
+    }
+
     #[test]
     fn test_ping_outside_tokio_context() {
-        let handle = std::thread::spawn(|| {
+        let port = answer_one_ping();
+        let handle = std::thread::spawn(move || {
             // OS thread without any ambient Tokio reactor
-            let fut = ping_mumble_server("mumble.gameone.dev".into(), 64738, 3000);
+            let fut = ping_mumble_server("127.0.0.1".into(), port, 3000);
             let rt = tokio::runtime::Builder::new_current_thread()
                 .build()
                 .unwrap();
@@ -295,6 +318,8 @@ mod tests {
         );
         let info = res.unwrap();
         assert!(info.latency_ms > 0.0);
+        assert_eq!((info.current_users, info.max_users), (7, 100));
+        assert_eq!(info.version, "1.5.9");
     }
 }
 

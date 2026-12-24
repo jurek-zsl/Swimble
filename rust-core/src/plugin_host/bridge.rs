@@ -154,7 +154,7 @@ pub unsafe extern "C" fn swimble_video_i420_to_nv12(
             let u_row = std::slice::from_raw_parts(u.add(row * su), cw);
             let v_row = std::slice::from_raw_parts(v.add(row * sv), cw);
             let out = std::slice::from_raw_parts_mut(dst_uv.add(row * dst_stride_uv), cw * 2);
-            for ((pair, &cb), &cr) in out.chunks_exact_mut(2).zip(u_row).zip(v_row) {
+            for ((pair, &cb), &cr) in out.as_chunks_mut::<2>().0.iter_mut().zip(u_row).zip(v_row) {
                 pair[0] = cb;
                 pair[1] = cr;
             }

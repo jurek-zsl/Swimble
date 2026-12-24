@@ -978,7 +978,7 @@ impl AudioMixer {
         for u in fetched.active() {
             let len = u.len.min(frames);
             if u.channels == 2 && u.spatialized {
-                for (i, pair) in u.pcm[..len * 2].chunks_exact(2).enumerate() {
+                for (i, pair) in u.pcm[..len * 2].as_chunks::<2>().0.iter().enumerate() {
                     let mono = (pair[0] + pair[1]) * 0.5;
                     let mono = if mono.is_finite() { mono } else { 0.0 };
                     for c in 0..2 {
@@ -2183,6 +2183,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "A benchmark: prints a time, checks nothing. Run it with --release --ignored --nocapture"]
     fn render_cost_for_ten_simultaneous_speakers() {
         let (mut m, mut c) = fixture();
         m.spatial = true;

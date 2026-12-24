@@ -84,7 +84,7 @@ struct ChatMessageRow: View {
     /// Starts a private reply to the sender, when that makes sense.
     let reply: (() -> Void)?
 
-    private var content: ChatMessageContent { ChatContentCache.content(of: message.htmlBody) }
+    private var content: ChatMessageContent { ChatContentCache.shared.content(of: message.htmlBody) }
 
     private var time: String {
         Date(timeIntervalSince1970: Double(message.timestamp) / 1000)
@@ -296,23 +296,9 @@ private struct RemoteChatImage: View {
         do {
             return await ChatImageCache.shared.result(for: try await RemoteImageLoader.shared.data(from: url))
         } catch RemoteImageLoader.Failure.tooLarge {
-            return .tooLarge
+            return .tooLarge(width: 0, height: 0)
         } catch {
             return .unreadable
         }
-    }
-}
-
-/// Parsed message bodies, so scrolling doesn't re-parse HTML or re-decode images.
-@MainActor
-private enum ChatContentCache {
-    private static var cache: [String: ChatMessageContent] = [:]
-
-    static func content(of html: String) -> ChatMessageContent {
-        if let cached = cache[html] { return cached }
-        let content = ChatRichText.content(of: html)
-        if cache.count >= 500 { cache.removeAll(keepingCapacity: true) }
-        cache[html] = content
-        return content
     }
 }

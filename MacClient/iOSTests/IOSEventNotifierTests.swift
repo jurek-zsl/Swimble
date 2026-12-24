@@ -213,10 +213,10 @@ final class IOSEventNotifierTests: XCTestCase {
     }
 
     func testUnknownAndUnhandledEventsAreNone() {
-        for event in ["Something else", "", "Permission denied", "Recording state changed",
-                      "User moved (between other channels)", "You muted/deafened yourself", "You were kicked"] {
-            XCTAssertEqual(decide(event, active: true), .none, event)
-            XCTAssertEqual(decide(event, active: false), .none, event)
+        let handled: Set<StoreEvent> = [.textMessage, .privateMessage, .disconnected, .userJoinedChannel, .userLeftChannel]
+        for event in StoreEvent.allCases where !handled.contains(event) {
+            XCTAssertEqual(decide(event.rawValue, active: true), .none, event.rawValue)
+            XCTAssertEqual(decide(event.rawValue, active: false), .none, event.rawValue)
         }
     }
 

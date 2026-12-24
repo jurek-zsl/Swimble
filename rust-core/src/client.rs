@@ -143,6 +143,12 @@ pub struct TokioRunner {
     _runtime: Option<tokio::runtime::Runtime>,
 }
 
+impl Default for TokioRunner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TokioRunner {
     pub fn new() -> Self {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
@@ -2315,49 +2321,11 @@ impl MumbleClient {
     }
 
     pub fn set_channel_acl(&self, acl: crate::ChannelAcl) -> u64 {
-        let message = proto::Acl {
-            channel_id: acl.channel_id,
-            inherit_acls: Some(acl.inherit_acls),
-            query: Some(false),
-            // A group that only exists further up must not be created here too.
-            groups: acl
-                .groups
-                .into_iter()
-                .filter(|g| {
-                    !(g.inherited
-                        && g.inherit
-                        && g.inheritable
-                        && g.add.is_empty()
-                        && g.remove.is_empty())
-                })
-                .map(|g| proto::acl::ChanGroup {
-                    name: g.name,
-                    inherited: None,
-                    inherit: Some(g.inherit),
-                    inheritable: Some(g.inheritable),
-                    add: g.add,
-                    remove: g.remove,
-                    inherited_members: vec![],
-                })
-                .collect(),
-            acls: acl
-                .entries
-                .into_iter()
-                .filter(|a| !a.inherited)
-                .map(|a| proto::acl::ChanAcl {
-                    apply_here: Some(a.apply_here),
-                    apply_subs: Some(a.apply_subs),
-                    inherited: None,
-                    user_id: a.user_id,
-                    group: a.group,
-                    grant: Some(a.grant),
-                    deny: Some(a.deny),
-                })
-                .collect(),
-        };
+        let channel_id = acl.channel_id;
+        let message = acl_message(acl);
         let operation = self.send_tracked(TYPE_ACL, &message, &[]);
-        self.request_channel_permissions(acl.channel_id);
-        self.request_channel_acl(acl.channel_id);
+        self.request_channel_permissions(channel_id);
+        self.request_channel_acl(channel_id);
         operation
     }
 
@@ -4171,6 +4139,102 @@ impl HostConnection for ClientHostConn {
             ..Default::default()
         };
         self.enqueue(TYPE_USER_STATE, msg.encode_to_vec())
+    }
+}
+
+/// The rules as the server stores them: only what belongs to this channel.
+fn acl_message(acl: crate::ChannelAcl) -> proto::Acl {
+    proto::Acl {
+        channel_id: acl.channel_id,
+        inherit_acls: Some(acl.inherit_acls),
+        query: Some(false),
+        // A group that only exists further up must not be created here too.
+        groups: acl
+            .groups
+            .into_iter()
+            .filter(|g| {
+                !(g.inherited
+                    && g.inherit
+                    && g.inheritable
+                    && g.add.is_empty()
+                    && g.remove.is_empty())
+            })
+            .map(|g| proto::acl::ChanGroup {
+                name: g.name,
+                inherited: None,
+                inherit: Some(g.inherit),
+                inheritable: Some(g.inheritable),
+                add: g.add,
+                remove: g.remove,
+                inherited_members: vec![],
+            })
+            .collect(),
+        acls: acl
+            .entries
+            .into_iter()
+            .filter(|a| !a.inherited)
+            .map(|a| proto::acl::ChanAcl {
+                apply_here: Some(a.apply_here),
+                apply_subs: Some(a.apply_subs),
+                inherited: None,
+                user_id: a.user_id,
+                group: a.group,
+                grant: Some(a.grant),
+                deny: Some(a.deny),
+            })
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod acl_message_tests {
+    use super::acl_message;
+    use crate::{ChannelAcl, ChannelAclEntry, ChannelAclGroup};
+
+    fn group(name: &str, inherited: bool) -> ChannelAclGroup {
+        ChannelAclGroup {
+            name: name.into(),
+            inherited,
+            inherit: true,
+            inheritable: true,
+            add: vec![],
+            remove: vec![],
+            inherited_members: vec![4],
+        }
+    }
+
+    fn entry(inherited: bool) -> ChannelAclEntry {
+        ChannelAclEntry {
+            apply_here: true,
+            apply_subs: true,
+            inherited,
+            user_id: None,
+            group: Some("all".into()),
+            grant: 4,
+            deny: 0,
+        }
+    }
+
+    #[test]
+    fn inherited_rules_are_not_copied_into_the_channel() {
+        let mut changed = group("changed-here", true);
+        changed.remove = vec![9];
+        let mut sealed = group("sealed-here", true);
+        sealed.inheritable = false;
+        let message = acl_message(ChannelAcl {
+            channel_id: 7,
+            inherit_acls: true,
+            groups: vec![group("above", true), group("local", false), changed, sealed],
+            entries: vec![entry(true), entry(false)],
+        });
+        let names: Vec<_> = message.groups.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, ["local", "changed-here", "sealed-here"]);
+        assert!(message
+            .groups
+            .iter()
+            .all(|g| g.inherited_members.is_empty()));
+        assert_eq!(message.acls.len(), 1);
+        assert_eq!(message.query, Some(false));
     }
 }
 

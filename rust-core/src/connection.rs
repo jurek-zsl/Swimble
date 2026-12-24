@@ -100,12 +100,7 @@ pub fn create_tls_connector(
         rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
-    .map_err(|e| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("TLS protocol version error: {:?}", e),
-        )
-    })?
+    .map_err(|e| std::io::Error::other(format!("TLS protocol version error: {:?}", e)))?
     .dangerous()
     .with_custom_certificate_verifier(Arc::new(ServerIdentityVerifier {
         platform: rustls_platform_verifier::Verifier::new(Arc::new(
@@ -139,10 +134,10 @@ pub fn create_tls_connector(
             builder
                 .with_client_auth_cert(cert_chain, key_der)
                 .map_err(|e| {
-                    std::io::Error::new(
-                        std::io::ErrorKind::Other,
-                        format!("Failed to configure client certificate auth: {:?}", e),
-                    )
+                    std::io::Error::other(format!(
+                        "Failed to configure client certificate auth: {:?}",
+                        e
+                    ))
                 })?
         } else {
             builder.with_no_client_auth()

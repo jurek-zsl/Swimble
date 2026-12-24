@@ -4,6 +4,8 @@
 //! results and the disconnect. Skipped with a notice when Murmur is not
 //! reachable.
 
+mod common;
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -18,7 +20,6 @@ use mumble_core::{
 };
 
 const HOST: &str = "127.0.0.1";
-const PORT: u16 = 64738;
 
 #[derive(Default)]
 struct Handler {
@@ -59,28 +60,17 @@ impl MumbleEventHandler for Handler {
     fn on_local_transmission_changed(&self, _: bool) {}
 }
 
-async fn murmur_reachable() -> bool {
-    matches!(
-        tokio::time::timeout(
-            Duration::from_secs(1),
-            tokio::net::TcpStream::connect((HOST, PORT))
-        )
-        .await,
-        Ok(Ok(_))
-    )
-}
-
 /// The server certificate's pin, or `None` when Murmur ignores us (e.g. its
 /// autoban after many test connections from 127.0.0.1).
-async fn server_fingerprint() -> Option<String> {
+async fn server_fingerprint(port: u16) -> Option<String> {
     let failure = Arc::new(Mutex::new(None));
     let _ = mumble_core::connection::connect_tls(
         HOST,
-        PORT,
+        port,
         None,
         None,
         HOST,
-        PORT,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -119,7 +109,11 @@ impl Log {
     }
 }
 
-async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handler>, ConnId) {
+async fn connect(
+    port: u16,
+    name: &str,
+    fingerprint: &str,
+) -> (Arc<MumbleClient>, Arc<Handler>, ConnId) {
     struct Fwd(Arc<Handler>);
     impl MumbleEventHandler for Fwd {
         fn on_server_event(&self, v: mumble_core::ServerEvent) {
@@ -189,7 +183,7 @@ async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handl
     let identity = mumble_core::generate_client_identity(name.to_string());
     client.connect(
         HOST.into(),
-        PORT,
+        port,
         name.into(),
         None,
         Some(identity.cert_pem),
@@ -212,17 +206,10 @@ async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handl
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[allow(clippy::await_holding_lock)] // the fake plugin's global state is serialized
 async fn plugin_data_between_two_clients_through_murmur() {
-    if !murmur_reachable().await {
-        eprintln!("NOTICE: Murmur not reachable on {HOST}:{PORT}; skipping plugin_data_murmur");
-        return;
-    }
-    let Some(fingerprint) = server_fingerprint().await else {
-        eprintln!(
-            "NOTICE: Murmur on {HOST}:{PORT} did not complete a TLS handshake \
-             (autoban after many connections?); skipping plugin_data_murmur"
-        );
-        return;
-    };
+    let port = common::require_murmur();
+    let fingerprint = server_fingerprint(port)
+        .await
+        .expect("Murmur ended the TLS handshake (its autoban?): use scripts/murmur.sh");
     let _g = testing::fake_lock();
     let mut log = Log(Vec::new());
 
@@ -236,7 +223,7 @@ async fn plugin_data_between_two_clients_through_murmur() {
     log.pump();
 
     let suffix = std::process::id();
-    let (a, _ha, a_id) = connect(&format!("wsc-a-{suffix}"), &fingerprint).await;
+    let (a, _ha, a_id) = connect(port, &format!("wsc-a-{suffix}"), &fingerprint).await;
     // The unbound plugin binds to the first connection that connects (A).
     let synced_at = log
         .wait_for("synchronized:A", |l| {
@@ -290,11 +277,11 @@ async fn plugin_data_between_two_clients_through_murmur() {
         snap.server_version
     );
     assert_eq!(snap.host, HOST);
-    assert_eq!(snap.port, PORT);
+    assert_eq!(snap.port, port);
     assert!(snap.channel(0).is_some_and(|c| c.parent.is_none()));
     assert!(snap.user(a_session).is_some());
 
-    let (b, _hb, b_id) = connect(&format!("wsc-b-{suffix}"), &fingerprint).await;
+    let (b, _hb, b_id) = connect(port, &format!("wsc-b-{suffix}"), &fingerprint).await;
     assert!(b_id > a_id);
     let b_session = b.get_my_session().unwrap();
     // B appears on A's connection after the sync, added before entering.

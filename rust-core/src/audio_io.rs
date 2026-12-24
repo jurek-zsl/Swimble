@@ -188,6 +188,8 @@ impl AudioPort {
         }
     }
 }
+/// # Safety
+/// `handle` comes from `audio_port_handle`, is released once, and is not used again.
 #[no_mangle]
 pub unsafe extern "C" fn swimble_audio_release(handle: u64) {
     // Never unwind into CoreAudio/Swift.
@@ -197,6 +199,8 @@ pub unsafe extern "C" fn swimble_audio_release(handle: u64) {
         }
     }));
 }
+/// # Safety
+/// `handle` comes from `audio_port_handle` and was not released. The audio engine is stopped when `active` is false.
 #[no_mangle]
 pub unsafe extern "C" fn swimble_audio_active(handle: u64, active: bool) {
     // Never unwind into CoreAudio/Swift.
@@ -218,6 +222,8 @@ pub unsafe extern "C" fn swimble_audio_active(handle: u64, active: bool) {
         }
     }));
 }
+/// # Safety
+/// `handle` comes from `audio_port_handle` and was not released; `samples` points to `len` readable samples.
 #[no_mangle]
 pub unsafe extern "C" fn swimble_audio_capture(
     handle: u64,
@@ -312,6 +318,8 @@ pub unsafe extern "C" fn swimble_audio_capture(
         }
     }));
 }
+/// # Safety
+/// `handle` comes from `audio_port_handle` and was not released; `left` and `right` each point to `frames` writable samples.
 #[no_mangle]
 pub unsafe extern "C" fn swimble_audio_playback(
     handle: u64,
@@ -624,7 +632,7 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 }
                 client.render_into(480, &mut speaker);
                 let mut recorder = port.recorder.lock();
-                for frame in speaker.chunks_exact_mut(2) {
+                for frame in speaker.as_chunks_mut::<2>().0 {
                     let [local, recorded] = mic.pop_front().unwrap_or([0.0; 2]);
                     if let Some(file) = recorder.as_mut() {
                         file.push(recorded, (frame[0] + frame[1]) * 0.5);

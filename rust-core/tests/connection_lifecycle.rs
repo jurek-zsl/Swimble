@@ -143,7 +143,7 @@ enum Behavior {
     Scripted {
         send: Vec<(u16, Vec<u8>)>,
         bans: Arc<Mutex<Vec<proto::ban_list::BanEntry>>>,
-        received: Arc<Mutex<Vec<(u16, Vec<u8>)>>>,
+        received: Received,
     },
     /// Completes login and then never reads another byte.
     StallAfterSync,
@@ -1183,4 +1183,110 @@ async fn missing_statistics_stay_unknown() {
     assert_eq!(second.version.as_deref(), Some("1.5.3"));
     assert_eq!(second.idle_seconds, Some(12));
     c.disconnect();
+}
+
+/// NET-07: control messages that are damaged, unknown or out of place are
+/// skipped; the connection carries on. Seeded, so a failure repeats.
+#[tokio::test(flavor = "multi_thread")]
+async fn damaged_control_messages_do_not_end_the_session() {
+    use rand::{rngs::StdRng, Rng, SeedableRng};
+    let mut rng = StdRng::seed_from_u64(7);
+    let samples: Vec<(u16, Vec<u8>)> = vec![
+        pkt(
+            TYPE_CHANNEL_STATE,
+            &proto::ChannelState {
+                channel_id: Some(2),
+                parent: Some(9),
+                name: Some("Lost".into()),
+                links: vec![2, 77],
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_USER_STATE,
+            &proto::UserState {
+                session: Some(5),
+                channel_id: Some(66),
+                name: Some("guest".into()),
+                listening_channel_add: vec![1, 99],
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_BAN_LIST,
+            &proto::BanList {
+                bans: vec![proto::ban_list::BanEntry {
+                    address: vec![1, 2, 3],
+                    mask: 900,
+                    ..Default::default()
+                }],
+                query: None,
+            },
+        ),
+        pkt(
+            TYPE_TEXT_MESSAGE,
+            &proto::TextMessage {
+                actor: Some(5),
+                session: vec![1],
+                message: "hi".into(),
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_QUERY_USERS,
+            &proto::QueryUsers {
+                ids: vec![1, 2, 3],
+                names: vec!["one".into()],
+            },
+        ),
+        pkt(
+            TYPE_PERMISSION_DENIED,
+            &proto::PermissionDenied {
+                r#type: Some(42),
+                ..Default::default()
+            },
+        ),
+    ];
+    let mut send = Vec::new();
+    for _ in 0..3_000 {
+        let (kind, mut bytes) = if rng.random_bool(0.6) {
+            samples[rng.random_range(0..samples.len())].clone()
+        } else {
+            let mut noise = vec![0u8; rng.random_range(0..40)];
+            rng.fill(&mut noise[..]);
+            (rng.random_range(0..40), noise)
+        };
+        if !bytes.is_empty() && rng.random_bool(0.7) {
+            let at = rng.random_range(0..bytes.len());
+            bytes[at] = rng.random();
+        }
+        // These do end or restart a session by design: a rejection, a sync, this
+        // client's removal, and a server that says it has no Opus.
+        if ![
+            TYPE_REJECT,
+            TYPE_SERVER_SYNC,
+            TYPE_USER_REMOVE,
+            TYPE_CODEC_VERSION,
+        ]
+        .contains(&kind)
+        {
+            send.push((kind, bytes));
+        }
+    }
+    send.push(pkt(
+        TYPE_TEXT_MESSAGE,
+        &proto::TextMessage {
+            session: vec![1],
+            message: "still here".into(),
+            ..Default::default()
+        },
+    ));
+    let (c, rec, _, _) = scripted(send, vec![]).await;
+    eventually("the message after the damage", 10, || {
+        rec.all()
+            .iter()
+            .any(|e| matches!(e, Ev::Chat(m) if m.html_body == "still here"))
+    })
+    .await;
+    assert_eq!(c.get_connection_status(), ConnectionStatus::Connected);
 }

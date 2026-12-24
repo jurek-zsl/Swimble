@@ -189,7 +189,10 @@ mod tests {
     fn lists_compare_without_order() {
         let (a, b) = (ban("192.0.2.1", 32, ""), ban("192.0.2.2", 32, ""));
         assert!(same_list(&[a.clone(), b.clone()], &[b.clone(), a.clone()]));
-        assert!(!same_list(&[a.clone()], &[a.clone(), a.clone()]));
+        assert!(!same_list(
+            std::slice::from_ref(&a),
+            &[a.clone(), a.clone()]
+        ));
         assert!(!same_list(&[a], &[b]));
     }
 

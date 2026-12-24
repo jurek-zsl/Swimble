@@ -1,3 +1,5 @@
+mod common;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -153,6 +155,7 @@ impl MumbleEventHandler for TestHandler {
 
 #[tokio::test]
 async fn test_murmur_live_integration() {
+    let port = common::require_murmur();
     let test_name = format!("SwimbleTest{}", std::process::id());
     let connected_notify = Arc::new(Notify::new());
     let chat_notify = Arc::new(Notify::new());
@@ -180,11 +183,11 @@ async fn test_murmur_live_integration() {
     let failure = Arc::new(Mutex::new(None));
     let strict = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -201,11 +204,11 @@ async fn test_murmur_live_integration() {
         .expect("Certificate challenge");
     let changed = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         Some("00".into()),
         Arc::clone(&failure),
         &Default::default(),
@@ -217,10 +220,10 @@ async fn test_murmur_live_integration() {
     );
 
     // 2. Connect to local Murmur server
-    println!("==> Connecting to Murmur on 127.0.0.1:64738...");
+    println!("==> Connecting to Murmur on 127.0.0.1:{port}...");
     client.connect(
         "127.0.0.1".to_string(),
-        64738,
+        port,
         test_name.clone(),
         None,
         Some(identity.cert_pem),
@@ -323,11 +326,12 @@ async fn test_murmur_live_integration() {
 
 #[tokio::test]
 async fn test_ping_mumble_server_udp_and_tcp() {
+    let port = common::require_murmur();
     // 1. Local Murmur supports standard UDP ping
-    let local_ping = mumble_core::ping_mumble_server("127.0.0.1".into(), 64738, 2000).await;
+    let local_ping = mumble_core::ping_mumble_server("127.0.0.1".into(), port, 2000).await;
     assert!(
         local_ping.is_ok(),
-        "Local UDP ping to 127.0.0.1:64738 failed: {:?}",
+        "Local UDP ping failed: {:?}",
         local_ping.err()
     );
     let info = local_ping.unwrap();
@@ -349,8 +353,9 @@ async fn test_remote_ping_gameone() {
 
 // Run against the disposable admin fixture documented in scripts/test_acl.sh.
 #[tokio::test]
-#[ignore = "Requires disposable admin fixture on 127.0.0.1:64739"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn test_acl_admin_fixture() {
+    common::require_admin_murmur();
     let connected = Arc::new(Notify::new());
     let handler = TestHandler::new(
         Arc::clone(&connected),
@@ -654,14 +659,15 @@ async fn test_acl_admin_fixture() {
 
 #[tokio::test]
 async fn test_live_voice_stereo_and_deafening() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -681,7 +687,7 @@ async fn test_live_voice_stereo_and_deafening() {
         let identity = generate_client_identity(name.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.into(),
             None,
             Some(identity.cert_pem),
@@ -705,7 +711,7 @@ async fn test_live_voice_stereo_and_deafening() {
         tokio::time::sleep(Duration::from_millis(20)).await;
         let out = receiver.pull_speaker_pcm(960);
         assert_eq!(out.len(), 1920);
-        for pair in out.chunks_exact(2) {
+        for pair in out.as_chunks::<2>().0 {
             energy[0] += pair[0] * pair[0];
             energy[1] += pair[1] * pair[1];
         }
@@ -731,14 +737,15 @@ async fn test_live_voice_stereo_and_deafening() {
 /// by an explicit un-mute, after which the server forwards voice again.
 #[tokio::test]
 async fn undeafen_then_unmute_restores_transmission() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -758,7 +765,7 @@ async fn undeafen_then_unmute_restores_transmission() {
         let identity = generate_client_identity(name.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.into(),
             None,
             Some(identity.cert_pem),
@@ -838,14 +845,15 @@ async fn wait_for(mut condition: impl FnMut() -> bool) {
 
 #[tokio::test]
 async fn native_audio_bridge_recording_and_forced_tcp() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     let _ = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -865,7 +873,7 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
         let identity = generate_client_identity(label.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             format!("{label}{}", std::process::id()),
             None,
             Some(identity.cert_pem),
@@ -975,7 +983,7 @@ async fn native_audio_recording_respects_transmission_gate() {
 
 async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: u32) {
     client.set_loopback_mode(loopback);
-    let handle = Arc::clone(&client).audio_port_handle();
+    let handle = Arc::clone(client).audio_port_handle();
     let directory = tempfile::tempdir().unwrap();
     unsafe { mumble_core::audio_io::swimble_audio_active(handle, true) };
     if loopback == 2 {
@@ -1099,8 +1107,9 @@ async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: 
 /// PRO-01 against a real Murmur configured with `allowrecording=false`
 /// (docker run -p 64739:64738 -e MUMBLE_CONFIG_ALLOWRECORDING=false ...).
 #[tokio::test]
-#[ignore = "Requires a Murmur with recording disabled on 127.0.0.1:64739"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn live_server_forbidding_recording_is_honoured() {
+    common::require_admin_murmur();
     let handler = TestHandler::new(
         Arc::new(Notify::new()),
         Arc::new(Notify::new()),
@@ -1150,14 +1159,15 @@ async fn live_server_forbidding_recording_is_honoured() {
 /// without a full user-list update or another "changed avatar" line.
 #[tokio::test]
 async fn avatars_and_comments_are_fetched_on_demand() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -1184,7 +1194,7 @@ async fn avatars_and_comments_are_fetched_on_demand() {
         let identity = generate_client_identity(name.clone());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.clone(),
             None,
             Some(identity.cert_pem),
@@ -1273,16 +1283,17 @@ async fn avatars_and_comments_are_fetched_on_demand() {
 /// SuperUser password set to `swimbletest` (`mumble-server -supw swimbletest`)
 /// so the description of the root channel can be changed.
 #[tokio::test]
-#[ignore = "Requires a Murmur on 127.0.0.1:64738 with SuperUser password swimbletest"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn channel_descriptions_are_fetched_on_demand() {
+    common::require_admin_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        64739,
         None,
         None,
         "127.0.0.1",
-        64738,
+        64739,
         None,
         Arc::clone(&failure),
         &Default::default(),
@@ -1292,7 +1303,10 @@ async fn channel_descriptions_are_fetched_on_demand() {
     let pin = failure.lock().unwrap().take().unwrap().fingerprint;
     let tag = std::process::id();
     let logins = [
-        ("SuperUser".to_string(), Some("swimbletest".to_string())),
+        (
+            "SuperUser".to_string(),
+            Some("swimble-local-acl-fixture".to_string()),
+        ),
         (format!("SwimbleDescViewer{tag}"), None),
     ];
     let mut clients = Vec::new();
@@ -1309,7 +1323,7 @@ async fn channel_descriptions_are_fetched_on_demand() {
         let identity = generate_client_identity(name.clone());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            64739,
             name.clone(),
             password.clone(),
             Some(identity.cert_pem),

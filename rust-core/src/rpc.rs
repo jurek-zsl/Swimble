@@ -115,18 +115,18 @@ fn notify_listener() {
 /// Registers the listener told about newly queued commands (replacing any
 /// previous one). If commands are already waiting it is called once right
 /// away, so nothing queued before registration is stranded.
-#[cfg(all(unix, not(target_os = "ios")))]
+/// Without local control (iOS) the listener is never called.
 #[uniffi::export]
 pub fn set_local_command_listener(listener: Box<dyn LocalCommandListener>) {
-    *LISTENER.lock().unwrap() = Some(std::sync::Arc::from(listener));
-    let pending = !COMMANDS.lock().unwrap().is_empty();
-    if pending {
-        notify_listener();
+    #[cfg(all(unix, not(target_os = "ios")))]
+    {
+        *LISTENER.lock().unwrap() = Some(std::sync::Arc::from(listener));
+        let pending = !COMMANDS.lock().unwrap().is_empty();
+        if pending {
+            notify_listener();
+        }
     }
-}
-#[cfg(not(all(unix, not(target_os = "ios"))))]
-#[uniffi::export]
-pub fn set_local_command_listener(listener: Box<dyn LocalCommandListener>) {
+    #[cfg(not(all(unix, not(target_os = "ios"))))]
     drop(listener);
 }
 #[cfg(not(all(unix, not(target_os = "ios"))))]

@@ -51,8 +51,10 @@ lipo -create -output "${UNIVERSAL_DIR}/swimble-rpc" "${RPC_BINS[@]}"
 
 # 3. Run uniffi-bindgen to generate Swift bindings.
 #    The bindings are architecture-independent; use the universal dylib.
+#    Run the generator from this Mac's own build above: without --target cargo
+#    would compile everything a second time into target/release.
 echo "==> Generating Swift bindings with uniffi-bindgen..."
-cargo run --release --bin uniffi-bindgen -- generate --library "${UNIVERSAL_DIR}/libmumble_core.dylib" --language swift --out-dir ../MacClient/Generated
+cargo run --release --target "$(rust_triple_for "$(uname -m)")" --bin uniffi-bindgen -- generate --library "${UNIVERSAL_DIR}/libmumble_core.dylib" --language swift --out-dir ../MacClient/Generated
 
 # Keep generated text stable across bindgen runs.
 python3 - <<'PYTHON'
@@ -66,6 +68,7 @@ PYTHON
 echo "==> Copying universal libmumble_core.a to MacClient/Generated/..."
 cp "${UNIVERSAL_DIR}/libmumble_core.a" ../MacClient/Generated/
 # package_dmg.py reads the CLI from rust-core/target/release/.
+mkdir -p target/release
 cp "${UNIVERSAL_DIR}/swimble-rpc" target/release/swimble-rpc
 chmod +x target/release/swimble-rpc
 

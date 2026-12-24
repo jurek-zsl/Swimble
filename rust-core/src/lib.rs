@@ -19,6 +19,8 @@ pub mod crypt_ocb2;
 pub mod dns;
 pub mod events;
 pub mod framing;
+#[cfg(test)]
+mod fuzz_tests;
 pub mod message_check;
 pub mod ping;
 mod plugin_ffi;
