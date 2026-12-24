@@ -11,18 +11,10 @@ struct PublicServersView: View {
 
     private var filteredServers: [MumistServer] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        var list = service.servers
-        if !query.isEmpty {
-            list = list.filter {
-                $0.name.localizedCaseInsensitiveContains(query)
-                    || $0.displayAddress.localizedCaseInsensitiveContains(query)
-                    || $0.locationDisplay.localizedCaseInsensitiveContains(query)
-            }
-        }
-        if service.isDataAvailable {
-            list.sort { $0.onlineUsersCount > $1.onlineUsersCount }
-        } else {
-            list.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        var list = service.servers.filter { $0.matches(query) }
+        list.sort { a, b in
+            if service.hasLiveNumbers, a.users != b.users { return (a.users ?? -1) > (b.users ?? -1) }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
         return list
     }
@@ -34,13 +26,13 @@ struct PublicServersView: View {
             if !filteredServers.isEmpty {
                 Section {
                     ForEach(filteredServers) { server in
-                        PublicServerRow(server: server, showsUsers: service.isDataAvailable) {
+                        PublicServerRow(server: server, showsUsers: service.hasLiveNumbers) {
                             connect(to: server)
                         }
                         .swipeActions(edge: .leading) {
                             if !isSaved(server) {
                                 Button {
-                                    store.addBookmark(server.toBookmark(defaultUsername: defaultUsername))
+                                    store.addBookmark(server.toBookmark(username: defaultUsername))
                                 } label: {
                                     Label("Save", systemImage: "star")
                                 }
@@ -55,7 +47,7 @@ struct PublicServersView: View {
                             }
                             if !isSaved(server) {
                                 Button {
-                                    store.addBookmark(server.toBookmark(defaultUsername: defaultUsername))
+                                    store.addBookmark(server.toBookmark(username: defaultUsername))
                                 } label: {
                                     Label("Save to Servers", systemImage: "star")
                                 }
@@ -63,7 +55,7 @@ struct PublicServersView: View {
                         }
                     }
                 } footer: {
-                    Text("Source: \(service.directorySource.rawValue). Swipe right on a server to save it.")
+                    Text("Source: \(service.source?.rawValue ?? ""). Swipe right on a server to save it.")
                 }
             }
         }
@@ -72,8 +64,8 @@ struct PublicServersView: View {
                 ProgressView("Loading servers…")
             } else if filteredServers.isEmpty && !searchText.isEmpty {
                 ContentUnavailableView.search(text: searchText)
-            } else if service.servers.isEmpty, let error = service.errorMessage {
-                ContentUnavailableView("Directory Unavailable", systemImage: "wifi.exclamationmark", description: Text(error))
+            } else if service.isUnavailable {
+                ContentUnavailableView("Can't Load Public Servers", systemImage: "wifi.exclamationmark", description: Text("Neither mumist.eu nor mumble.info answered. Your own servers still work."))
             }
         }
         .navigationTitle("Public Servers")
@@ -84,15 +76,15 @@ struct PublicServersView: View {
 
     private func isSaved(_ server: MumistServer) -> Bool {
         store.bookmarks.contains {
-            $0.host.caseInsensitiveCompare(server.effectiveHost) == .orderedSame && $0.port == server.effectivePort
+            $0.host.caseInsensitiveCompare(server.host) == .orderedSame && $0.port == server.port
         }
     }
 
     private func connect(to server: MumistServer) {
         let saved = store.bookmarks.first {
-            $0.host.caseInsensitiveCompare(server.effectiveHost) == .orderedSame && $0.port == server.effectivePort
+            $0.host.caseInsensitiveCompare(server.host) == .orderedSame && $0.port == server.port
         }
-        flow.connect(to: saved ?? server.toBookmark(defaultUsername: defaultUsername))
+        flow.connect(to: saved ?? server.toBookmark(username: defaultUsername))
         // Back to the server list, which shows the connection progress.
         dismiss()
     }
@@ -114,7 +106,7 @@ private struct PublicServerRow: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(2)
-                    Text(verbatim: server.locationDisplay)
+                    Text(verbatim: server.location ?? server.displayAddress)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -123,13 +115,18 @@ private struct PublicServerRow: View {
                 Spacer(minLength: 8)
                 if showsUsers {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(Image(systemName: "person.2.fill")) \(server.onlineUsersCount)")
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(server.onlineUsersCount > 0 ? Color.green : Color.secondary)
-                        if server.maxUsersCount > 0 {
-                            Text("of \(server.maxUsersCount)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                        if let users = server.users {
+                            Text("\(Image(systemName: "person.2.fill")) \(users)")
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(users > 0 ? Color.green : Color.secondary)
+                                .accessibilityLabel(Text("\(users) people online"))
+                            if let most = server.maxUsers, most > 0 {
+                                Text("of \(most)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text("Not answering").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .accessibilityElement(children: .combine)

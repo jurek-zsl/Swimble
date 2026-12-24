@@ -69,14 +69,15 @@ other developers. Swimble hosts the Mumble plugin API and its own extension API
 
 ## Release verification
 
-Before packaging:
+CI must be green on the commit. It covers versions, notices, lints, Murmur 1.5
+and 1.6, the original Mumble client, both architectures and the iOS app. Locally:
 
 ```sh
+./scripts/check_environment.sh
 ./scripts/check_versions.py
-cargo test --manifest-path rust-core/Cargo.toml --locked -- --test-threads=1
-./scripts/test_acl.sh
-xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble \
-  -destination 'platform=macOS' -parallel-testing-enabled NO test
+./scripts/third_party.py --check
+./scripts/test_acl.sh 1.5 && ./scripts/test_acl.sh 1.6
+./scripts/test_original_mumble.sh 1.5 && ./scripts/test_original_mumble.sh 1.6
 ```
 
 Microphone hardware tests skip when the test application has not already been
@@ -88,10 +89,23 @@ remounting the compressed image. The bundled CLI is
 Push the tested commit first. Create a new immutable version tag and publish the
 DMG and `.dmg.sha256` together; do not replace an existing release's assets.
 
+## Release gate
+
+On a Mac that never had Swimble or developer tools, Intel and Apple Silicon:
+
+1. `shasum -a 256 -c Swimble-<version>.dmg.sha256` succeeds.
+2. The DMG opens with its background and icons in place; the copied app opens
+   without a warning. `spctl -a -vv /Applications/Swimble.app` says "Notarized
+   Developer ID"; `xcrun stapler validate` succeeds on the app and the DMG.
+3. The microphone prompt appears on the first connection and voice works.
+4. A global shortcut works after allowing Accessibility.
+5. A plugin loads after it was trusted.
+6. `swimble-rpc mute` mutes the running app.
+
 # iOS and iPadOS releases
 
 The iOS app (`SwimbleMobile`) is distributed as an ad hoc IPA or through
-TestFlight. There is no iOS job in CI, and App Store submission is not set up.
+TestFlight. CI builds and tests it; App Store submission is not set up.
 
 Requirements: an Apple Developer Program membership, your 10-character team ID,
 and an Xcode that is signed in to that account (the export uses automatic

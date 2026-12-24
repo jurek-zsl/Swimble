@@ -15,8 +15,17 @@ public struct WhisperPreset: Codable, Identifiable, Equatable, Sendable {
 public enum ShortcutCommand: String, Codable, CaseIterable, Identifiable, Sendable {
     case pushToMute = "Push to mute", toggleTransmission = "Toggle transmission", joinChannel = "Join channel", toggleListening = "Toggle channel listening"
     public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .pushToMute: String(localized: "Push-to-mute")
+        case .toggleTransmission: String(localized: "Start or stop transmitting")
+        case .joinChannel: String(localized: "Join a channel")
+        case .toggleListening: String(localized: "Listen to a channel, or stop")
+        }
+    }
 }
-public struct ActionShortcut: Codable, Identifiable, Sendable {
+public struct ActionShortcut: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID()
     public var command: ShortcutCommand = .pushToMute
     public var serverKey = ""
@@ -24,53 +33,155 @@ public struct ActionShortcut: Codable, Identifiable, Sendable {
     public var shortcut: PTTKeybind?
 }
 
-/// Non-secret preferences; all writes are small and UI-owned. Credentials are
-/// deliberately absent from this model and its UserDefaults representation.
+/// Preferences that both apps share. Credentials are deliberately absent. Changes
+/// are heard at once; the settings window keeps the old `values` for Cancel.
 @Observable @MainActor
 public final class ClientPreferences {
     public static let shared = ClientPreferences()
-    public var bitrateKbps = 64 { didSet { save() } }
-    public var packetDurationMs = 20 { didSet { save() } }
-    public var forwardErrorCorrection = true { didSet { save() } }
-    public var minimumDistance = 1.0 { didSet { save() } }
-    public var maximumDistance = 50.0 { didSet { save() } }
-    public var farVolume = 0.0 { didSet { save() } }
-    public var positionalBloom = 0.25 { didSet { save() } }
-    public var manualPositionEnabled = false { didSet { save() } }
-    public var manualX = 0.0 { didSet { save() } }
-    public var manualY = 0.0 { didSet { save() } }
-    public var manualZ = 0.0 { didSet { save() } }
-    public var manualHeading = 0.0 { didSet { save() } }
-    public var manualContext = "" { didSet { save() } }
-    public var pluginPaths: [String] = [] { didSet { save() } }
-    public var friends: Set<String> = [] { didSet { save() } }
-    public var nicknames: [String: String] = [:] { didSet { save() } }
-    public var whisperPresets: [WhisperPreset] = [] { didSet { save() } }
-    public var shortcuts: [ActionShortcut] = [] { didSet { save() } }
-    private init() {
-        let d = UserDefaults.standard
-        if let data = d.data(forKey: "Swimble_AdvancedPreferences"), let value = try? JSONDecoder().decode(Snapshot.self, from: data) {
-            bitrateKbps = value.bitrateKbps; packetDurationMs = value.packetDurationMs; forwardErrorCorrection = value.fec
-            minimumDistance = value.minDistance; maximumDistance = value.maxDistance; farVolume = value.farVolume; positionalBloom = value.bloom
-            manualPositionEnabled = value.manual; manualX = value.x; manualY = value.y; manualZ = value.z; manualHeading = value.heading; manualContext = value.context
-            pluginPaths = value.plugins; friends = value.friends; nicknames = value.nicknames; whisperPresets = value.presets; shortcuts = value.shortcuts
+
+    /// The part edited in the settings window.
+    public struct Values: Codable, Equatable, Sendable {
+        public var bitrateKbps = 64
+        public var packetDurationMs = 20
+        public var forwardErrorCorrection = true
+        public var minimumDistance = 1.0
+        public var maximumDistance = 50.0
+        public var farVolume = 0.0
+        public var positionalBloom = 0.25
+        public var manualPositionEnabled = false
+        public var manualX = 0.0
+        public var manualY = 0.0
+        public var manualZ = 0.0
+        public var manualHeading = 0.0
+        public var manualContext = ""
+        public var pluginPaths: [String] = []
+        public var whisperPresets: [WhisperPreset] = []
+        public var shortcuts: [ActionShortcut] = []
+
+        // The names in the saved file.
+        private enum CodingKeys: String, CodingKey {
+            case bitrateKbps
+            case packetDurationMs
+            case forwardErrorCorrection = "fec"
+            case minimumDistance = "minDistance"
+            case maximumDistance = "maxDistance"
+            case farVolume
+            case positionalBloom = "bloom"
+            case manualPositionEnabled = "manual"
+            case manualX = "x"
+            case manualY = "y"
+            case manualZ = "z"
+            case manualHeading = "heading"
+            case manualContext = "context"
+            case pluginPaths = "plugins"
+            case whisperPresets = "presets"
+            case shortcuts
+        }
+
+        public init() {}
+
+        /// Every key is optional, so values saved by another version still load.
+        public init(from decoder: any Decoder) throws {
+            let saved = try decoder.container(keyedBy: CodingKeys.self)
+            func read<Value: Decodable>(_ key: CodingKeys, into value: inout Value) {
+                if let stored = try? saved.decodeIfPresent(Value.self, forKey: key) { value = stored }
+            }
+            read(.bitrateKbps, into: &bitrateKbps)
+            read(.packetDurationMs, into: &packetDurationMs)
+            read(.forwardErrorCorrection, into: &forwardErrorCorrection)
+            read(.minimumDistance, into: &minimumDistance)
+            read(.maximumDistance, into: &maximumDistance)
+            read(.farVolume, into: &farVolume)
+            read(.positionalBloom, into: &positionalBloom)
+            read(.manualPositionEnabled, into: &manualPositionEnabled)
+            read(.manualX, into: &manualX)
+            read(.manualY, into: &manualY)
+            read(.manualZ, into: &manualZ)
+            read(.manualHeading, into: &manualHeading)
+            read(.manualContext, into: &manualContext)
+            read(.pluginPaths, into: &pluginPaths)
+            read(.whisperPresets, into: &whisperPresets)
+            read(.shortcuts, into: &shortcuts)
         }
     }
-    private struct Snapshot: Codable {
-        var bitrateKbps: Int; var packetDurationMs: Int; var fec: Bool
-        var minDistance: Double; var maxDistance: Double; var farVolume: Double; var bloom: Double
-        var manual: Bool; var x: Double; var y: Double; var z: Double; var heading: Double; var context: String
-        var plugins: [String]; var friends: Set<String>; var nicknames: [String: String]
-        var presets: [WhisperPreset]; var shortcuts: [ActionShortcut]
+
+    /// Kept for people, not part of the settings window.
+    private struct People: Codable {
+        var friends: Set<String>?
+        var nicknames: [String: String]?
     }
+
+    public var values = Values() { didSet { if values != oldValue { save() } } }
+    public var friends: Set<String> = [] { didSet { save() } }
+    public var nicknames: [String: String] = [:] { didSet { save() } }
+
+    public var bitrateKbps: Int { get { values.bitrateKbps } set { values.bitrateKbps = newValue } }
+    public var packetDurationMs: Int { get { values.packetDurationMs } set { values.packetDurationMs = newValue } }
+    public var forwardErrorCorrection: Bool { get { values.forwardErrorCorrection } set { values.forwardErrorCorrection = newValue } }
+    public var minimumDistance: Double { get { values.minimumDistance } set { values.minimumDistance = newValue } }
+    public var maximumDistance: Double { get { values.maximumDistance } set { values.maximumDistance = newValue } }
+    public var farVolume: Double { get { values.farVolume } set { values.farVolume = newValue } }
+    public var positionalBloom: Double { get { values.positionalBloom } set { values.positionalBloom = newValue } }
+    public var manualPositionEnabled: Bool { get { values.manualPositionEnabled } set { values.manualPositionEnabled = newValue } }
+    public var manualX: Double { get { values.manualX } set { values.manualX = newValue } }
+    public var manualY: Double { get { values.manualY } set { values.manualY = newValue } }
+    public var manualZ: Double { get { values.manualZ } set { values.manualZ = newValue } }
+    public var manualHeading: Double { get { values.manualHeading } set { values.manualHeading = newValue } }
+    public var manualContext: String { get { values.manualContext } set { values.manualContext = newValue } }
+    public var pluginPaths: [String] { get { values.pluginPaths } set { values.pluginPaths = newValue } }
+    public var whisperPresets: [WhisperPreset] { get { values.whisperPresets } set { values.whisperPresets = newValue } }
+    public var shortcuts: [ActionShortcut] { get { values.shortcuts } set { values.shortcuts = newValue } }
+
+    private static let key = "Swimble_AdvancedPreferences"
+
+    private init() {
+        guard let data = AppDefaults.standard.data(forKey: Self.key) else { return }
+        if let people = try? JSONDecoder().decode(People.self, from: data) {
+            friends = people.friends ?? []
+            nicknames = people.nicknames ?? [:]
+        }
+        if let saved = try? JSONDecoder().decode(Values.self, from: data) { values = saved }
+    }
+
+    private struct Saved: Encodable {
+        let values: Values
+        let people: People
+        func encode(to encoder: any Encoder) throws {
+            try values.encode(to: encoder)
+            try people.encode(to: encoder)
+        }
+    }
+
     private func save() {
-        let value = Snapshot(bitrateKbps: bitrateKbps, packetDurationMs: packetDurationMs, fec: forwardErrorCorrection,
-                             minDistance: minimumDistance, maxDistance: maximumDistance, farVolume: farVolume, bloom: positionalBloom,
-                             manual: manualPositionEnabled, x: manualX, y: manualY, z: manualZ, heading: manualHeading, context: manualContext,
-                             plugins: pluginPaths, friends: friends, nicknames: nicknames, presets: whisperPresets, shortcuts: shortcuts)
-        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: "Swimble_AdvancedPreferences") }
+        if let data = try? JSONEncoder().encode(Saved(values: values, people: People(friends: friends, nicknames: nicknames))) {
+            AppDefaults.standard.set(data, forKey: Self.key)
+        }
         for store in MumbleStore.activeStores { apply(to: store) }
     }
+
+    public func restoreDefaults(for tab: SettingsTab) {
+        let factory = Values()
+        switch tab {
+        case .audioInput:
+            values.bitrateKbps = factory.bitrateKbps
+            values.packetDurationMs = factory.packetDurationMs
+            values.forwardErrorCorrection = factory.forwardErrorCorrection
+        case .audioOutput:
+            var next = factory
+            next.bitrateKbps = values.bitrateKbps
+            next.packetDurationMs = values.packetDurationMs
+            next.forwardErrorCorrection = values.forwardErrorCorrection
+            next.pluginPaths = values.pluginPaths
+            next.whisperPresets = values.whisperPresets
+            next.shortcuts = values.shortcuts
+            values = next
+        case .shortcuts:
+            values.whisperPresets = []
+            values.shortcuts = []
+        default: break
+        }
+    }
+
     public func apply(to store: MumbleStore) {
         store.client.configureAudioQuality(bitrate: UInt32(max(6, min(128, bitrateKbps)) * 1000), packetMs: UInt32(packetDurationMs), fec: forwardErrorCorrection)
         store.client.configurePositioning(minimumDistance: Float(minimumDistance), maximumDistance: Float(maximumDistance), farVolume: Float(farVolume), bloom: Float(positionalBloom),

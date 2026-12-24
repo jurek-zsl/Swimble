@@ -11,6 +11,7 @@ private final class FakeConnectingStore: ConnectingStore {
     var isUserInitiatedDisconnect = false
     var isReconnectPending = false
     var lastDisconnectReason = ""
+    var connectionFailure: ConnectionFailure?
 
     var calls: [String] = []
     var connectedBookmarks: [ServerBookmark] = []
@@ -35,16 +36,18 @@ private final class FakeConnectingStore: ConnectingStore {
         pendingTargetChannelPath = nil
     }
 
-    func addBookmark(_ bookmark: ServerBookmark) {
+    func addBookmark(_ bookmark: ServerBookmark) -> Bool {
         calls.append("add \(bookmark.host):\(bookmark.port)")
         var stored = bookmark
         stored.password = nil
         bookmarks.append(stored)
+        return true
     }
 
-    func saveBookmark(_ bookmark: ServerBookmark) {
+    func saveBookmark(_ bookmark: ServerBookmark) -> Bool {
         calls.append("save \(bookmark.host):\(bookmark.port)")
         savedBookmarks.append(bookmark)
+        return true
     }
 
     func navigateToChannel(path: [String]) {
@@ -347,7 +350,7 @@ final class ConnectFlowTests: XCTestCase {
         flow.connect(to: home)
 
         store.connectionStatus = .failed
-        store.lastDisconnectReason = "Wrong server password."
+        store.connectionFailure = ConnectionFailure(kind: .rejected, detail: "Falsches Passwort", remedy: .serverPassword)
         flow.connectionStatusChanged(.failed)
 
         let prompt = try XCTUnwrap(flow.passwordPrompt)
@@ -362,7 +365,7 @@ final class ConnectFlowTests: XCTestCase {
         let flow = ConnectFlow(store: store)
         flow.connect(to: home)
         store.connectionStatus = .failed
-        store.lastDisconnectReason = "Wrong user password."
+        store.connectionFailure = ConnectionFailure(kind: .rejected, detail: "Falsches Passwort", remedy: .userPassword)
         flow.connectionStatusChanged(.failed)
         store.calls.removeAll()
 
@@ -380,7 +383,7 @@ final class ConnectFlowTests: XCTestCase {
         let flow = ConnectFlow(store: store)
         flow.connect(to: home)
         store.connectionStatus = .failed
-        store.lastDisconnectReason = "Wrong server password."
+        store.connectionFailure = ConnectionFailure(kind: .rejected, detail: "Falsches Passwort", remedy: .serverPassword)
         flow.connectionStatusChanged(.failed)
         store.calls.removeAll()
 
@@ -416,7 +419,7 @@ final class ConnectFlowTests: XCTestCase {
         let flow = ConnectFlow(store: store)
         flow.connect(to: home)
         store.connectionStatus = .failed
-        store.lastDisconnectReason = "Wrong server password."
+        store.connectionFailure = ConnectionFailure(kind: .rejected, detail: "Falsches Passwort", remedy: .serverPassword)
         flow.connectionStatusChanged(.failed)
         XCTAssertNotNil(flow.passwordPrompt)
 
@@ -437,7 +440,7 @@ final class ConnectFlowTests: XCTestCase {
         let flow = ConnectFlow(store: store)
         flow.connect(to: home)
         store.connectionStatus = .failed
-        store.lastDisconnectReason = "Wrong user password."
+        store.connectionFailure = ConnectionFailure(kind: .rejected, detail: "Falsches Passwort", remedy: .userPassword)
         flow.connectionStatusChanged(.failed)
         // Something else (e.g. auto-connect) brought up another session meanwhile.
         store.simulateConnected(to: work)

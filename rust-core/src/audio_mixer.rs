@@ -9,6 +9,25 @@ use std::sync::Mutex;
 
 const SAMPLE_RATE: u32 = 48000;
 const FRAME_SIZE: usize = 960; // 20ms Opus packets reduce encoding/transport overhead
+/// Lowest useful Opus voice bitrate; below it speech is not intelligible.
+const MIN_BITRATE: u32 = 6000;
+/// Below this bitrate a longer packet (less overhead) serves speech better
+/// than a shorter one with less delay.
+const GOOD_BITRATE: u32 = 16000;
+/// Remote streams kept at once (each owns an Opus decoder).
+const MAX_STREAMS: usize = 512;
+/// A sequence this far behind the play position (10 ms units: 5 s) is a
+/// restarted stream, not a late packet.
+const RESTART_DISTANCE: u64 = 500;
+/// Longest concealment played while no packet is queued at all (100 ms);
+/// silence afterwards.
+const MAX_STALL: usize = 4800;
+/// Window (2 s) over which queued audio that was never needed is measured.
+const DEPTH_WINDOW: usize = 96_000;
+/// Unneeded delay tolerated before it is skipped (40 ms).
+const DEPTH_MARGIN: usize = 1920;
+/// Crossfade over a skipped stretch (5 ms).
+const SPLICE: usize = 240;
 const BITRATE_BPS: i32 = 64000;
 const TALKING_TIMEOUT: Duration = Duration::from_millis(350);
 const PRIORITY_SPEAKER_ATTENUATION: f32 = 0.125; // -18 dB standard Mumble attenuation
@@ -78,6 +97,21 @@ fn opus_frame_ms(payload: &[u8]) -> f32 {
         12..=15 => [10.0, 20.0][(config % 2) as usize],
         _ => [2.5, 5.0, 10.0, 20.0][(config % 4) as usize],
     }
+}
+
+/// Largest encoder bitrate and shortest packet duration (in 10 ms units, not
+/// below `units`) that keep `overhead` bytes per packet plus audio within
+/// `budget` bit/s. The last value is false when even the smallest stream does
+/// not fit.
+fn fit_bandwidth(requested: u32, units: u32, budget: u32, overhead: u32) -> (u32, u32, bool) {
+    let room = |u: u32| budget.saturating_sub(overhead * 8 * 100 / u);
+    for u in [1, 2, 4, 6].into_iter().filter(|&u| u >= units) {
+        if room(u) >= requested.min(GOOD_BITRATE) {
+            return (requested.min(room(u)), u, true);
+        }
+    }
+    let best = room(6);
+    (requested.min(best.max(MIN_BITRATE)), 6, best >= MIN_BITRATE)
 }
 
 /// Channel count of an Opus packet (TOC byte, RFC 6716 §3.1).
@@ -172,6 +206,15 @@ pub struct UserAudioState {
     volume_adjustment: f32,
     priority: bool,
     primed: bool,
+    /// Samples of concealment and silence played while nothing was queued:
+    /// they stand in for that much audio if it turns out to be lost.
+    stalled: usize,
+    /// Least audio (samples) left queued after a render in this window.
+    depth_min: usize,
+    /// Samples rendered in this window.
+    depth_window: usize,
+    /// Start of a skipped stretch, faded into what follows it.
+    splice: Vec<f32>,
     queued_at: Instant,
     render_gains: [f32; 2],
     pub last_packet_time: Instant,
@@ -200,12 +243,56 @@ impl UserAudioState {
             volume_adjustment: 1.0,
             priority: false,
             primed: false,
+            stalled: 0,
+            depth_min: usize::MAX,
+            depth_window: 0,
+            splice: Vec::new(),
             queued_at: Instant::now(),
             render_gains: [1.0, 1.0],
             last_packet_time: Instant::now(),
             is_talking: false,
             talking_state: TalkingState::Passive,
         })
+    }
+
+    /// Nothing left to play and nobody talking: the next packet starts a
+    /// new stream (any sequence, fresh delay estimate).
+    fn unprime(&mut self) {
+        self.primed = false;
+        self.sequence = None;
+        self.last_arrival = None;
+        self.stalled = 0;
+        self.depth_min = usize::MAX;
+        self.depth_window = 0;
+        self.splice.clear();
+    }
+
+    /// Audio queued for playback, in samples per channel.
+    fn depth(&self) -> usize {
+        let packets = match (self.sequence, self.packets.last_key_value()) {
+            (Some(next), Some((&last, _))) => {
+                (last.saturating_sub(next).min(100_000) as usize) * 480 + self.last_frame_samples
+            }
+            _ => 0,
+        };
+        packets + self.jitter_queue.len() / self.channels
+    }
+
+    /// Append decoded audio, fading over the seam left by a skipped stretch.
+    fn enqueue(&mut self, pcm: &[f32]) {
+        let clean = |s: f32| if s.is_finite() { s } else { 0.0 };
+        let ch = self.channels;
+        let fade = self.splice.len().min(pcm.len()) / ch;
+        for (i, &sample) in pcm.iter().enumerate() {
+            let frame = i / ch;
+            self.jitter_queue.push_back(if frame < fade {
+                let w = (frame + 1) as f32 / (fade + 1) as f32;
+                clean(self.splice[i]) * (1.0 - w) + clean(sample) * w
+            } else {
+                clean(sample)
+            });
+        }
+        self.splice.clear();
     }
 }
 
@@ -237,8 +324,15 @@ pub struct AudioMixer {
     output_scratch: Vec<f32>,
     frame_size: usize,
     requested_bitrate: u32,
+    /// Packet duration asked for, in 10 ms units (`frame_size` is the one used).
+    requested_units: u32,
     server_bandwidth: u32,
     effective_bitrate: u32,
+    within_budget: bool,
+    /// Voice framing in use: protobuf (1.5+) or legacy.
+    modern: bool,
+    /// Target of the open outgoing stream.
+    mic_target: u8,
 }
 
 impl AudioMixer {
@@ -268,18 +362,22 @@ impl AudioMixer {
             output_scratch: Vec::with_capacity(16384),
             frame_size: FRAME_SIZE,
             requested_bitrate: 64000,
+            requested_units: (FRAME_SIZE / 480) as u32,
             server_bandwidth: 0,
             effective_bitrate: 64000,
+            within_budget: true,
+            modern: true,
+            mic_target: 0,
         })
     }
 
     pub fn configure_quality(&mut self, bitrate: u32, packet_ms: u32, fec: bool) {
-        self.requested_bitrate = bitrate.clamp(6000, 128000);
-        self.frame_size = match packet_ms {
-            10 => 480,
-            40 => 1920,
-            60 => 2880,
-            _ => 960,
+        self.requested_bitrate = bitrate.clamp(MIN_BITRATE, 128000);
+        self.requested_units = match packet_ms {
+            10 => 1,
+            40 => 4,
+            60 => 6,
+            _ => 2,
         };
         let _ = self.encoder.set_inband_fec(fec);
         let _ = self.encoder.set_packet_loss_perc(if fec { 10 } else { 0 });
@@ -289,14 +387,47 @@ impl AudioMixer {
         self.server_bandwidth = bandwidth;
         self.apply_bitrate();
     }
-    fn apply_bitrate(&mut self) {
-        let overhead = 48 * 8 * 48000 / self.frame_size as u32;
-        let budget = if self.server_bandwidth == 0 {
-            128000
+    /// Voice framing negotiated with the server (its size counts against the
+    /// server's bandwidth limit).
+    pub fn set_modern_framing(&mut self, modern: bool) {
+        self.modern = modern;
+        self.apply_bitrate();
+    }
+    /// Bytes per packet that are not Opus data, counted as Murmur does for
+    /// its limit: IPv4 + UDP + OCB2 (32), then the framing and position.
+    fn packet_overhead(&self) -> u32 {
+        // Modern: type, target, frame number, Opus tag + length, terminator.
+        // Legacy: header, sequence, length.
+        let framing = if self.modern {
+            1 + 2 + 5 + 3 + 2
         } else {
-            self.server_bandwidth.saturating_sub(overhead).max(6000)
+            1 + 5 + 2
         };
-        self.effective_bitrate = self.requested_bitrate.min(budget);
+        let position = match (&self.listener, self.modern) {
+            (None, _) => 0,
+            (Some(_), true) => 14,
+            (Some(_), false) => 12,
+        };
+        32 + framing + position
+    }
+    fn apply_bitrate(&mut self) {
+        let budget = if self.server_bandwidth == 0 {
+            u32::MAX
+        } else {
+            self.server_bandwidth
+        };
+        let (bitrate, units, fits) = fit_bandwidth(
+            self.requested_bitrate,
+            self.requested_units,
+            budget,
+            self.packet_overhead(),
+        );
+        self.effective_bitrate = bitrate;
+        self.frame_size = units as usize * 480;
+        self.within_budget = fits;
+        // A server drops whatever exceeds its limit, so the rate must not
+        // peak above the average when a limit applies.
+        let _ = self.encoder.set_vbr(self.server_bandwidth == 0);
         let _ = self
             .encoder
             .set_bitrate(opus::Bitrate::Bits(self.effective_bitrate as i32));
@@ -304,64 +435,68 @@ impl AudioMixer {
     pub fn bitrate(&self) -> u32 {
         self.effective_bitrate
     }
+    /// What the encoder uses after adapting to the server's limit.
+    pub fn quality(&self) -> crate::AudioQuality {
+        crate::AudioQuality {
+            bitrate: self.effective_bitrate,
+            packet_ms: (self.frame_size / 48) as u32,
+            requested_bitrate: self.requested_bitrate,
+            requested_packet_ms: self.requested_units * 10,
+            within_server_limit: self.within_budget,
+        }
+    }
 
     /// Pushes mic PCM float samples from macOS audio engine.
     /// Sets the target field (0 = normal channel, 1..30 = whisper/shout).
+    /// Changing the target ends the open stream first, so what was said to
+    /// the old target never reaches the new one.
     pub fn push_mic_pcm(&mut self, samples: &[f32], target: u8) -> Vec<ClientVoicePacket> {
-        self.mic_active = true;
-        self.mic_accumulator.extend_from_slice(samples);
         let mut packets = Vec::new();
-        let mut opus_buf = [0u8; 1024];
-
-        while self.mic_accumulator.len() >= self.frame_size {
-            if let Ok(len) = self
-                .encoder
-                .encode_float(&self.mic_accumulator[..self.frame_size], &mut opus_buf)
-            {
-                let packet = ClientVoicePacket {
-                    target: target & 0x1F,
-                    sequence: self.mic_sequence,
-                    is_terminator: false,
-                    opus_payload: opus_buf[..len].to_vec(),
-                    positional_data: self.listener.as_ref().map(|l| l.avatar),
-                };
-                self.mic_sequence = self
-                    .mic_sequence
-                    .wrapping_add((self.frame_size / 480) as u64);
-                packets.push(packet);
-            }
-            self.mic_accumulator.drain(..self.frame_size);
+        if self.mic_active && target & 0x1F != self.mic_target {
+            packets.extend(self.finish_mic_stream());
         }
-
+        self.mic_active = true;
+        self.mic_target = target & 0x1F;
+        self.mic_accumulator.extend_from_slice(samples);
+        while self.mic_accumulator.len() >= self.frame_size {
+            packets.extend(self.encode_frame(false));
+        }
         packets
     }
 
-    /// Flushes any remaining mic audio as a terminator packet
-    pub fn finish_mic_stream(&mut self, target: u8) -> Option<ClientVoicePacket> {
+    /// Encodes the first `frame_size` accumulated samples.
+    fn encode_frame(&mut self, is_terminator: bool) -> Option<ClientVoicePacket> {
+        let mut opus_buf = [0u8; 1024];
+        let encoded = self
+            .encoder
+            .encode_float(&self.mic_accumulator[..self.frame_size], &mut opus_buf);
+        self.mic_accumulator.drain(..self.frame_size);
+        let packet = ClientVoicePacket {
+            target: self.mic_target,
+            sequence: self.mic_sequence,
+            is_terminator,
+            opus_payload: opus_buf[..encoded.ok()?].to_vec(),
+            positional_data: self.listener.as_ref().map(|l| l.avatar),
+        };
+        self.mic_sequence = self
+            .mic_sequence
+            .wrapping_add((self.frame_size / 480) as u64);
+        Some(packet)
+    }
+
+    /// Flushes any remaining mic audio as a terminator packet to the target
+    /// the stream was sent to.
+    pub fn finish_mic_stream(&mut self) -> Option<ClientVoicePacket> {
         if !self.mic_active {
             return None;
         }
         self.mic_active = false;
         // Pad to full frame
         self.mic_accumulator.resize(self.frame_size, 0.0);
-        let frame: Vec<f32> = self.mic_accumulator.drain(..self.frame_size).collect();
-        let mut opus_buf = [0u8; 1024];
-
-        if let Ok(len) = self.encoder.encode_float(&frame, &mut opus_buf) {
-            let packet = ClientVoicePacket {
-                target: target & 0x1F,
-                sequence: self.mic_sequence,
-                is_terminator: true,
-                opus_payload: opus_buf[..len].to_vec(),
-                positional_data: self.listener.as_ref().map(|l| l.avatar),
-            };
-            self.mic_sequence = self
-                .mic_sequence
-                .wrapping_add((self.frame_size / 480) as u64);
-            Some(packet)
-        } else {
-            None
-        }
+        let packet = self.encode_frame(true);
+        // The next stream starts without this one's history.
+        let _ = self.encoder.reset_state();
+        packet
     }
 
     /// Decodes and mixes an incoming server voice packet.
@@ -380,20 +515,38 @@ impl AudioMixer {
         let is_terminator = packet.is_terminator;
 
         self.self_priority_talking = self_priority_talking;
-        let user = self.users.entry(session_id).or_insert_with(|| {
-            UserAudioState::new(session_id).expect("Failed to initialize user Opus decoder")
-        });
+        if !self.users.contains_key(&session_id) {
+            if self.users.len() >= MAX_STREAMS {
+                return None;
+            }
+            self.users
+                .insert(session_id, UserAudioState::new(session_id).ok()?);
+        }
+        let user = self.users.get_mut(&session_id)?;
 
-        if user.sequence.is_some_and(|next| packet.sequence < next)
-            || user.packets.contains_key(&packet.sequence)
+        if let Some(late) = user
+            .sequence
+            .and_then(|next| next.checked_sub(packet.sequence))
+            .filter(|&late| late > 0)
         {
+            if late < RESTART_DISTANCE {
+                return None;
+            }
+            // The sender started counting again: play the new stream.
+            user.packets.clear();
+            user.unprime();
+        }
+        if user.packets.contains_key(&packet.sequence) {
             return None;
         }
         let now = Instant::now();
         if let Some((seq, at)) = user.last_arrival {
             let expected_ms = packet.sequence.saturating_sub(seq) as f32 * 10.0;
             if packet.sequence > seq {
-                let deviation = (now.duration_since(at).as_secs_f32() * 1000.0 - expected_ms).abs();
+                // Capped: a jump in the numbering is not network jitter.
+                let deviation = (now.duration_since(at).as_secs_f32() * 1000.0 - expected_ms)
+                    .abs()
+                    .min(200.0);
                 user.jitter_ewma += (deviation - user.jitter_ewma) / 16.0;
             }
         }
@@ -469,10 +622,12 @@ impl AudioMixer {
                 user.queued_at = Instant::now();
             }
             // Room for bursty senders (music bots queue ahead): ~2.5 s of
-            // 20 ms frames. Beyond that the stream is broken anyway.
-            if user.packets.len() < MAX_QUEUED_PACKETS {
-                user.packets.insert(packet.sequence, packet.opus_payload);
+            // 20 ms frames. Beyond that the oldest audio goes, so what plays
+            // stays as recent as possible.
+            if user.packets.len() >= MAX_QUEUED_PACKETS {
+                user.packets.pop_first();
             }
+            user.packets.insert(packet.sequence, packet.opus_payload);
         }
 
         talking_event
@@ -504,8 +659,13 @@ impl AudioMixer {
         } else {
             (None, ListenerSource::None)
         };
+        let position_toggled = self.listener.is_some() != listener.is_some();
         self.listener = listener;
         self.listener_source = source;
+        if position_toggled {
+            // Positions take room in every packet.
+            self.apply_bitrate();
+        }
         self.listener
             .as_ref()
             .map(|l| (l.context.clone(), l.identity.clone()))
@@ -589,6 +749,21 @@ impl AudioMixer {
         self.any_talking() || self.needs_listener_poll()
     }
 
+    /// A user left: their queued audio goes with them.
+    pub fn remove_user(&mut self, session_id: u32) {
+        self.users.remove(&session_id);
+    }
+
+    /// Drop everything received but not played (the output was not running,
+    /// so it is no longer live).
+    pub fn discard_incoming(&mut self) {
+        for u in self.users.values_mut() {
+            u.packets.clear();
+            u.jitter_queue.clear();
+            u.unprime();
+        }
+    }
+
     pub fn reset(&mut self) {
         self.users.clear();
         self.mic_accumulator.clear();
@@ -660,6 +835,21 @@ impl AudioMixer {
                 continue;
             }
             let ch = u.channels;
+            // Delay beyond what this stream needs: the sender's clock runs
+            // faster, or a stall was followed by everything it held back.
+            let mut skip = 0;
+            if u.depth_window >= DEPTH_WINDOW {
+                let target = self
+                    .jitter_samples
+                    .max((u.jitter_ewma * 4.0 * 48.0) as usize)
+                    .min(4800);
+                let excess = u.depth_min.saturating_sub(target);
+                if u.depth_min != usize::MAX && excess > DEPTH_MARGIN {
+                    skip = excess;
+                }
+                u.depth_min = usize::MAX;
+                u.depth_window = 0;
+            }
             while u.jitter_queue.len() < frames * ch {
                 let Some(mut next) = u.sequence else { break };
                 // Packets behind the play position can never be played;
@@ -671,33 +861,30 @@ impl AudioMixer {
                 {
                     u.packets.pop_first();
                 }
-                // Bound recovery after a long gap rather than manufacturing seconds of PLC.
-                if let Some((&seq, _)) = u.packets.first_key_value() {
-                    if seq > next + 20 {
-                        next = seq;
-                        u.sequence = Some(seq);
+                if let Some((&first, _)) = u.packets.first_key_value() {
+                    // Lost packets whose time already passed while nothing
+                    // was queued are not concealed a second time.
+                    next = next.saturating_add((u.stalled / 480) as u64).min(first);
+                    u.stalled = 0;
+                    // Bound recovery after a long gap rather than manufacturing seconds of PLC.
+                    if first - next > 20 {
+                        next = first;
                     }
+                    u.sequence = Some(next);
                 }
+                let mut advance = true;
                 let decoded = if let Some(payload) = u.packets.remove(&next) {
                     u.decoder
                         .decode_float(&payload, &mut pcm[..5760 * ch], false)
                         .ok()
-                } else if !u.packets.is_empty()
-                    || (u.is_talking && u.last_packet_time.elapsed() < TALKING_TIMEOUT)
-                {
+                } else if let Some((&first, payload)) = u.packets.first_key_value() {
                     // Conceal up to the next packet that did arrive, never
                     // past it (frame sizes can shrink mid-stream).
-                    let mut size = u.last_frame_samples.min(5760);
-                    if let Some((&seq, _)) = u.packets.first_key_value() {
-                        if seq > next {
-                            size = size.min((seq - next) as usize * 480);
-                        }
-                    }
-                    if let Some((_, payload)) = u
-                        .packets
-                        .first_key_value()
-                        .filter(|(seq, _)| **seq == next + (size / 480) as u64)
-                    {
+                    let size = u
+                        .last_frame_samples
+                        .min(5760)
+                        .min((first - next) as usize * 480);
+                    if first == next.saturating_add((size / 480) as u64) {
                         u.decoder
                             .decode_float(payload, &mut pcm[..size * ch], true)
                             .ok()
@@ -706,21 +893,47 @@ impl AudioMixer {
                             .decode_float(&[], &mut pcm[..size * ch], false)
                             .ok()
                     }
+                } else if u.is_talking
+                    && u.stalled < MAX_STALL
+                    && u.last_packet_time.elapsed() < TALKING_TIMEOUT
+                {
+                    // Nothing arrived yet: bridge the wait without moving
+                    // on, so a merely late packet still plays.
+                    advance = false;
+                    let size = u.last_frame_samples.min(5760);
+                    u.decoder
+                        .decode_float(&[], &mut pcm[..size * ch], false)
+                        .ok()
                 } else {
                     None
                 };
                 let Some(count) = decoded.filter(|&n| n > 0) else {
+                    if advance && !u.packets.is_empty() {
+                        // An undecodable packet: go on with the next one.
+                        u.sequence = Some(next.saturating_add(1));
+                        continue;
+                    }
                     break;
                 };
+                if !advance {
+                    u.stalled += count;
+                    u.enqueue(&pcm[..count * ch]);
+                    continue;
+                }
                 u.last_frame_samples = count;
-                u.sequence = Some(next + (count / 480).max(1) as u64);
-                u.jitter_queue.extend(pcm[..count * ch].iter().map(|&s| {
-                    if s.is_finite() {
-                        s
-                    } else {
-                        0.0
+                u.sequence = Some(next.saturating_add((count / 480).max(1) as u64));
+                if skip >= count && !u.packets.is_empty() {
+                    // Decoded for the codec's history but not played.
+                    skip -= count;
+                    if u.splice.is_empty() {
+                        u.splice.extend_from_slice(&pcm[..count.min(SPLICE) * ch]);
                     }
-                }));
+                    continue;
+                }
+                u.enqueue(&pcm[..count * ch]);
+            }
+            if u.is_talking {
+                u.stalled += frames.saturating_sub(u.jitter_queue.len() / ch);
             }
             if slot == fetched.users.len() {
                 fetched.users.push(FetchedUser::default());
@@ -746,10 +959,10 @@ impl AudioMixer {
                 *dst = src;
             }
             out.len = take;
+            u.depth_min = u.depth_min.min(u.depth());
+            u.depth_window += frames;
             if !u.is_talking && u.packets.is_empty() && u.jitter_queue.is_empty() {
-                u.primed = false;
-                u.sequence = None;
-                u.last_arrival = None;
+                u.unprime();
             }
         }
         fetched.used = slot;
@@ -765,7 +978,7 @@ impl AudioMixer {
         for u in fetched.active() {
             let len = u.len.min(frames);
             if u.channels == 2 && u.spatialized {
-                for (i, pair) in u.pcm[..len * 2].chunks_exact(2).enumerate() {
+                for (i, pair) in u.pcm[..len * 2].as_chunks::<2>().0.iter().enumerate() {
                     let mono = (pair[0] + pair[1]) * 0.5;
                     let mono = if mono.is_finite() { mono } else { 0.0 };
                     for c in 0..2 {
@@ -874,9 +1087,7 @@ impl AudioMixer {
             u.is_talking = false;
             u.talking_state = TalkingState::Passive;
             if u.packets.is_empty() && u.jitter_queue.is_empty() {
-                u.primed = false;
-                u.sequence = None;
-                u.last_arrival = None;
+                u.unprime();
             }
         }
     }
@@ -1008,8 +1219,8 @@ mod tests {
         let (mut m, _) = fixture();
         let packets = m.push_mic_pcm(&[0.1; 960], 0);
         assert_eq!(packets.len(), 1);
-        assert!(m.finish_mic_stream(0).unwrap().is_terminator);
-        assert!(m.finish_mic_stream(0).is_none());
+        assert!(m.finish_mic_stream().unwrap().is_terminator);
+        assert!(m.finish_mic_stream().is_none());
     }
     #[test]
     fn jitter_queue_is_bounded_and_duplicates_do_not_add_audio() {
@@ -1206,8 +1417,10 @@ mod tests {
         user.sequence = Some(0);
         output.render(&mut mixer, 2880, false);
         assert_eq!(mixer.users[&1].sequence, Some(6));
+        // Nothing queued: the wait is bridged, but packet 6 can still play.
         output.render(&mut mixer, 960, false);
-        assert_eq!(mixer.users[&1].sequence, Some(8));
+        assert_eq!(mixer.users[&1].sequence, Some(6));
+        assert_eq!(mixer.users[&1].stalled, 960);
         assert!(output.pop().is_ok());
     }
     #[test]
@@ -1297,10 +1510,353 @@ mod tests {
     fn encoder_respects_server_budget_and_packet_duration() {
         let (mut mixer, _) = fixture();
         mixer.configure_quality(96000, 10, true);
-        mixer.set_server_bandwidth(32000);
-        assert!(mixer.bitrate() < 32000);
         assert_eq!(mixer.push_mic_pcm(&[0.1; 960], 0).len(), 2);
+        mixer.finish_mic_stream();
+        // At 32 kbit/s, 10 ms packets would be all overhead: 40 ms are used.
+        mixer.set_server_bandwidth(32000);
+        assert_eq!(mixer.quality().packet_ms, 40);
+        assert_eq!(mixer.quality().requested_packet_ms, 10);
+        assert!(mixer.quality().within_server_limit);
+        assert_eq!(mixer.push_mic_pcm(&[0.1; 1920], 0).len(), 1);
+        // The limit is lifted: back to the requested duration.
+        mixer.set_server_bandwidth(0);
+        assert_eq!(mixer.quality().packet_ms, 10);
+        assert_eq!(mixer.bitrate(), 96000);
     }
+    /// AUD-01: what goes over the wire (as Murmur counts it) stays within
+    /// every achievable limit under sustained speech, in both framings.
+    #[test]
+    fn sustained_voice_stays_within_low_server_limits() {
+        use crate::voice_packet::encode_client_voice_versioned;
+        let noise: Vec<f32> = {
+            use rand::{Rng, SeedableRng};
+            let mut rng = rand::rngs::StdRng::seed_from_u64(3);
+            (0..48000 * 3)
+                .map(|_| rng.random_range(-0.4..0.4))
+                .collect()
+        };
+        for modern in [false, true] {
+            for positional in [false, true] {
+                for limit in [14_000u32, 16_000, 24_000, 32_000, 48_000, 72_000] {
+                    let (mut m, _) = fixture();
+                    if positional {
+                        m.listener = Some(crate::positional::LinkFrame {
+                            avatar: [1.0, 2.0, 3.0],
+                            camera: [0.0; 3],
+                            front: [0.0, 0.0, 1.0],
+                            top: [0.0, 1.0, 0.0],
+                            context: vec![1],
+                            identity: String::new(),
+                        });
+                    }
+                    m.set_modern_framing(modern);
+                    m.configure_quality(96000, 10, true);
+                    m.set_server_bandwidth(limit);
+                    let q = m.quality();
+                    let sent: usize = m
+                        .push_mic_pcm(&noise, 0)
+                        .into_iter()
+                        .map(|p| 32 + encode_client_voice_versioned(p, modern).len())
+                        .sum();
+                    let bps = sent as f64 * 8.0 / 3.0;
+                    assert_eq!(
+                        q.within_server_limit,
+                        q.bitrate + m.packet_overhead() * 8 * 100 / (q.packet_ms / 10) <= limit
+                    );
+                    if q.within_server_limit {
+                        assert!(
+                            bps <= limit as f64 * 1.02,
+                            "{bps} bit/s over {limit} ({q:?}, modern {modern})"
+                        );
+                    }
+                }
+            }
+        }
+        // An impossible limit is reported instead of silently exceeded.
+        let (mut m, _) = fixture();
+        m.set_server_bandwidth(8000);
+        assert!(!m.quality().within_server_limit);
+        assert_eq!(m.quality().packet_ms, 60);
+    }
+
+    /// AUD-04: a target change closes the old stream before the new one.
+    #[test]
+    fn changing_the_target_terminates_the_old_stream() {
+        let (mut m, _) = fixture();
+        // 10 ms are left over in the accumulator when the target changes.
+        let mut sent = m.push_mic_pcm(&[0.3; 960 + 480], 0);
+        sent.extend(m.push_mic_pcm(&[0.3; 960], 5));
+        sent.extend(m.finish_mic_stream());
+        let got: Vec<_> = sent
+            .iter()
+            .map(|p| (p.target, p.is_terminator, p.sequence))
+            .collect();
+        assert_eq!(
+            got,
+            [(0, false, 0), (0, true, 2), (5, false, 4), (5, true, 6)]
+        );
+    }
+
+    // -- jitter recovery (AUD-02) ------------------------------------------
+
+    /// A sender of recognizable frames: 20 ms packets of a constant tone.
+    struct Sender {
+        encoder: opus::Encoder,
+        frame: usize,
+        sequence: u64,
+    }
+    impl Sender {
+        fn new() -> Self {
+            Self {
+                encoder: opus::Encoder::new(48000, opus::Channels::Mono, opus::Application::Voip)
+                    .unwrap(),
+                frame: 960,
+                sequence: 0,
+            }
+        }
+        fn next(&mut self) -> ServerVoicePacket {
+            let tone: Vec<f32> = (0..self.frame)
+                .map(|i| (i as f32 * 500.0 * std::f32::consts::TAU / 48000.0).sin() * 0.3)
+                .collect();
+            let mut buffer = [0u8; 1024];
+            let size = self.encoder.encode_float(&tone, &mut buffer).unwrap();
+            let sequence = self.sequence;
+            self.sequence = self.sequence.saturating_add((self.frame / 480) as u64);
+            ServerVoicePacket {
+                volume_adjustment: 1.0,
+                codec: 4,
+                target: 0,
+                session_id: 1,
+                sequence,
+                is_terminator: false,
+                opus_payload: buffer[..size].to_vec(),
+                positional_data: None,
+            }
+        }
+    }
+    fn deliver(m: &mut AudioMixer, packet: ServerVoicePacket) {
+        m.process_incoming_voice(packet, 1.0, false, false);
+    }
+    /// Start playback now instead of after the wall-clock priming delay.
+    fn prime(m: &mut AudioMixer) {
+        let u = m.users.get_mut(&1).unwrap();
+        u.primed = true;
+        u.sequence = u.packets.first_key_value().map(|(&s, _)| s);
+    }
+    fn rms(c: &mut Sink) -> f32 {
+        let (mut sum, mut n) = (0.0, 0);
+        while let Ok(s) = c.pop() {
+            sum += s * s;
+            n += 1;
+        }
+        (sum / n.max(1) as f32).sqrt()
+    }
+
+    #[test]
+    fn a_delay_step_does_not_lose_the_packets_that_follow() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        deliver(&mut m, tx.next());
+        prime(&mut m);
+        c.render(&mut m, 960, false);
+        // The network now delivers everything 20 ms later than before.
+        c.render(&mut m, 960, false);
+        rms(&mut c);
+        for i in 0..20 {
+            deliver(&mut m, tx.next());
+            assert_eq!(m.users[&1].packets.len(), 1, "packet {i} was refused");
+            c.render(&mut m, 960, false);
+            assert!(m.users[&1].packets.is_empty());
+        }
+        assert!(rms(&mut c) > 0.1);
+    }
+
+    #[test]
+    fn audio_lost_during_a_stall_is_not_concealed_twice() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        deliver(&mut m, tx.next());
+        prime(&mut m);
+        // One packet plays, then 40 ms pass with nothing queued...
+        c.render(&mut m, 960 * 3, false);
+        // ...because two packets were lost. The third plays right away.
+        tx.next();
+        tx.next();
+        deliver(&mut m, tx.next());
+        c.render(&mut m, 960, false);
+        assert_eq!(m.users[&1].sequence, Some(8));
+        assert!(m.users[&1].jitter_queue.is_empty());
+    }
+
+    #[test]
+    fn a_long_stall_goes_silent_and_recovers() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        deliver(&mut m, tx.next());
+        prime(&mut m);
+        c.render(&mut m, 960, false);
+        rms(&mut c);
+        // 100 ms of concealment at most, then silence.
+        c.render(&mut m, MAX_STALL, false);
+        rms(&mut c);
+        c.render(&mut m, 4800, false);
+        assert_eq!(rms(&mut c), 0.0);
+        // 10 packets (200 ms) went missing; live audio resumes at once.
+        for _ in 0..10 {
+            tx.next();
+        }
+        deliver(&mut m, tx.next());
+        c.render(&mut m, 960, false);
+        assert_eq!(m.users[&1].sequence, Some(24));
+        assert!(m.users[&1].jitter_queue.is_empty());
+    }
+
+    #[test]
+    fn delay_from_a_fast_sender_clock_is_skipped() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        for _ in 0..3 {
+            deliver(&mut m, tx.next());
+        }
+        prime(&mut m);
+        // 1% fast: one extra packet per 100. Unbounded, a minute would add
+        // 600 ms of delay.
+        let mut worst = 0;
+        for i in 0..3000 {
+            deliver(&mut m, tx.next());
+            if i % 100 == 0 {
+                deliver(&mut m, tx.next());
+            }
+            c.render(&mut m, 960, false);
+            worst = worst.max(m.users[&1].depth());
+        }
+        assert!(worst < 48 * 160, "delay grew to {} ms", worst / 48);
+        // Skipping never interrupts the sound.
+        assert!(rms(&mut c) > 0.15);
+    }
+
+    #[test]
+    fn a_slow_sender_clock_keeps_playing() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        for _ in 0..2 {
+            deliver(&mut m, tx.next());
+        }
+        prime(&mut m);
+        let mut refused = 0;
+        for i in 0..2000 {
+            if i % 100 != 0 {
+                let before = m.users[&1].packets.len();
+                deliver(&mut m, tx.next());
+                refused += usize::from(m.users[&1].packets.len() == before);
+            }
+            c.render(&mut m, 960, false);
+        }
+        assert_eq!(refused, 0);
+        assert!(rms(&mut c) > 0.15);
+    }
+
+    #[test]
+    fn duration_changes_and_loss_keep_the_timeline() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        let mut last = 0;
+        for (i, frame) in [960, 480, 2880, 1920, 480, 480, 960, 2880, 960]
+            .into_iter()
+            .enumerate()
+        {
+            tx.frame = frame;
+            let packet = tx.next();
+            last = tx.sequence;
+            if i != 2 && i != 5 {
+                deliver(&mut m, packet);
+            }
+        }
+        prime(&mut m);
+        // Exactly the sent duration is played, losses included.
+        for _ in 0..last {
+            c.render(&mut m, 480, false);
+        }
+        assert_eq!(m.users[&1].sequence, Some(last));
+        assert_eq!(m.users[&1].stalled, 0);
+        assert!(m.users[&1].jitter_queue.is_empty());
+    }
+
+    #[test]
+    fn a_restarted_sequence_plays_as_a_new_stream() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        tx.sequence = 100_000;
+        deliver(&mut m, tx.next());
+        prime(&mut m);
+        c.render(&mut m, 960, false);
+        // No terminator arrived, and the sender counts from zero again.
+        tx.sequence = 0;
+        deliver(&mut m, tx.next());
+        assert_eq!(m.users[&1].packets.len(), 1);
+        prime(&mut m);
+        rms(&mut c);
+        c.render(&mut m, 960, false);
+        assert!(rms(&mut c) > 0.1);
+        // A packet that is merely late stays out.
+        tx.sequence = 0;
+        deliver(&mut m, tx.next());
+        assert!(m.users[&1].packets.is_empty());
+    }
+
+    #[test]
+    fn extreme_sequences_neither_panic_nor_hang() {
+        for start in [u64::MAX, u64::MAX - 1, u64::MAX - 7, 1 << 63] {
+            let (mut m, mut c) = fixture();
+            let mut tx = Sender::new();
+            tx.sequence = start;
+            for _ in 0..6 {
+                deliver(&mut m, tx.next());
+            }
+            prime(&mut m);
+            c.render(&mut m, 4800, false);
+            tx.sequence = 3;
+            deliver(&mut m, tx.next());
+            prime(&mut m);
+            c.render(&mut m, 960, false);
+            assert_eq!(m.users[&1].sequence, Some(5));
+            assert!(m.users[&1].jitter_ewma <= 200.0);
+        }
+    }
+
+    #[test]
+    fn undecodable_packets_do_not_stop_the_stream() {
+        let (mut m, mut c) = fixture();
+        let mut tx = Sender::new();
+        for i in 0..5 {
+            let mut packet = tx.next();
+            if i == 1 || i == 2 {
+                packet.opus_payload = vec![0xFF; 3];
+            }
+            deliver(&mut m, packet);
+        }
+        prime(&mut m);
+        c.render(&mut m, 960 * 3, false);
+        assert_eq!(m.users[&1].sequence, Some(10));
+    }
+
+    #[test]
+    fn streams_are_capped_and_leave_with_their_user() {
+        let (mut m, _) = fixture();
+        let mut tx = Sender::new();
+        for id in 0..MAX_STREAMS as u32 + 5 {
+            let mut packet = tx.next();
+            packet.session_id = id;
+            deliver(&mut m, packet);
+        }
+        assert_eq!(m.users.len(), MAX_STREAMS);
+        m.remove_user(7);
+        assert!(!m.users.contains_key(&7));
+        // Audio received while nothing played is dropped, not replayed.
+        m.discard_incoming();
+        assert!(m.is_idle());
+    }
+
     // -- three-phase render and plugin hooks ---------------------------------
 
     use crate::plugin_host::audio_hooks::{install_for_test, HookTarget};
@@ -1627,6 +2183,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "A benchmark: prints a time, checks nothing. Run it with --release --ignored --nocapture"]
     fn render_cost_for_ten_simultaneous_speakers() {
         let (mut m, mut c) = fixture();
         m.spatial = true;

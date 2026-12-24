@@ -21,6 +21,7 @@ build_target() {
 }
 build_target aarch64-apple-ios ios
 build_target aarch64-apple-ios-sim iossim
+"${SCRIPT_DIR}/check_bindings.py" "${REPO_ROOT}"/MacClient/Generated/{ios,iossim}/libmumble_core.a
 
 echo "==> Generating Xcode project with xcodegen..."
 cd "${REPO_ROOT}/MacClient"

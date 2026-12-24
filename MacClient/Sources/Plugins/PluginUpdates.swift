@@ -24,8 +24,8 @@ final class PluginUpdateController {
     nonisolated static let checkAtLaunchKey = "Swimble_PluginCheckUpdates"
     nonisolated static let autoInstallKey = "Swimble_PluginAutoUpdate"
 
-    static var checksAtLaunch: Bool { UserDefaults.standard.object(forKey: checkAtLaunchKey) as? Bool ?? true }
-    static var installsAutomatically: Bool { UserDefaults.standard.object(forKey: autoInstallKey) as? Bool ?? false }
+    static var checksAtLaunch: Bool { AppDefaults.standard.object(forKey: checkAtLaunchKey) as? Bool ?? true }
+    static var installsAutomatically: Bool { AppDefaults.standard.object(forKey: autoInstallKey) as? Bool ?? false }
 
     enum ItemState: Equatable {
         case pending
@@ -96,29 +96,29 @@ final class PluginUpdateController {
         guard !isBusy else { return }
         let center = PluginCenter.shared
         guard let manager = center.manager else {
-            report("The plugin host is not running.", userInitiated: userInitiated, origin: origin)
+            report(String(localized: "The plugin host is not running."), userInitiated: userInitiated, origin: origin)
             return
         }
         guard center.isBootstrapped else {
-            report("Plugins are still loading. Try again in a moment.", userInitiated: userInitiated, origin: origin)
+            report(String(localized: "Plugins are still loading. Try again in a moment."), userInitiated: userInitiated, origin: origin)
             return
         }
         guard center.plugins.contains(where: { $0.loaded && $0.enabled }) else {
             available = []
-            report("No running plugin can check for updates.", userInitiated: userInitiated, origin: origin)
+            report(String(localized: "No running plugin can check for updates."), userInitiated: userInitiated, origin: origin)
             return
         }
         checking = true
-        status = "Checking for plugin updates…"
+        status = String(localized: "Checking for plugin updates…")
         let found = await manager.checkForUpdates()
         checking = false
         available = found
         guard !found.isEmpty else {
-            report("All plugins are up to date.", userInitiated: userInitiated, origin: origin)
+            report(String(localized: "All plugins are up to date."), userInitiated: userInitiated, origin: origin)
             return
         }
-        status = found.count == 1 ? "An update is available for \(found[0].name)."
-                                  : "Updates are available for \(found.count) plugins."
+        status = found.count == 1 ? String(localized: "An update is available for \(found[0].name).")
+                                  : String(localized: "Updates are available for \(found.count) plugins.")
         self.origin = origin
         items = found.map { Item(update: $0) }
         if Self.installsAutomatically {
@@ -135,7 +135,7 @@ final class PluginUpdateController {
         guard userInitiated, origin == .mainWindow else { return }
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Check for Plugin Updates"
+        alert.messageText = String(localized: "Check for Plugin Updates")
         alert.informativeText = message
         alert.runModal()
     }
@@ -237,10 +237,10 @@ final class PluginUpdateController {
         let updated = items.filter { $0.state == .done }.map(\.update.name)
         let failed = items.count - updated.count
         if updated.isEmpty {
-            status = "Plugin updates failed."
+            status = String(localized: "Plugin updates failed.")
         } else {
-            status = "Updated \(Self.list(updated)). Restart Swimble to finish."
-            if failed > 0 { status += " \(failed) failed." }
+            status = String(localized: "Updated \(Self.list(updated)). Restart Swimble to finish.")
+            if failed > 0 { status += " " + String(localized: "\(failed) couldn't be updated.") }
         }
         phase = .finished
         if presentedOrigin == nil { await present() }
@@ -277,7 +277,7 @@ enum PluginUpdateDownloader {
     static func download(_ update: PluginUpdate) async throws -> URL {
         guard let url = URL(string: update.downloadUrl), url.scheme?.lowercased() == "https",
               let host = url.host(), !host.isEmpty else {
-            throw Failure("The update address is not an https:// URL.")
+            throw Failure(String(localized: "The update address is not an https:// URL."))
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.setValue("Swimble", forHTTPHeaderField: "User-Agent")
@@ -290,15 +290,15 @@ enum PluginUpdateDownloader {
         let (location, response) = try await session.download(for: request, delegate: HTTPSOnlyRedirects())
         let fileManager = FileManager.default
         do {
-            guard let http = response as? HTTPURLResponse else { throw Failure("The server did not answer over HTTP.") }
-            guard http.statusCode == 200 else { throw Failure("The server answered with HTTP \(http.statusCode).") }
+            guard let http = response as? HTTPURLResponse else { throw Failure(String(localized: "The server did not answer over HTTP.")) }
+            guard http.statusCode == 200 else { throw Failure(String(localized: "The server answered with HTTP \(http.statusCode).")) }
             if let final = http.url, final.scheme?.lowercased() != "https" {
-                throw Failure("The download was redirected away from https://.")
+                throw Failure(String(localized: "The download was redirected away from https://."))
             }
             let attributes = try fileManager.attributesOfItem(atPath: location.path)
             let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            guard size > 0 else { throw Failure("The download is empty.") }
-            guard size <= maxBytes else { throw Failure("The download is larger than 512 MB.") }
+            guard size > 0 else { throw Failure(String(localized: "The download is empty.")) }
+            guard size <= maxBytes else { throw Failure(String(localized: "The download is larger than 512 MB.")) }
 
             let folder = fileManager.temporaryDirectory
                 .appendingPathComponent("SwimblePluginUpdate-\(UUID().uuidString)", isDirectory: true)
@@ -397,17 +397,17 @@ struct PluginUpdateSheet: View {
 
     private var title: String {
         switch controller.phase {
-        case .choosing, .idle: return "Plugin Updates Available"
-        case .installing: return "Updating Plugins…"
-        case .finished: return controller.updatedNames.isEmpty ? "Plugin Update Failed" : "Plugins Updated"
+        case .choosing, .idle: return String(localized: "Plugin Updates Available")
+        case .installing: return String(localized: "Updating Plugins…")
+        case .finished: return controller.updatedNames.isEmpty ? String(localized: "Plugin Update Failed") : String(localized: "Plugins Updated")
         }
     }
 
     private var subtitle: String {
         switch controller.phase {
-        case .choosing, .idle: return "Choose the plugins to update. Each one is downloaded and replaces the installed version. " + PluginCenter.privilegeNotice
-        case .installing: return "Downloading and installing the selected plugins."
-        case .finished: return "Plugins that could not be updated keep their current version."
+        case .choosing, .idle: return String(localized: "Choose the plugins to update. Each one is downloaded and replaces the installed version. ") + PluginCenter.privilegeNotice
+        case .installing: return String(localized: "Downloading and installing the selected plugins.")
+        case .finished: return String(localized: "Plugins that could not be updated keep their current version.")
         }
     }
 
@@ -435,8 +435,8 @@ struct PluginUpdateSheet: View {
     }
 
     private func detail(_ item: PluginUpdateController.Item) -> String {
-        let version = item.update.currentVersion.map { "Installed: \($0)" } ?? "Installed version unknown"
-        return "\(version) · from \(item.host)"
+        let version = item.update.currentVersion.map { String(localized: "Installed: \($0)") } ?? String(localized: "Installed version unknown")
+        return String(localized: "\(version) · from \(item.host)")
     }
 
     @ViewBuilder
@@ -478,11 +478,11 @@ struct PluginUpdateSheet: View {
 extension PluginUpdateController {
     static func stateText(_ state: ItemState) -> String {
         switch state {
-        case .pending: return "Waiting"
-        case .downloading: return "Downloading…"
-        case .installing: return "Installing…"
-        case .done: return "Updated"
-        case .failed: return "Failed"
+        case .pending: return String(localized: "Waiting")
+        case .downloading: return String(localized: "Downloading…")
+        case .installing: return String(localized: "Installing…")
+        case .done: return String(localized: "Updated")
+        case .failed: return String(localized: "Failed")
         }
     }
 }

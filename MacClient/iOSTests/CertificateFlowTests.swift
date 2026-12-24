@@ -10,12 +10,15 @@ private final class FakeIdentityStore: IdentityStoring {
     var certFingerprint: String
     var failSave = false
     var updates: [ClientIdentity] = []
+    var backups = 0
 
     init(identity: ClientIdentity?) {
         currentIdentity = identity
         isIdentityReady = identity != nil
         certFingerprint = identity.map { MumbleStore.computeFingerprint(pem: $0.certPem) } ?? "Loading identity…"
     }
+
+    func markIdentityBackedUp() { backups += 1 }
 
     func updateClientIdentity(_ newIdentity: ClientIdentity) async throws {
         if failSave { throw CocoaError(.fileWriteNoPermission) }
@@ -73,6 +76,7 @@ final class CertificateFlowTests: XCTestCase {
 
         await flow.confirmReplacement()
         XCTAssertEqual(store.updates.map(fingerprint), [fingerprint(other)])
+        XCTAssertEqual(store.backups, 1, "it came from a file, so a backup exists")
         XCTAssertNil(flow.pendingReplacement)
         guard case .success = flow.status else { return XCTFail("Expected success, got \(String(describing: flow.status))") }
     }
@@ -188,6 +192,7 @@ final class CertificateFlowTests: XCTestCase {
     func testGenerateReplacesTheIdentity() async {
         await flow.generateNew()
         XCTAssertEqual(store.updates.count, 1)
+        XCTAssertEqual(store.backups, 0)
         XCTAssertNotEqual(store.certFingerprint, fingerprint(current))
     }
 

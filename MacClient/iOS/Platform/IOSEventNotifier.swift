@@ -37,21 +37,21 @@ struct IOSEventNotifier {
     static let maxBannerBodyLength = 200
 
     @MainActor
-    func decide(eventName: String, detail: String, isAppActive: Bool,
+    func decide(_ notice: StoreNotice, isAppActive: Bool,
                 settings: IOSSettings, myName: String) -> NotifierDecision {
-        switch eventName {
-        case "Text message received", "Private text message received":
+        switch notice.event {
+        case .textMessage, .privateMessage:
             guard settings.notifyMessages else { return .none }
             // A private message is addressed to me, so mentions-only never filters it.
-            if settings.notifyMentionsOnly, eventName == "Text message received",
-               !Self.mentions(myName, in: detail) { return .none }
+            if settings.notifyMentionsOnly, notice.event == .textMessage,
+               !Self.mentions(myName, in: notice.text) { return .none }
             if isAppActive { return .sound(Self.messageSound) }
-            return .banner(title: eventName, body: Self.truncated(detail))
-        case "Disconnected":
-            return isAppActive ? .none : .banner(title: eventName, body: Self.truncated(detail))
-        case "User joined channel":
+            return .banner(title: notice.event.title, body: Self.truncated(notice.text))
+        case .disconnected:
+            return isAppActive ? .none : .banner(title: notice.event.title, body: Self.truncated(notice.text))
+        case .userJoinedChannel:
             return isAppActive && settings.playJoinLeaveSounds ? .sound(Self.joinSound) : .none
-        case "User left channel":
+        case .userLeftChannel:
             return isAppActive && settings.playJoinLeaveSounds ? .sound(Self.leaveSound) : .none
         default:
             return .none

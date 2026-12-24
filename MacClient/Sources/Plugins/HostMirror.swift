@@ -118,7 +118,7 @@ public final class HostMirror {
         case "transmission_mode":
             guard let raw = value?.intValue, let mode = HostMirrorMapping.transmitMode(fromMumble: Int32(clamping: raw)) else { return }
             let state = SettingsState.shared
-            state.transmitMode = mode
+            state.set(\.transmitMode, to: mode)
             reconfigureAudio(state)
         case "local_mute":
             guard let obj = value?.objectValue, let conn = obj["conn"]?.intValue, let session = obj["session"]?.intValue,
@@ -139,10 +139,10 @@ public final class HostMirror {
         let preferences = ClientPreferences.shared
         switch key {
         case HostMirrorMapping.SettingsKey.vadSilenceThreshold:
-            state.silenceBelowDb = HostMirrorMapping.decibels(mumbleVadThreshold: value)
+            state.set(\.silenceBelowDb, to: HostMirrorMapping.decibels(mumbleVadThreshold: value))
             reconfigureAudio(state)
         case HostMirrorMapping.SettingsKey.vadSpeechThreshold:
-            state.speechAboveDb = HostMirrorMapping.decibels(mumbleVadThreshold: value)
+            state.set(\.speechAboveDb, to: HostMirrorMapping.decibels(mumbleVadThreshold: value))
             reconfigureAudio(state)
         case HostMirrorMapping.SettingsKey.positionalMinimumDistance: preferences.minimumDistance = value
         case HostMirrorMapping.SettingsKey.positionalMaximumDistance: preferences.maximumDistance = value
@@ -154,7 +154,6 @@ public final class HostMirror {
 
     private func reconfigureAudio(_ state: SettingsState) {
         for store in MumbleStore.activeStores { (store.audioEngine as? MacAudioEngine)?.configureFromSettings(state: state) }
-        state.saveToUserDefaults()
         pushSettings()
     }
 }

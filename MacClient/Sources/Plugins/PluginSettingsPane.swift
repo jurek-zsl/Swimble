@@ -19,8 +19,8 @@ struct PluginSettingsPane: View {
                 if center.safeMode { safeModeBanner }
 
                 SettingsCard {
-                    SettingsSectionHeader("Plugins", systemImage: "puzzlepiece.extension.fill",
-                                          subtitle: "Swimble loads Mumble plugins (positional audio and the Mumble plugin API) and Swimble extensions. " + PluginCenter.privilegeNotice)
+                    SettingsSectionHeader(title: Text("Plugins"), systemImage: "puzzlepiece.extension.fill",
+                                          subtitle: Text("Swimble loads Mumble plugins and its own extensions. \(PluginCenter.privilegeNotice)"))
                     HStack {
                         Button("Install Plugin…") { PluginInstallFlow.presentOpenPanel(origin: .settings) }
                             .buttonStyle(.borderedProminent)
@@ -150,7 +150,7 @@ private struct PluginRowCard: View {
                         Text(info.name).font(.headline)
                         if let version = info.version { Text(version).font(.caption).foregroundStyle(.secondary) }
                         badge(PluginKindText.title(info.kind))
-                        if info.foundInMumble { badge("Mumble folder") }
+                        if info.foundInMumble { badge(String(localized: "Mumble folder")) }
                         if updates.hasUpdate(info.key) { updateBadge }
                     }
                     if let description = info.description, !description.isEmpty {
@@ -269,8 +269,8 @@ private struct PluginRowCard: View {
     }
 
     private var signingText: String {
-        if let signing = info.signing { return "Signed by \(signing)" }
-        return info.loaded || info.sha256 != nil ? "Not signed or signature not verified" : "Not loaded"
+        if let signing = info.signing { return String(localized: "Signed by \(signing)") }
+        return info.loaded || info.sha256 != nil ? String(localized: "Not signed or signature not verified") : String(localized: "Not loaded")
     }
 
     private var updateBadge: some View {
@@ -292,13 +292,13 @@ private struct PluginRowCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            row("Path", info.path, mono: true)
-            if let sha = info.sha256 { row("SHA-256", sha, mono: true) }
-            row("Trust", info.trusted ? "Trusted for this SHA-256" : info.trustOutdated ? "Library changed since it was trusted" : "Not trusted")
-            if let api = info.apiVersion { row("Mumble API", api) }
-            if let author = info.author, !author.isEmpty { row("Author", author) }
-            if let conn = info.boundConnection { row("Bound to", "connection \(conn)") }
-            if let update = info.updateUrl { row("Updates", update, mono: true) }
+            row(String(localized: "Path"), info.path, mono: true)
+            if let sha = info.sha256 { row(String(localized: "SHA-256"), sha, mono: true) }
+            row(String(localized: "Trust"), info.trusted ? String(localized: "Trusted for this SHA-256") : info.trustOutdated ? String(localized: "Library changed since it was trusted") : String(localized: "Not trusted"))
+            if let api = info.apiVersion { row(String(localized: "Mumble API"), api) }
+            if let author = info.author, !author.isEmpty { row(String(localized: "Author"), author) }
+            if let conn = info.boundConnection { row(String(localized: "Bound to"), String(localized: "connection \(conn)")) }
+            if let update = info.updateUrl { row(String(localized: "Updates"), update, mono: true) }
         }
     }
 
@@ -351,7 +351,7 @@ private struct PluginRowCard: View {
 
     private var grantControls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SettingsRowLabel(title: "Capabilities", subtitle: PluginCenter.privilegeNotice)
+            SettingsRowLabel(title: Text("Capabilities"), subtitle: Text(verbatim: PluginCenter.privilegeNotice))
             let capabilities = Array(Set(info.requestedCaps).union(info.grantedCaps)).sorted()
             if capabilities.isEmpty {
                 Text("This plugin requests no Swimble capabilities.").font(.caption).foregroundStyle(.secondary)
@@ -406,7 +406,7 @@ struct PluginSettingsPageView: View {
                     }
                     if let schema = center.settingsSchemas[pluginKey], !schema.fields.isEmpty {
                         SettingsCard {
-                            SettingsSectionHeader(info.name, systemImage: "slider.horizontal.3")
+                            SettingsSectionHeader(title: Text(verbatim: info.name), systemImage: "slider.horizontal.3")
                             ForEach(schema.fields) { field in
                                 PluginSettingsFieldRow(pluginKey: pluginKey, field: field, value: binding(for: field))
                             }
@@ -460,7 +460,7 @@ private struct PluginSettingsFieldRow: View {
     private var control: some View {
         switch field.type {
         case "bool":
-            SettingsToggleRow(field.label, isOn: Binding(get: { value.boolValue ?? false }, set: { value = .bool($0) }))
+            Toggle(isOn: Binding(get: { value.boolValue ?? false }, set: { value = .bool($0) })) { Text(verbatim: field.label) }.toggleStyle(.switch)
         case "choice":
             Picker(field.label, selection: Binding(get: { value }, set: { value = $0 })) {
                 ForEach(field.options, id: \.value) { option in Text(option.label).tag(option.value) }

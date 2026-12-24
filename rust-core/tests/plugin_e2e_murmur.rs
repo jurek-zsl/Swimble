@@ -14,6 +14,8 @@
 //!
 //! Skipped with a notice when Murmur is unreachable or ignores us.
 
+mod common;
+
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,7 +31,6 @@ use mumble_core::{
 };
 
 const HOST: &str = "127.0.0.1";
-const PORT: u16 = 64738;
 
 #[derive(Default)]
 struct Handler {
@@ -37,6 +38,11 @@ struct Handler {
 }
 
 impl MumbleEventHandler for Handler {
+    fn on_server_event(&self, _: mumble_core::ServerEvent) {}
+    fn on_operation_finished(&self, _: mumble_core::OperationResult) {}
+    fn on_context_actions_updated(&self, _: Vec<mumble_core::ContextActionInfo>) {}
+    fn on_users_resolved(&self, _: Vec<mumble_core::ResolvedUser>) {}
+    fn on_recording_finished(&self, _: mumble_core::RecordingResult) {}
     fn on_server_identity_challenge(&self, c: mumble_core::ServerIdentityChallenge) {
         panic!("unexpected certificate challenge: {c:?}");
     }
@@ -65,39 +71,48 @@ impl MumbleEventHandler for Handler {
     fn on_local_transmission_changed(&self, _: bool) {}
 }
 
-async fn murmur_reachable() -> bool {
-    matches!(
-        tokio::time::timeout(
-            Duration::from_secs(1),
-            tokio::net::TcpStream::connect((HOST, PORT))
-        )
-        .await,
-        Ok(Ok(_))
-    )
-}
-
 /// The server certificate's pin, or `None` when Murmur ignores us (e.g. its
 /// autoban after many test connections from 127.0.0.1).
-async fn server_fingerprint() -> Option<String> {
+async fn server_fingerprint(port: u16) -> Option<String> {
     let failure = Arc::new(Mutex::new(None));
     let _ = mumble_core::connection::connect_tls(
         HOST,
-        PORT,
+        port,
         None,
         None,
         HOST,
-        PORT,
+        port,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let challenge = failure.lock().unwrap().take();
     challenge.map(|c| c.fingerprint)
 }
 
-async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handler>, ConnId) {
+async fn connect(
+    port: u16,
+    name: &str,
+    fingerprint: &str,
+) -> (Arc<MumbleClient>, Arc<Handler>, ConnId) {
     struct Fwd(Arc<Handler>);
     impl MumbleEventHandler for Fwd {
+        fn on_server_event(&self, v: mumble_core::ServerEvent) {
+            self.0.on_server_event(v)
+        }
+        fn on_operation_finished(&self, v: mumble_core::OperationResult) {
+            self.0.on_operation_finished(v)
+        }
+        fn on_context_actions_updated(&self, v: Vec<mumble_core::ContextActionInfo>) {
+            self.0.on_context_actions_updated(v)
+        }
+        fn on_users_resolved(&self, v: Vec<mumble_core::ResolvedUser>) {
+            self.0.on_users_resolved(v)
+        }
+        fn on_recording_finished(&self, v: mumble_core::RecordingResult) {
+            self.0.on_recording_finished(v)
+        }
         fn on_server_identity_challenge(&self, c: mumble_core::ServerIdentityChallenge) {
             self.0.on_server_identity_challenge(c)
         }
@@ -150,7 +165,7 @@ async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handl
     let identity = mumble_core::generate_client_identity(name.to_string());
     client.connect(
         HOST.into(),
-        PORT,
+        port,
         name.into(),
         None,
         Some(identity.cert_pem),
@@ -296,17 +311,10 @@ async fn enable(key: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[allow(clippy::await_holding_lock)] // global plugin host state is serialized
 async fn c_plugin_through_loader_and_manager_exchanges_data_via_murmur() {
-    if !murmur_reachable().await {
-        eprintln!("NOTICE: Murmur not reachable on {HOST}:{PORT}; skipping plugin_e2e_murmur");
-        return;
-    }
-    let Some(fingerprint) = server_fingerprint().await else {
-        eprintln!(
-            "NOTICE: Murmur on {HOST}:{PORT} did not complete a TLS handshake \
-             (autoban after many connections?); skipping plugin_e2e_murmur"
-        );
-        return;
-    };
+    let port = common::require_murmur();
+    let fingerprint = server_fingerprint(port)
+        .await
+        .expect("Murmur ended the TLS handshake (its autoban?): use scripts/murmur.sh");
     let _g = testing::fake_lock();
     let work = tempfile::tempdir().unwrap();
     manager()
@@ -344,7 +352,7 @@ async fn c_plugin_through_loader_and_manager_exchanges_data_via_murmur() {
     assert_eq!(loaded_a.name, "E2E a");
 
     let suffix = std::process::id();
-    let (a, _ha, a_id) = connect(&format!("e2e-a-{suffix}"), &fingerprint).await;
+    let (a, _ha, a_id) = connect(port, &format!("e2e-a-{suffix}"), &fingerprint).await;
     let a_session = a.get_my_session().unwrap();
     let connected = a_plugin
         .wait_for("connected:A", |l| l == format!("connected:{}", a_id.raw()))
@@ -356,7 +364,7 @@ async fn c_plugin_through_loader_and_manager_exchanges_data_via_murmur() {
         .await;
     assert!(connected < synced);
 
-    let (b, _hb, b_id) = connect(&format!("e2e-b-{suffix}"), &fingerprint).await;
+    let (b, _hb, b_id) = connect(port, &format!("e2e-b-{suffix}"), &fingerprint).await;
     let b_session = b.get_my_session().unwrap();
 
     // Plugin B: enabled while both connections exist, then bound to B.

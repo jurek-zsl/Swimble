@@ -39,7 +39,9 @@ enum ChatImageDecoding {
     }
 
     /// The first frame, at most `maxPixelSize` on its longest side; never upscaled.
-    static func decode(_ data: Data, maxPixelSize: Int = maxDisplayPixelSize) -> Result {
+    /// Pass larger source limits only for the user's own files.
+    static func decode(_ data: Data, maxPixelSize: Int = maxDisplayPixelSize,
+                       maxSourcePixels: Int = maxSourcePixels, maxSourceSide: Int = maxSourceSide) -> Result {
         guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
               let size = pixelSize(of: source) else { return .unreadable }
         guard size.width <= maxSourceSide, size.height <= maxSourceSide,

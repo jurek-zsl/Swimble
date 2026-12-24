@@ -92,15 +92,7 @@ pub async fn resolve_mumble_endpoints(host: &str, port: u16) -> Vec<ResolvedEndp
             }
 
             if !srv_entries.is_empty() {
-                let sorted = sort_srv_records(srv_entries);
-                return sorted
-                    .into_iter()
-                    .map(|e| ResolvedEndpoint {
-                        host: e.target,
-                        port: e.port,
-                        is_srv: true,
-                    })
-                    .collect();
+                return endpoints(srv_entries, clean_host, default_effective_port);
             }
         }
         Err(_) => {
@@ -108,11 +100,26 @@ pub async fn resolve_mumble_endpoints(host: &str, port: u16) -> Vec<ResolvedEndp
         }
     }
 
-    vec![ResolvedEndpoint {
-        host: clean_host.to_string(),
-        port: default_effective_port,
-        is_srv: false,
-    }]
+    endpoints(vec![], clean_host, default_effective_port)
+}
+
+/// The SRV targets in the order to try them, or the host itself without any.
+fn endpoints(records: Vec<SrvEntry>, host: &str, port: u16) -> Vec<ResolvedEndpoint> {
+    if records.is_empty() {
+        return vec![ResolvedEndpoint {
+            host: host.to_string(),
+            port,
+            is_srv: false,
+        }];
+    }
+    sort_srv_records(records)
+        .into_iter()
+        .map(|e| ResolvedEndpoint {
+            host: e.target,
+            port: e.port,
+            is_srv: true,
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone)]
@@ -239,12 +246,34 @@ mod tests {
         assert!(!res[0].is_srv);
     }
 
+    #[test]
+    fn the_host_itself_is_used_without_srv_records() {
+        let direct = endpoints(vec![], "voice.example.com", 64738);
+        assert_eq!(direct.len(), 1);
+        assert_eq!(direct[0].host, "voice.example.com");
+        assert_eq!(direct[0].port, 64738);
+        assert!(!direct[0].is_srv);
+
+        let record = SrvEntry {
+            priority: 1,
+            weight: 1,
+            port: 5000,
+            target: "node.example.com".into(),
+        };
+        let srv = endpoints(vec![record], "voice.example.com", 64738);
+        assert_eq!(srv.len(), 1);
+        assert_eq!(
+            (srv[0].host.as_str(), srv[0].port),
+            ("node.example.com", 5000)
+        );
+        assert!(srv[0].is_srv);
+    }
+
     #[tokio::test]
-    async fn test_resolve_fallback_when_no_srv() {
+    #[ignore = "Optional: asks the real DNS"]
+    async fn a_public_name_without_srv_records_resolves_to_itself() {
         let res = resolve_mumble_endpoints("mumble.info", 64738).await;
-        assert_eq!(res.len(), 1);
         assert_eq!(res[0].host, "mumble.info");
-        assert_eq!(res[0].port, 64738);
         assert!(!res[0].is_srv);
     }
 }

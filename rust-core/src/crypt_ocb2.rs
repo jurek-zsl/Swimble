@@ -25,7 +25,8 @@ pub struct CryptStateOCB2 {
     raw_key: [u8; 16],
     encrypt_iv: [u8; 16],
     decrypt_iv: [u8; 16],
-    decrypt_history: [u8; 256],
+    /// The nonce's second byte when its first byte was last used.
+    decrypt_history: [Option<u8>; 256],
     cipher: Aes128,
     /// Local receive statistics (what this client received), like upstream CryptState.
     pub good: u32,
@@ -53,7 +54,7 @@ impl CryptStateOCB2 {
             raw_key: rkey,
             encrypt_iv: eiv,
             decrypt_iv: div,
-            decrypt_history: [0u8; 256],
+            decrypt_history: [None; 256],
             cipher,
             good: 0,
             late: 0,
@@ -68,7 +69,7 @@ impl CryptStateOCB2 {
     pub fn set_decrypt_nonce(&mut self, nonce: &[u8]) -> bool {
         if let Ok(iv) = <[u8; 16]>::try_from(nonce) {
             self.decrypt_iv = iv;
-            self.decrypt_history.fill(0);
+            self.decrypt_history.fill(None);
             self.resync = self.resync.wrapping_add(1);
             true
         } else {
@@ -182,7 +183,7 @@ impl CryptStateOCB2 {
                 return Err(CryptError::ReplayOrDesync);
             }
 
-            if self.decrypt_history[self.decrypt_iv[0] as usize] == self.decrypt_iv[1] {
+            if self.decrypt_history[self.decrypt_iv[0] as usize] == Some(self.decrypt_iv[1]) {
                 self.decrypt_iv = save_iv;
                 return Err(CryptError::ReplayDetected);
             }
@@ -206,7 +207,7 @@ impl CryptStateOCB2 {
             return Err(CryptError::TagMismatch);
         }
 
-        self.decrypt_history[self.decrypt_iv[0] as usize] = self.decrypt_iv[1];
+        self.decrypt_history[self.decrypt_iv[0] as usize] = Some(self.decrypt_iv[1]);
         if restore {
             self.decrypt_iv = save_iv;
         }
@@ -239,7 +240,7 @@ fn aes_decrypt_block(cipher: &Aes128, block: &mut [u8; 16]) {
 fn s2(block: &mut [u8; 16]) {
     let b0 = u64::from_be_bytes(block[0..8].try_into().unwrap());
     let b1 = u64::from_be_bytes(block[8..16].try_into().unwrap());
-    let carry = (b0 >> 63) as u64;
+    let carry = b0 >> 63;
 
     let new_b0 = (b0 << 1) | (b1 >> 63);
     let new_b1 = (b1 << 1) ^ (carry * 0x87);
@@ -501,6 +502,30 @@ mod regression_tests {
             &nonce,
             &mut decoded_tag
         ));
+    }
+
+    /// A packet after a lost one was taken for a replay when the nonce's second
+    /// byte was (or became) 0, and with it everything that followed.
+    #[test]
+    fn a_lost_packet_never_looks_like_a_replay() {
+        for second in [0, 1, 7, 254, 255] {
+            for first in [0, 100, 250] {
+                let mut nonce = [7; 16];
+                (nonce[0], nonce[1]) = (first, second);
+                let mut tx = CryptStateOCB2::new(&[1; 16], &nonce, &[2; 16]);
+                let mut rx = CryptStateOCB2::new(&[1; 16], &[2; 16], &nonce);
+                for packet in 0..300 {
+                    let (mut wire, mut plain) = ([0; 14], [0; 10]);
+                    tx.encrypt(&[5; 10], &mut wire).unwrap();
+                    if packet % 8 == 3 {
+                        continue;
+                    }
+                    let received = rx.decrypt(&wire, &mut plain);
+                    assert_eq!(received, Ok(10), "nonce {first} {second}, packet {packet}");
+                    assert!(rx.decrypt(&wire, &mut plain).is_err(), "a real replay");
+                }
+            }
+        }
     }
 
     #[test]

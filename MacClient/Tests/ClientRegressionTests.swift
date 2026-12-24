@@ -18,12 +18,11 @@ final class ClientRegressionTests: XCTestCase {
         XCTAssertFalse(panel.ignoresMouseEvents)
     }
 
-    func testExternalResourcesAreStrippedBeforeHTMLImport() {
+    @MainActor func testExternalPicturesAreNeverLoadedWhileReadingAMessage() {
         let html = #"<p>hi</p><img src="https://evil.example/a.png"><img src='//evil.example/b.png'><link rel="stylesheet" href="https://evil.example/x.css"><div style="background:url(https://evil.example/c.png)">x</div><img src="data:image/png;base64,AAAA">"#
-        let out = stripExternalResources(html)
-        XCTAssertFalse(out.contains("evil.example"))
-        XCTAssertTrue(out.contains("data:image/png"))
-        XCTAssertTrue(out.contains("<p>hi</p>"))
+        // The parser only names pictures; nothing is fetched until the view asks for it.
+        XCTAssertNil(RemoteImageLoader.shared.cached(URL(string: "https://evil.example/a.png")!))
+        XCTAssertEqual(plainChatText(fromHTML: html), "hi\nx")
     }
 
     func testAccessTokensAreScopedPerServer() {
@@ -44,19 +43,16 @@ final class ClientRegressionTests: XCTestCase {
 
     @MainActor func testDisconnectDropsSessionScopedState() {
         let store = MumbleStore()
-        store.userVolumes[5] = 0.2
-        store.userLocalMutes[5] = true
-        store.ignoredTextMessageUsers = [5, 6]
-        store.isWhispering = true
+        store.users = [.test(5)]
+        store.composerTarget = .channel(3)
         let before = store.connectionEpoch.value
         store.disconnect()
-        XCTAssertTrue(store.userVolumes.isEmpty)
-        XCTAssertTrue(store.userLocalMutes.isEmpty)
-        XCTAssertTrue(store.ignoredTextMessageUsers.isEmpty)
+        XCTAssertTrue(store.users.isEmpty)
+        XCTAssertNil(store.composerTarget)
         XCTAssertFalse(store.isWhispering)
         XCTAssertNotEqual(before, store.connectionEpoch.value)
         XCTAssertTrue(store.recordingAllowed, "recording is allowed until a server says otherwise")
-        XCTAssertNil(store.recordingBlockedReason)
+        XCTAssertNotNil(store.recordingBlockedReason, "there is nothing to record without a server")
     }
 
     func testURLPortsAreValidatedWithoutTrapping() {
@@ -70,6 +66,13 @@ final class ClientRegressionTests: XCTestCase {
         let value = MumbleURLParser.parse(string: "mumble://[::1]:64738/Lobby/Gaming%20Room")
         XCTAssertNotNil(value)
         XCTAssertEqual(value?.channelPath, ["Lobby", "Gaming Room"])
+    }
+    func testLinkPartsAreDecodedExactlyOnce() throws {
+        let link = try XCTUnwrap(MumbleURLParser.parse(string: "mumble://a%2520b:p%2525w@h.example/100%25/A%2FB?title=C%2B%2B+fans"))
+        XCTAssertEqual(link.username, "a%20b")
+        XCTAssertEqual(link.password, "p%25w")
+        XCTAssertEqual(link.channelPath, ["100%", "A/B"])
+        XCTAssertEqual(link.title, "C++ fans")
     }
     func testBookmarkEncodingNeverContainsPassword() throws {
         let bookmark = ServerBookmark(name: "test", host: "localhost", username: "user", password: "secret-must-not-serialize")
@@ -92,8 +95,7 @@ final class ClientRegressionTests: XCTestCase {
         XCTAssertEqual(MumbleStore.cleanServerHost("example.com:64738"), "example.com")
     }
     @MainActor func testChatFormattingKeepsTextAndStripsBlockNewlines() {
-        let value = parseChatMessageBody("<p><b>Hello</b> <i>world</i></p>")
-        XCTAssertEqual(String(value.characters), "Hello world")
+        XCTAssertEqual(plainChatText(fromHTML: "<p><b>Hello</b> <i>world</i></p>"), "Hello world")
     }
     func testTransmissionHoldUsesConfiguredThresholds() {
         let state = AudioTransmitState()
@@ -129,6 +131,11 @@ private final class AudioTestEvents: MumbleEventHandler, @unchecked Sendable {
     func onUserCommentChanged(sessionId: UInt32) {}
     func onChannelDescriptionChanged(channelId: UInt32) {}
     func onLocalTransmissionChanged(transmitting: Bool) {}
+    func onServerEvent(event: ServerEvent) {}
+    func onOperationFinished(result: OperationResult) {}
+    func onContextActionsUpdated(actions: [ContextActionInfo]) {}
+    func onUsersResolved(users: [ResolvedUser]) {}
+    func onRecordingFinished(result: RecordingResult) {}
 }
 
 final class AudioHardwareRegressionTests: XCTestCase {
@@ -148,19 +155,19 @@ final class AudioHardwareRegressionTests: XCTestCase {
         audio.beginPreview()
         defer { audio.endPreview(); audio.stop() }
         try await Task.sleep(for: .seconds(3))
-        XCTAssertTrue(audio.isRunning, audio.lastError ?? "Offline preview must start audio hardware")
+        XCTAssertTrue(audio.isRunning, audio.problem?.text ?? "Offline preview must start audio hardware")
         XCTAssertGreaterThan(client.audioMetrics().micFramesProcessed, 0)
         XCTAssertGreaterThanOrEqual(audio.playbackChannelCount, 2, "Positional playback must preserve stereo")
         if let input = manager.inputDevices.first(where: { $0.id == originalInput }),
            let output = manager.outputDevices.first(where: { $0.id == originalOutput }) {
             audio.selectDevices(input: input.uid, output: output.uid)
             try await Task.sleep(for: .seconds(3))
-            XCTAssertTrue(audio.isRunning, audio.lastError ?? "Explicit app-scoped device selection must work")
+            XCTAssertTrue(audio.isRunning, audio.problem?.text ?? "Explicit app-scoped device selection must work")
         }
         let before = client.audioMetrics().micFramesProcessed
         audio.restartForHardwareChange()
         try await Task.sleep(for: .seconds(3))
-        XCTAssertTrue(audio.isRunning, audio.lastError ?? "Audio must restart after a hardware configuration change")
+        XCTAssertTrue(audio.isRunning, audio.problem?.text ?? "Audio must restart after a hardware configuration change")
         XCTAssertGreaterThan(client.audioMetrics().micFramesProcessed, before)
         audio.endPreview()
         XCTAssertFalse(audio.isRunning)

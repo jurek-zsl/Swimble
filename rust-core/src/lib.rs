@@ -10,17 +10,24 @@ pub mod udp_proto {
 
 pub mod audio_io;
 pub mod audio_mixer;
+pub mod bans;
 pub mod cert;
+pub mod certinfo;
 pub mod client;
 pub mod connection;
 pub mod crypt_ocb2;
 pub mod dns;
+pub mod events;
 pub mod framing;
+#[cfg(test)]
+mod fuzz_tests;
+pub mod message_check;
 pub mod ping;
 mod plugin_ffi;
 pub mod plugin_host;
 pub mod plugins;
 pub mod positional;
+pub mod recorder;
 pub mod rpc;
 pub mod state;
 pub mod voice_packet;
@@ -29,15 +36,41 @@ pub use cert::{
     export_identity_to_pkcs12, generate_client_identity, import_identity_from_pkcs12,
     ClientIdentity,
 };
+pub use certinfo::CertificateInfo;
 pub use client::MumbleClient;
+pub use connection::{ProxyConfig, ProxyKind};
 pub use dns::{resolve_mumble_srv, ResolvedEndpoint};
+pub use events::{Denial, DenialKind, EventProximity, EventUser, ServerEvent, ServerEventKind};
+pub use message_check::MessageCheck;
 pub use ping::ping_mumble_server;
+pub use recorder::RecordingResult;
 
 #[derive(uniffi::Error, Debug, PartialEq)]
 pub enum MumbleError {
     NetworkError(String),
     CertificateError(String),
     ProtocolError(String),
+    /// The file is not a PKCS#12 bundle.
+    InvalidPkcs12,
+    /// The bundle's password is wrong (or it uses an unknown cipher).
+    WrongPassword,
+    NoCertificate,
+    NoPrivateKey,
+    /// The private key does not belong to the certificate.
+    KeyMismatch,
+    /// The bundle holds more than one certificate with its key.
+    MultipleIdentities,
+    UnsupportedKey(String),
+    /// A ban without a usable address or certificate hash.
+    InvalidBan,
+    /// Neither the certificate nor the address was chosen.
+    EmptyBan,
+    /// The server is too old for this request.
+    UnsupportedByServer,
+    /// The server forbids recording.
+    RecordingForbidden,
+    /// The recording file could not be created.
+    RecordingFailed(String),
 }
 
 impl std::fmt::Display for MumbleError {
@@ -46,6 +79,20 @@ impl std::fmt::Display for MumbleError {
             Self::NetworkError(s) => write!(f, "Network error: {}", s),
             Self::CertificateError(s) => write!(f, "Certificate error: {}", s),
             Self::ProtocolError(s) => write!(f, "Protocol error: {}", s),
+            Self::InvalidPkcs12 => write!(f, "This is not a PKCS#12 file."),
+            Self::WrongPassword => write!(f, "The password is wrong."),
+            Self::NoCertificate => write!(f, "The file holds no certificate."),
+            Self::NoPrivateKey => write!(f, "The file holds no private key."),
+            Self::KeyMismatch => {
+                write!(f, "The private key does not belong to the certificate.")
+            }
+            Self::MultipleIdentities => write!(f, "The file holds more than one identity."),
+            Self::UnsupportedKey(s) => write!(f, "Unsupported private key: {s}"),
+            Self::InvalidBan => write!(f, "The ban needs a valid address or certificate."),
+            Self::EmptyBan => write!(f, "Choose the certificate, the address or both."),
+            Self::UnsupportedByServer => write!(f, "The server does not support this."),
+            Self::RecordingForbidden => write!(f, "The server does not allow recording."),
+            Self::RecordingFailed(s) => write!(f, "Recording failed: {s}"),
         }
     }
 }
@@ -67,6 +114,8 @@ pub struct ServerIdentityChallenge {
     pub fingerprint: String,
     pub previous_fingerprint: Option<String>,
     pub reason: String,
+    /// What the server presented, its own certificate first.
+    pub chain: Vec<CertificateInfo>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -139,6 +188,56 @@ pub struct UserInfo {
     /// bytes are fetched on demand with `MumbleClient::user_texture`.
     pub texture_hash: Option<String>,
     pub listening_channels: Vec<u32>,
+    /// Volume of the channels listened to, where it is not 1 (known only for
+    /// the local user).
+    pub listening_volumes: Vec<ListenerVolume>,
+}
+
+/// Volume factor of one channel listener.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct ListenerVolume {
+    pub channel_id: u32,
+    pub volume: f32,
+}
+
+/// An action the server offers in its menus (`ContextActionModify`).
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct ContextActionInfo {
+    pub action: String,
+    /// Untrusted text from the server.
+    pub title: String,
+    pub for_server: bool,
+    pub for_channel: bool,
+    pub for_user: bool,
+}
+
+/// A registered user found by `query_users`.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct ResolvedUser {
+    pub user_id: u32,
+    pub name: String,
+}
+
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OperationStatus {
+    /// The server processed the request without refusing it.
+    Accepted,
+    Denied,
+    /// No answer in time; the request may still have been carried out.
+    TimedOut,
+    ConnectionClosed,
+    /// Somebody else changed the data meanwhile; nothing was written.
+    Conflict,
+    /// The request could not be sent.
+    Failed,
+}
+
+/// Outcome of a request that returned an operation id.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct OperationResult {
+    pub id: u64,
+    pub status: OperationStatus,
+    pub denial: Option<Denial>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -149,6 +248,16 @@ pub struct ChatMessage {
     pub recipient_session: Option<u32>,
     pub html_body: String,
     pub timestamp: u64,
+    /// Every channel the message was sent to.
+    pub channel_ids: Vec<u32>,
+    /// Channels it was sent to together with their subchannels.
+    pub tree_ids: Vec<u32>,
+    /// Users it was sent to directly.
+    pub recipient_sessions: Vec<u32>,
+    /// Sent to users only, not to a channel.
+    pub is_private: bool,
+    /// Written by the server itself (no sender).
+    pub from_server: bool,
 }
 
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +305,14 @@ pub struct ServerConnectionInfo {
     pub tcp_packets_sent: u32,
     /// Server policy: false when the server forbids clients from recording.
     pub recording_allowed: bool,
+    /// Longest text message in UTF-16 units (0: unlimited or not known yet).
+    pub max_message_length: u32,
+    /// Longest message including images.
+    pub max_image_message_length: u32,
+    pub allow_html: Option<bool>,
+    /// The server can ban only the certificate or only the address
+    /// (Mumble 1.6).
+    pub selective_bans: bool,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -233,31 +350,44 @@ pub struct PacketStats {
     pub resync: u32,
 }
 
+/// Packet statistics of the last `window_seconds` (Mumble 1.6).
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct RollingStats {
+    pub window_seconds: Option<u32>,
+    pub from_client: Option<PacketStats>,
+    pub from_server: Option<PacketStats>,
+}
+
+/// `None`: the server did not tell, usually because the user may not see it.
+#[derive(uniffi::Record, Clone, Debug, Default, PartialEq)]
 pub struct UserStatsInfo {
     pub session_id: u32,
     pub user_name: String,
-    pub version_v: String,
-    pub version_os: String,
-    pub version_os_version: String,
-    pub version_release: String,
-    pub ip_address: String,
-    pub certificate_name: String,
-    pub certificate_details: String,
-    pub certificate_der: Option<Vec<u8>>,
+    pub version: Option<String>,
+    pub release: Option<String>,
+    pub os: Option<String>,
+    pub os_version: Option<String>,
+    pub ip_address: Option<String>,
+    /// The user's certificate first, then its issuers.
+    pub certificates: Vec<CertificateInfo>,
+    /// Issued by an authority the server trusts.
     pub strong_certificate: bool,
-    pub opus_supported: bool,
-    pub tcp_ping_avg: f32,
-    pub tcp_ping_var: f32,
-    pub udp_ping_avg: f32,
-    pub udp_ping_var: f32,
-    pub tcp_packets: u32,
-    pub udp_packets: u32,
-    pub from_client: PacketStats,
-    pub from_server: PacketStats,
-    pub bandwidth: u32,
-    pub onlinesecs: u32,
-    pub idlesecs: u32,
+    pub opus_supported: Option<bool>,
+    pub tcp_ping_avg_ms: Option<f32>,
+    /// Standard deviation.
+    pub tcp_ping_dev_ms: Option<f32>,
+    pub udp_ping_avg_ms: Option<f32>,
+    pub udp_ping_dev_ms: Option<f32>,
+    pub tcp_packets: Option<u32>,
+    pub udp_packets: Option<u32>,
+    /// What the server received from the user.
+    pub from_client: Option<PacketStats>,
+    /// What the user received from the server.
+    pub from_server: Option<PacketStats>,
+    pub rolling: Option<RollingStats>,
+    pub bandwidth_kbps: Option<f32>,
+    pub online_seconds: Option<u32>,
+    pub idle_seconds: Option<u32>,
 }
 
 /// Why a connection attempt or an established connection failed.
@@ -273,6 +403,8 @@ pub enum ConnectionErrorKind {
     Rejected,
     /// Reading from or writing to the socket failed or stalled.
     Io,
+    /// The proxy could not be reached or refused the connection.
+    Proxy,
 }
 
 #[uniffi::export(callback_interface)]
@@ -313,6 +445,18 @@ pub trait MumbleEventHandler: Send + Sync {
     /// including a final `false` when audio deactivates mid-transmission;
     /// independent of the connection, so local loopback previews see it too.
     fn on_local_transmission_changed(&self, transmitting: bool);
+    /// Something happened on the server that may be worth telling the user.
+    fn on_server_event(&self, event: ServerEvent);
+    /// A request that returned an operation id was answered.
+    fn on_operation_finished(&self, result: OperationResult);
+    /// The actions the server offers in its menus changed.
+    fn on_context_actions_updated(&self, actions: Vec<ContextActionInfo>);
+    /// Registered users asked for with `query_users`. Unknown ones are left
+    /// out; without the permission to edit any channel there is no answer.
+    fn on_users_resolved(&self, users: Vec<ResolvedUser>);
+    /// A recording is complete, or ended early (`error`). Called on the
+    /// recorder thread.
+    fn on_recording_finished(&self, result: RecordingResult);
 }
 
 /// Forwards events only while `generation` still equals the generation this
@@ -421,6 +565,31 @@ impl MumbleEventHandler for GatedHandler {
             self.inner.on_local_transmission_changed(transmitting)
         }
     }
+    fn on_server_event(&self, event: ServerEvent) {
+        if self.live() {
+            self.inner.on_server_event(event)
+        }
+    }
+    fn on_operation_finished(&self, result: OperationResult) {
+        if self.live() {
+            self.inner.on_operation_finished(result)
+        }
+    }
+    fn on_context_actions_updated(&self, actions: Vec<ContextActionInfo>) {
+        if self.live() {
+            self.inner.on_context_actions_updated(actions)
+        }
+    }
+    fn on_users_resolved(&self, users: Vec<ResolvedUser>) {
+        if self.live() {
+            self.inner.on_users_resolved(users)
+        }
+    }
+    fn on_recording_finished(&self, result: RecordingResult) {
+        if self.live() {
+            self.inner.on_recording_finished(result)
+        }
+    }
 }
 
 #[derive(uniffi::Record, Clone, Debug, Default)]
@@ -434,6 +603,19 @@ pub struct AudioMetrics {
     pub playback_underruns: u64,
 }
 
+/// Outgoing voice settings in effect. They differ from the requested ones
+/// when the server limits bandwidth.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct AudioQuality {
+    pub bitrate: u32,
+    pub packet_ms: u32,
+    pub requested_bitrate: u32,
+    pub requested_packet_ms: u32,
+    /// False: even the smallest stream exceeds the server's limit, so the
+    /// server will drop part of the voice.
+    pub within_server_limit: bool,
+}
+
 #[cfg(test)]
 mod gate_tests {
     use super::*;
@@ -443,6 +625,11 @@ mod gate_tests {
     #[derive(Default)]
     struct Count(AtomicUsize);
     impl MumbleEventHandler for Count {
+        fn on_server_event(&self, _: crate::ServerEvent) {}
+        fn on_operation_finished(&self, _: crate::OperationResult) {}
+        fn on_context_actions_updated(&self, _: Vec<crate::ContextActionInfo>) {}
+        fn on_users_resolved(&self, _: Vec<crate::ResolvedUser>) {}
+        fn on_recording_finished(&self, _: crate::RecordingResult) {}
         fn on_server_identity_challenge(&self, _: ServerIdentityChallenge) {}
         fn on_channel_acl_received(&self, _: ChannelAcl) {}
         fn on_connection_status_changed(&self, _: ConnectionStatus) {

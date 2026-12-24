@@ -4,26 +4,26 @@ import SwiftUI
 enum PluginCapabilityText {
     static func title(_ capability: String) -> String {
         switch capability {
-        case "ui": return "Show interface in Swimble"
-        case "storage": return "Store data"
-        case "secrets": return "Store secrets in Keychain"
-        case "notify": return "Post notifications"
-        case "prompts": return "Ask you questions"
-        case "net_plugin_data": return "Exchange plugin data with other users"
-        case "chat_read": return "Read chat messages"
-        case "chat_write": return "Send chat messages and cards"
-        case "chat_filter": return "Rewrite chat and add slash commands"
-        case "server_actions": return "Perform server actions (move, mute, kick…)"
-        case "shortcuts": return "Offer bindable shortcuts"
-        case "overlay": return "Add to the speaker overlay"
-        case "video": return "Show video"
-        case "capture_screen": return "Share your screen or windows"
-        case "capture_camera": return "Use your camera"
-        case "capture_audio": return "Capture system audio"
-        case "audio_source": return "Play audio"
-        case "audio_transmit": return "Transmit audio to the server"
-        case "multi_connection": return "Use every server window at once"
-        case "open_url": return "Open links in your browser"
+        case "ui": return String(localized: "Show interface in Swimble")
+        case "storage": return String(localized: "Store data")
+        case "secrets": return String(localized: "Store secrets in Keychain")
+        case "notify": return String(localized: "Post notifications")
+        case "prompts": return String(localized: "Ask you questions")
+        case "net_plugin_data": return String(localized: "Exchange plugin data with other users")
+        case "chat_read": return String(localized: "Read chat messages")
+        case "chat_write": return String(localized: "Send chat messages and cards")
+        case "chat_filter": return String(localized: "Rewrite chat and add slash commands")
+        case "server_actions": return String(localized: "Perform server actions (move, mute, kick…)")
+        case "shortcuts": return String(localized: "Offer bindable shortcuts")
+        case "overlay": return String(localized: "Add to the speaker overlay")
+        case "video": return String(localized: "Show video")
+        case "capture_screen": return String(localized: "Share your screen or windows")
+        case "capture_camera": return String(localized: "Use your camera")
+        case "capture_audio": return String(localized: "Capture system audio")
+        case "audio_source": return String(localized: "Play audio")
+        case "audio_transmit": return String(localized: "Transmit audio to the server")
+        case "multi_connection": return String(localized: "Use every server window at once")
+        case "open_url": return String(localized: "Open links in your browser")
         default: return capability
         }
     }
@@ -72,11 +72,11 @@ struct PluginTrustSheet: View {
             warning
 
             VStack(alignment: .leading, spacing: 6) {
-                detailRow("Name", [info.name, info.version.map { "version \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                if let author = info.author, !author.isEmpty { detailRow("Author", author) }
-                detailRow("Kind", PluginKindText.title(info.kind))
-                detailRow("File", info.path, monospaced: true)
-                detailRow("SHA-256", request.sha256, monospaced: true)
+                detailRow(String(localized: "Name"), [info.name, info.version.map { String(localized: "version \($0)") }].compactMap { $0 }.joined(separator: " · "))
+                if let author = info.author, !author.isEmpty { detailRow(String(localized: "Author"), author) }
+                detailRow(String(localized: "Kind"), PluginKindText.title(info.kind))
+                detailRow(String(localized: "File"), info.path, monospaced: true)
+                detailRow(String(localized: "SHA-256"), request.sha256, monospaced: true)
                 signatureRow
             }
 
@@ -161,10 +161,10 @@ struct PluginTrustSheet: View {
 enum PluginKindText {
     static func title(_ kind: PluginApiKind) -> String {
         switch kind {
-        case .unknown: return "Not loaded yet"
-        case .legacy: return "Legacy (positional)"
-        case .modern: return "Modern (Mumble API)"
-        case .extension: return "Extension (Swimble)"
+        case .unknown: return String(localized: "Not loaded yet")
+        case .legacy: return String(localized: "Legacy (positional)")
+        case .modern: return String(localized: "Modern (Mumble API)")
+        case .extension: return String(localized: "Extension (Swimble)")
         }
     }
 }

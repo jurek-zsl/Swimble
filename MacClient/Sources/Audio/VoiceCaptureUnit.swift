@@ -9,7 +9,7 @@ enum VoiceCaptureError: LocalizedError {
     case failed(String, OSStatus)
     var errorDescription: String? {
         switch self {
-        case .failed(let step, let status): return "Echo-cancelled capture failed to \(step) (error \(status))."
+        case .failed(let step, let status): return String(localized: "Echo-cancelled capture failed to \(step) (error \(status)).")
         }
     }
 }

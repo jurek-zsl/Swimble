@@ -48,7 +48,7 @@ impl IdAllocator {
     /// Allocate the next id, or `None` once the id space is exhausted.
     pub fn allocate(&self) -> Option<PluginId> {
         self.next
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
                 if n == 0 {
                     None
                 } else {

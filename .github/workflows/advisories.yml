@@ -1,0 +1,22 @@
+# Compares the locked Rust dependencies with the RustSec advisory database, also
+# when nothing changed here: advisories appear for old versions.
+name: Advisories
+on:
+  schedule: [{ cron: "17 5 * * 1" }]
+  workflow_dispatch:
+  pull_request:
+    paths: ["rust-core/**/Cargo.lock", ".github/workflows/advisories.yml"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      # rust-core/.cargo/audit.toml lists the advisories that were reviewed.
+      - run: cargo audit
+        working-directory: rust-core
+      - run: cargo audit
+        working-directory: rust-core/sdk

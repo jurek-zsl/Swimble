@@ -28,7 +28,7 @@ Do NOT use legacy `.background(.ultraThinMaterial)` for floating controls. Use m
 - Attach `@Namespace private var glassNamespace` and `.glassEffectID("id", in: glassNamespace)` to controls so state changes morph smoothly.
 
 ## 4. Local Test Server
-A live Murmur server is running locally in Docker at `127.0.0.1:64738` (container name: `murmur-test`). Always write and run `cargo test` integration tests against `127.0.0.1:64738` (accepting self-signed TLS certs) to verify protocol changes.
+Start one with `./scripts/murmur.sh start 1.5` (or `1.6`) on `127.0.0.1:64738`; `SWIMBLE_MURMUR_PORT` selects another port. Always write and run `cargo test` integration tests against it (accepting self-signed TLS certs) to verify protocol changes. Tests that need an administrator run on 64739 through `./scripts/test_acl.sh`. For anything another client hears or sees, also run `./scripts/test_original_mumble.sh`: two Swimbles can agree on a mistake.
 
 ## 5. iOS/iPadOS target
 - Target `SwimbleMobile` (bundle ID `com.swimble.Swimble.mobile`) lives in `MacClient/iOS/`, with tests in `MacClient/iOSTests/`. It shares `MacClient/Shared/` with the Mac app; both targets compile it.
@@ -37,4 +37,4 @@ A live Murmur server is running locally in Docker at `127.0.0.1:64738` (containe
 - Simulator build/test: `xcodebuild -project MacClient/Swimble.xcodeproj -scheme SwimbleMobile -destination 'platform=iOS Simulator,name=iPhone 17' test`.
 - Unsigned sideload IPA: `./scripts/build_ios.sh unsigned`. Signed IPA / TestFlight: `SWIMBLE_TEAM_ID=<team id> ./scripts/build_ios.sh [adhoc|testflight]`. The iOS marketing version must equal the Mac/Rust version (`check_versions.py`); the iOS `CFBundleVersion` is independent.
 - One server connection at a time on iOS.
-- No iOS build in CI. After changing `Shared/` or Rust exports, run `./scripts/build_bridge_ios.sh` and a simulator build, plus the Mac build and tests.
+- CI builds and tests iOS. After changing `Shared/` or Rust exports, run `./scripts/build_bridge_ios.sh` and a simulator build, plus the Mac build and tests.

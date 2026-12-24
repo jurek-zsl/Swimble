@@ -18,60 +18,43 @@ public struct ChannelTreeNode: Identifiable, Hashable, Equatable, Sendable {
         users.count + children.reduce(0) { $0 + $1.totalUserCount }
     }
 
-    /// Recursively constructs the hierarchical channel tree from flat channel and user lists.
+    /// Builds the tree from the flat lists the server sends. A channel whose parent is
+    /// missing, or that is part of a loop, becomes a top-level channel: nothing the
+    /// server sends can hide a channel or make this run forever.
     public static func buildTree(
         channels: [ChannelInfo],
         users: [UserInfo],
         userSort: UserSortMode = .alphabetically,
         filterHidesEmpty: Bool = false
     ) -> [ChannelTreeNode] {
-        // Group users by channel_id
-        var usersByChannel: [UInt32: [UserInfo]] = [:]
-        for user in users {
-            usersByChannel[user.channelId, default: []].append(user)
-        }
-
-        // Group channels by parent_id
-        var childrenByParent: [UInt32: [ChannelInfo]] = [:]
-        var rootChannels: [ChannelInfo] = []
-
-        let channelIds = Set(channels.map { $0.id })
-
-        for ch in channels {
-            if let pid = ch.parentId, channelIds.contains(pid), pid != ch.id {
-                childrenByParent[pid, default: []].append(ch)
-            } else {
-                rootChannels.append(ch)
+        let users = users.sorted {
+            if userSort != .byId {
+                let order = $0.name.localizedStandardCompare($1.name)
+                if order != .orderedSame { return order == .orderedAscending }
             }
+            return $0.sessionId < $1.sessionId
         }
-
-        // Sort root channels by position then name
-        rootChannels.sort {
+        let channels = channels.sorted {
             if $0.position != $1.position { return $0.position < $1.position }
-            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+        let usersByChannel = Dictionary(grouping: users, by: \.channelId)
+        let ids = Set(channels.map(\.id))
+        let hasParent = { (channel: ChannelInfo) in channel.parentId.map { $0 != channel.id && ids.contains($0) } ?? false }
+        let children = Dictionary(grouping: channels.filter(hasParent), by: { $0.parentId ?? 0 })
+        var placed: Set<UInt32> = []
+
+        func node(_ channel: ChannelInfo) -> ChannelTreeNode? {
+            guard placed.insert(channel.id).inserted else { return nil }
+            let below = (children[channel.id] ?? []).compactMap(node)
+            let present = usersByChannel[channel.id] ?? []
+            if filterHidesEmpty && present.isEmpty && below.isEmpty && channel.parentId != nil { return nil }
+            return ChannelTreeNode(channel: channel, children: below, users: present)
         }
 
-        func buildNode(_ ch: ChannelInfo) -> ChannelTreeNode? {
-            var subchannels = childrenByParent[ch.id] ?? []
-            subchannels.sort {
-                if $0.position != $1.position { return $0.position < $1.position }
-                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
-            }
-            let childNodes = subchannels.compactMap { buildNode($0) }
-            var channelUsers = usersByChannel[ch.id] ?? []
-            if userSort == .byId {
-                channelUsers.sort { $0.sessionId < $1.sessionId }
-            } else {
-                channelUsers.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            }
-
-            if filterHidesEmpty && channelUsers.isEmpty && childNodes.isEmpty && ch.parentId != nil {
-                return nil
-            }
-
-            return ChannelTreeNode(channel: ch, children: childNodes, users: channelUsers)
-        }
-
-        return rootChannels.compactMap { buildNode($0) }
+        let tree = channels.filter { !hasParent($0) }.compactMap(node)
+        // Whatever is left hangs in a loop.
+        return tree + channels.filter { !placed.contains($0.id) }.compactMap(node)
     }
 }

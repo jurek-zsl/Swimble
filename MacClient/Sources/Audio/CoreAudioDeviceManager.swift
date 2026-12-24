@@ -83,7 +83,7 @@ public final class CoreAudioDeviceManager: @unchecked Sendable {
             )
             var cfName: Unmanaged<CFString>? = nil
             var nameSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-            var devName = "Audio Device \(id)"
+            var devName = String(localized: "Audio Device \(id)")
             if AudioObjectGetPropertyData(id, &nameAddress, 0, nil, &nameSize, &cfName) == noErr,
                let unmanaged = cfName {
                 devName = unmanaged.takeRetainedValue() as String

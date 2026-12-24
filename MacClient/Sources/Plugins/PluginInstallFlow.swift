@@ -21,9 +21,9 @@ enum PluginInstallFlow {
 
     static func presentOpenPanel(origin: PluginUIOrigin) {
         let panel = NSOpenPanel()
-        panel.title = "Install Plugin"
-        panel.prompt = "Install"
-        panel.message = "Choose a Mumble plugin bundle (.mumble_plugin) or a macOS plugin library (.dylib). " + PluginCenter.privilegeNotice
+        panel.title = String(localized: "Install Plugin")
+        panel.prompt = String(localized: "Install")
+        panel.message = String(localized: "Choose a Mumble plugin bundle (.mumble_plugin) or a macOS plugin library (.dylib). ") + PluginCenter.privilegeNotice
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true

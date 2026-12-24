@@ -1,314 +1,163 @@
 import SwiftUI
-import AVFoundation
 
-/// Step-by-step Audio Setup Wizard configuring output, microphone, voice activation, and DSP.
+/// Sets up sound step by step. Every choice is saved at once.
 public struct AudioWizardModal: View {
-    @Bindable public var store: MumbleStore
+    let store: MumbleStore
+    @State private var step = Step.output
+
+    private enum Step: Int, CaseIterable { case output, input, activation, processing }
+    private let bindings = SettingBindings(savesAtOnce: true)
+    private var state: SettingsState { bindings.state }
+    private var engine: MacAudioEngine { store.macAudioEngine }
+    private var devices: CoreAudioDeviceManager { .shared }
     @Environment(\.dismiss) private var dismiss
 
-    @State private var currentStep: Int = 1
-    @State private var isPlayingTone: Bool = false
-    private let totalSteps = 4
-
-    private var audioEngine: MacAudioEngine {
-        store.macAudioEngine
-    }
-
-    private var globalPTT: GlobalPTT {
-        GlobalPTT.shared
-    }
-
-    public init(store: MumbleStore) {
-        self.store = store
-    }
+    public init(store: MumbleStore) { self.store = store }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "wand.and.stars")
-                        .font(.title2)
-                        .foregroundStyle(store.accentTint)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Audio Configuration Wizard")
-                            .font(.headline.bold())
-                        Text("Step \(currentStep) of \(totalSteps): \(stepTitle)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        DialogFrame(title: "Audio Setup", subtitle: "Step \(step.rawValue + 1) of \(Step.allCases.count)", icon: "wand.and.stars", tint: store.accentTint) {
+            VStack(spacing: 0) {
+                SettingsForm {
+                    AudioProblemView(engine: engine)
+                    switch step {
+                    case .output: output
+                    case .input: input
+                    case .activation: activation
+                    case .processing: processing
                     }
                 }
-
-                Spacer()
-
-                Button("Cancel") {
-                    dismiss()
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
-
-            Divider()
-
-            // Step Content
-            VStack(spacing: 20) {
-                switch currentStep {
-                case 1:
-                    step1OutputView
-                case 2:
-                    step2InputView
-                case 3:
-                    step3ActivationView
-                case 4:
-                    step4ProcessingView
-                default:
-                    EmptyView()
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Divider()
-
-            // Footer Navigation
-            HStack {
-                if currentStep > 1 {
-                    Button("Back") {
-                        currentStep -= 1
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                Spacer()
-
-                if currentStep < totalSteps {
-                    Button("Next") {
-                        currentStep += 1
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(store.accentTint)
-                } else {
-                    Button("Finish Setup") {
-                        dismiss()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.green)
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
-        }
-        .frame(width: 520, height: 480)
-        .onAppear { store.macAudioEngine.beginPreview() }
-        .onDisappear { store.macAudioEngine.endPreview() }
-    }
-
-    private var stepTitle: String {
-        switch currentStep {
-        case 1: return "Audio Output & Headphones"
-        case 2: return "Microphone & Sensitivity"
-        case 3: return "Transmission Mode (VAD / PTT)"
-        case 4: return "Echo Cancellation & Protection"
-        default: return ""
-        }
-    }
-
-    // MARK: - Step 1: Output
-    @ViewBuilder
-    private var step1OutputView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Verify that you can hear audio clearly through your speakers or headphones.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Sound Test")
-                    .font(.subheadline.bold())
-
+                Divider()
                 HStack {
-                    Button(action: {
-                        toggleTestTone()
-                    }) {
-                        Label(isPlayingTone ? "Stop Test Sound" : "Play Test Tone (440 Hz)", systemImage: isPlayingTone ? "stop.fill" : "play.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(isPlayingTone ? .orange : store.accentTint)
-
-                    if isPlayingTone {
-                        Text("Playing harmonic chime...")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-
-            Text("Tip: Headphones or headsets are strongly recommended for the best experience and to prevent microphone feedback.")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    // MARK: - Step 2: Input
-    @ViewBuilder
-    private var step2InputView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Speak into your microphone. The meter below should dance smoothly into the green zone.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Microphone Level")
-                        .font(.subheadline.bold())
+                    Button("Back") { move(-1) }.disabled(step == .output)
                     Spacer()
-                    Text(String(format: "%.1f dB", audioEngine.inputLevelDb))
-                        .font(.caption.monospacedDigit().bold())
-                        .foregroundStyle(audioEngine.isTransmitting ? Color.green : Color.secondary)
-                }
-
-                // Level meter
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color(NSColor.darkGray).opacity(0.4))
-
-                        let levelFrac = max(0.0, min(1.0, Double((audioEngine.inputLevelDb + 80.0) / 80.0)))
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(audioEngine.isTransmitting ? Color.green : Color.green.opacity(0.5))
-                            .frame(width: geo.size.width * CGFloat(levelFrac))
+                    if step == .processing {
+                        Button("Finish") { dismiss() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Next") { move(1) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     }
                 }
-                .frame(height: 16)
-                .levelMetering(audioEngine)
-
-                HStack {
-                    Text("-80 dB (Silent)")
-                    Spacer()
-                    Text("0 dB (Clipping)")
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .padding(16)
             }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         }
+        .frame(minWidth: 500, idealWidth: 540, minHeight: 440, idealHeight: 500)
+        .onAppear { engine.beginPreview() }
+        .onDisappear { engine.stopTestSound(); engine.endPreview() }
     }
 
-    // MARK: - Step 3: Activation
-    @ViewBuilder
-    private var step3ActivationView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Picker("Mode", selection: Binding(
-                get: { audioEngine.isPushToTalk ? 1 : 0 },
-                set: { audioEngine.isPushToTalk = ($0 == 1) }
-            )) {
-                Text("Voice Activity (VAD)").tag(0)
-                Text("Push-to-Talk (PTT)").tag(1)
+    private func move(_ offset: Int) {
+        engine.stopTestSound()
+        if let next = Step(rawValue: step.rawValue + offset) { step = next }
+    }
+
+    @ViewBuilder private var output: some View {
+        Section {
+            Picker("Speakers or headphones", selection: bindings[\.audioOutputDevice]) {
+                Text("System default").tag("")
+                ForEach(devices.outputDevices) { Text(verbatim: $0.name).tag($0.uid) }
             }
-            .pickerStyle(.segmented)
+            SettingSlider("Volume", value: bindings[\.outputVolumePercent], in: 0...200, step: 1, format: SettingText.percent)
+            TestSoundButton(engine: engine)
+        } header: { Text("Can you hear the test sound?") } footer: { Text("Headphones keep others from hearing themselves through your microphone.") }
+    }
 
-            if !audioEngine.isPushToTalk {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("VAD Sensitivity Threshold")
-                            .font(.subheadline.bold())
-                        Spacer()
-                        Text("\(Int(audioEngine.vadThresholdDb)) dB")
-                            .font(.caption.monospacedDigit().bold())
-                    }
+    @ViewBuilder private var input: some View {
+        Section {
+            Picker("Microphone", selection: bindings[\.audioInputDevice]) {
+                Text("System default").tag("")
+                ForEach(devices.inputDevices) { Text(verbatim: $0.name).tag($0.uid) }
+            }
+            VoiceLevelMeter(engine: engine, silence: state.silenceBelowDb, speech: state.speechAboveDb)
+            SettingSlider("Amplification", value: bindings[\.maxAmplification], in: 1...5, step: 0.1) { "\($0.formatted(.number.precision(.fractionLength(1))))×" }
+        } header: { Text("Does the bar move when you speak?") }
+    }
 
-                    Slider(value: Binding(
-                        get: { Double(audioEngine.vadThresholdDb) },
-                        set: { audioEngine.vadThresholdDb = Float($0) }
-                    ), in: -60.0...(-20.0), step: 1.0)
-
-                    Text("Drag the red gate marker so your voice triggers transmission, but background room noise does not.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    @ViewBuilder private var activation: some View {
+        Section("When should others hear you?") {
+            Picker("Transmit", selection: bindings[\.transmitMode]) { ForEach(TransmitMode.allCases) { Text(verbatim: $0.title).tag($0) } }
+            switch state.transmitMode {
+            case .voiceActivity:
+                VoiceLevelMeter(engine: engine, silence: state.silenceBelowDb, speech: state.speechAboveDb)
+                VoiceThresholdSliders(silence: bindings[\.silenceBelowDb], speech: bindings[\.speechAboveDb])
+                CalibrationRow(engine: engine) { result in
+                    bindings[\.silenceBelowDb].wrappedValue = result.silenceBelow
+                    bindings[\.speechAboveDb].wrappedValue = result.speechAbove
                 }
-                .padding(14)
-                .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Global Push-to-Talk Keybind")
-                        .font(.subheadline.bold())
-
-                    Button(action: {
-                        globalPTT.isRecordingKeybind.toggle()
-                    }) {
-                        Text(globalPTT.isRecordingKeybind ? globalPTT.recordingPreviewString(for: .ptt) : "Keybind: \(globalPTT.currentKeybind.displayString)")
-                            .font(.body.bold())
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(globalPTT.isRecordingKeybind ? .orange : store.accentTint)
-
-                    Text("Works globally in games and full-screen applications via macOS CGEvent.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            case .pushToTalk:
+                LabeledContent("Key") {
+                    ShortcutCaptureButton(shortcut: Binding(get: { GlobalPTT.shared.keybinds.pushToTalk }, set: { if let key = $0 { GlobalPTT.shared.keybinds.pushToTalk = key } }))
                 }
-                .padding(14)
-                .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                if !GlobalPTT.shared.isAccessibilityTrusted {
+                    ProblemLabel(String(localized: "The key only works in other apps with the Accessibility permission."))
+                    Button("Open System Settings") { GlobalPTT.shared.openAccessibilitySettings() }
+                }
+            case .continuous:
+                Text("Everything your microphone hears is sent.").foregroundStyle(.secondary)
             }
         }
     }
 
-    // MARK: - Step 4: Processing
-    @ViewBuilder
-    private var step4ProcessingView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsToggleRow(
-                "Hardware Echo Cancellation (AEC)",
-                subtitle: "Apple VoiceProcessingIO removes speaker audio from your mic.",
-                isOn: Binding(
-                    get: { audioEngine.isVoiceProcessingEnabled },
-                    set: { audioEngine.isVoiceProcessingEnabled = $0 }
-                )
-            )
-
-            Divider()
-
-            SettingsToggleRow(
-                "Lower Other Applications (Ducking)",
-                subtitle: "Keep disabled to hear background Spotify / game audio at 100% volume.",
-                isOn: Binding(
-                    get: { audioEngine.isAudioDuckingEnabled },
-                    set: { audioEngine.isAudioDuckingEnabled = $0 }
-                )
-            )
-
-            Divider()
-
-            SettingsToggleRow(
-                "AirPods / Bluetooth High-Quality Lock",
-                subtitle: "Locks mic to built-in mic so Bluetooth game audio never drops to 16kHz.",
-                isOn: Binding(
-                    get: { audioEngine.isAirPodsAudioLockEnabled },
-                    set: { audioEngine.isAirPodsAudioLockEnabled = $0 }
-                )
-            )
+    @ViewBuilder private var processing: some View {
+        Section("Sound Processing") {
+            SettingSwitch("Echo cancellation", "Removes what your speakers play from what your microphone sends.", isOn: bindings[\.echoCancellation])
+            SettingSwitch("Lower other apps while someone speaks", isOn: bindings[\.audioDuckingEnabled])
+            SettingSwitch("Keep Bluetooth headphones in high quality", "Uses the Mac's own microphone while Bluetooth headphones play.", isOn: bindings[\.airPodsAudioLockEnabled])
         }
-        .padding(16)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Measures the room, then the voice, and sets the thresholds between them.
+private struct CalibrationRow: View {
+    let engine: MacAudioEngine
+    let done: (VoiceCalibration) -> Void
+    @State private var phase = Phase.idle
+    @State private var problem: String?
+    @State private var measurement: Task<Void, Never>?
+
+    private enum Phase { case idle, room, speech, finished }
+
+    var body: some View {
+        Group {
+            HStack {
+                switch phase {
+                case .idle, .finished:
+                    Button("Measure for Me") { problem = nil; measurement = Task { await measure() } }
+                    if phase == .finished { Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                case .room:
+                    ProgressView().controlSize(.small)
+                    Text("Be quiet for a moment…")
+                case .speech:
+                    ProgressView().controlSize(.small)
+                    Text("Now speak as you normally do…").bold()
+                }
+            }
+            if let problem { ProblemLabel(problem) }
+        }
+        .levelMetering(engine)
+        .onDisappear { measurement?.cancel() }
     }
 
-    private func toggleTestTone() {
-        if isPlayingTone {
-            isPlayingTone = false
-        } else {
-            isPlayingTone = true
-            store.macAudioEngine.playTestTone()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                self.isPlayingTone = false
-            }
+    private func levels(seconds: Double) async throws -> [Double] {
+        var levels: [Double] = []
+        for _ in 0..<Int(seconds * 20) {
+            try await Task.sleep(for: .milliseconds(50))
+            levels.append(Double(engine.inputLevelDb))
+        }
+        return levels
+    }
+
+    private func measure() async {
+        phase = .room
+        guard let room = try? await levels(seconds: 3) else { phase = .idle; return }
+        phase = .speech
+        guard let speech = try? await levels(seconds: 5) else { phase = .idle; return }
+        switch VoiceCalibration.thresholds(room: room, speech: speech) {
+        case .success(let result):
+            done(result)
+            phase = .finished
+        case .failure(let reason):
+            phase = .idle
+            problem = reason == .noSignal ? String(localized: "The microphone picked up nothing. Check that the right one is chosen.")
+                : String(localized: "Your voice was hardly louder than the room. Move closer to the microphone, or use push-to-talk.")
         }
     }
 }

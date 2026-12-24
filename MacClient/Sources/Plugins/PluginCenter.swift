@@ -75,7 +75,7 @@ public final class PluginCenter {
 
     static let migrationDefaultsKey = "Swimble_PluginPathsMigrated"
     /// Honest description of the security model, shown wherever grants are.
-    public static let privilegeNotice = "Plugins run inside Swimble with full privileges; permissions are a courtesy, not a sandbox."
+    public static var privilegeNotice: String { String(localized: "Plugins run inside Swimble with full privileges; permissions are a courtesy, not a sandbox.") }
 
     private init() {}
 
@@ -95,13 +95,13 @@ public final class PluginCenter {
         observeAppState()
 
         let preferences = ClientPreferences.shared
-        let migrated = UserDefaults.standard.bool(forKey: Self.migrationDefaultsKey)
+        let migrated = AppDefaults.standard.bool(forKey: Self.migrationDefaultsKey)
         let legacy = PluginMigration.legacyPathsForBootstrap(paths: preferences.pluginPaths, alreadyMigrated: migrated)
         Task { @MainActor in
             do {
                 let list = try await manager.bootstrap(legacyPaths: legacy, safeMode: safeMode)
                 if !migrated {
-                    UserDefaults.standard.set(true, forKey: Self.migrationDefaultsKey)
+                    AppDefaults.standard.set(true, forKey: Self.migrationDefaultsKey)
                     if !preferences.pluginPaths.isEmpty { preferences.pluginPaths = [] }
                 }
                 self.plugins = list
@@ -247,7 +247,7 @@ public final class PluginCenter {
                 await setEnabled(info.key, true, origin: origin)
             }
         } catch {
-            lastError = "Could not install \(url.lastPathComponent): \(Self.describe(error))"
+            lastError = String(localized: "Could not install \(url.lastPathComponent): \(Self.describe(error))")
         }
     }
 
@@ -290,7 +290,7 @@ public final class PluginCenter {
     /// "Use ‹plugin› in this window".
     public func bindToWindow(_ key: String, store: MumbleStore?) {
         guard let manager, let conn = store?.client?.pluginConnectionId() else {
-            lastError = "Connect this window to a server first."
+            lastError = String(localized: "Connect this window to a server first.")
             return
         }
         do { try manager.bindToConnection(key: key, connId: conn) } catch { lastError = Self.describe(error) }
@@ -471,7 +471,7 @@ public final class PluginCenter {
             guard stageHostStore(for: id) != nil else { return }
         }
         stageModes[id] = mode
-        UserDefaults.standard.set(mode.rawValue, forKey: Self.stageModeDefaultsKey(id))
+        AppDefaults.standard.set(mode.rawValue, forKey: Self.stageModeDefaultsKey(id))
         if mode == .window {
             pendingWindowOpen = id
         } else if pendingWindowOpen == id {
@@ -532,7 +532,7 @@ public final class PluginCenter {
     }
 
     private static func rememberedStageMode(_ id: PluginWindowID) -> PluginStageMode? {
-        UserDefaults.standard.string(forKey: stageModeDefaultsKey(id)).flatMap(PluginStageMode.init(rawValue:))
+        AppDefaults.standard.string(forKey: stageModeDefaultsKey(id)).flatMap(PluginStageMode.init(rawValue:))
     }
 
     // MARK: Prompts, bind and permission requests
@@ -598,7 +598,7 @@ public final class PluginCenter {
             return
         }
         guard let title = obj["title"]?.stringValue else { return }
-        _ = EventNotificationManager.shared // makes sure authorization was requested
+        EventNotificationManager.shared.requestNotificationPermissions()
         let content = UNMutableNotificationContent()
         content.title = title
         content.subtitle = displayName(for: pluginKey)
@@ -679,7 +679,7 @@ public final class PluginCenter {
     /// `secret` fields live in the Keychain; the plugin is told the key changed.
     public func setSecret(_ pluginKey: String, key: String, value: String?) {
         let stored = KeychainHelper.setPluginSecret(service: PluginKeychain.service(for: pluginKey), account: key, value: (value?.isEmpty ?? true) ? nil : value)
-        if !stored { lastError = "The secret could not be saved to Keychain." }
+        if !stored { lastError = String(localized: "The secret could not be saved to Keychain.") }
         try? manager?.settingsChanged(pluginKey: pluginKey, keys: [key])
     }
 
@@ -754,7 +754,7 @@ public final class PluginCenter {
         guard let manager else { return }
         if GlobalPTT.shared.activeStore === store || GlobalPTT.shared.activeStore == nil { focusDidChange(to: store) }
         if let conn = store.client?.pluginConnectionId() {
-            manager.replaceLocalMutes(connId: conn, sessions: store.userLocalMutes.filter(\.value).map(\.key).sorted())
+            manager.replaceLocalMutes(connId: conn, sessions: store.users.filter { store.localSetting(for: $0).isMuted }.map(\.sessionId).sorted())
             store.client?.setPluginConnectionTitle(title: store.activeBookmark?.name ?? "Swimble")
         }
     }
@@ -771,14 +771,14 @@ public final class PluginCenter {
     nonisolated static func describe(_ error: Error) -> String {
         guard let error = error as? PluginError else { return error.localizedDescription }
         switch error {
-        case .NotFound(let s): return "Plugin not found: \(s)"
-        case .InvalidArgument(let s): return "Invalid argument: \(s)"
-        case .LoadFailed(let s): return "Could not load the plugin: \(s)"
-        case .Denied(let s): return "Denied: \(s)"
-        case .TrustRequired: return "The plugin library must be trusted first."
-        case .Io(let s): return "File error: \(s)"
-        case .Unimplemented(let s): return "Not supported yet: \(s)"
-        case .Internal(let s): return "Internal error: \(s)"
+        case .NotFound(let s): return String(localized: "Plugin not found: \(s)")
+        case .InvalidArgument(let s): return String(localized: "Invalid argument: \(s)")
+        case .LoadFailed(let s): return String(localized: "Could not load the plugin: \(s)")
+        case .Denied(let s): return String(localized: "Denied: \(s)")
+        case .TrustRequired: return String(localized: "The plugin library must be trusted first.")
+        case .Io(let s): return String(localized: "File error: \(s)")
+        case .Unimplemented(let s): return String(localized: "Not supported yet: \(s)")
+        case .Internal(let s): return String(localized: "Internal error: \(s)")
         }
     }
 }
@@ -922,8 +922,8 @@ enum PluginCodeSignature {
         let info = (dictionary as NSDictionary) as? [String: Any] ?? [:]
         let team = info[kSecCodeInfoTeamIdentifier as String] as? String
         let certificates = info[kSecCodeInfoCertificates as String] as? [SecCertificate] ?? []
-        guard let leaf = certificates.first else { return "Ad-hoc signature (no identity)" }
-        let summary = SecCertificateCopySubjectSummary(leaf) as String? ?? "Unknown signer"
+        guard let leaf = certificates.first else { return String(localized: "Ad-hoc signature (no identity)") }
+        let summary = SecCertificateCopySubjectSummary(leaf) as String? ?? String(localized: "Unknown signer")
         if let team, !summary.contains(team) { return "\(summary) (\(team))" }
         return summary
     }
@@ -1217,9 +1217,9 @@ public struct PluginCaptureChipGroup: Identifiable, Hashable, Sendable {
         chips.map { chip in
             if let label = chip.label, !label.isEmpty { return label }
             switch chip.kind {
-            case "camera": return "Camera"
-            case "audio": return "Audio"
-            default: return "Screen"
+            case "camera": return String(localized: "Camera")
+            case "audio": return String(localized: "Audio")
+            default: return String(localized: "Screen")
             }
         }.joined(separator: ", ")
     }

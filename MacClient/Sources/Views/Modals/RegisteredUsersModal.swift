@@ -1,268 +1,104 @@
 import SwiftUI
 
-/// Registered Users management dialog displaying registered accounts on the server.
+/// Everyone registered on the server, to rename or remove.
 public struct RegisteredUsersModal: View {
-    @Bindable public var store: MumbleStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText: String = ""
-    @State private var userToUnregister: RegisteredUser? = nil
-    @State private var showConfirmUnregister: Bool = false
+    let store: MumbleStore
+    @State private var search = ""
+    @State private var selection: UInt32?
+    @State private var removing: RegisteredUser?
+    @State private var renaming: RegisteredUser?
+    @State private var newName = ""
+    @State private var problem: String?
+    @State private var isWorking = false
 
-    public init(store: MumbleStore) {
-        self.store = store
-    }
+    public init(store: MumbleStore) { self.store = store }
 
-    private var myUserId: UInt32? {
-        guard let mySession = store.mySessionId,
-              let me = store.users.first(where: { $0.sessionId == mySession }) else {
-            return nil
-        }
-        return me.userId
-    }
-
-    private var registeredUsers: [RegisteredUser] {
-        if searchText.isEmpty {
-            return store.registeredUsers
-        }
-        return store.registeredUsers.filter { user in
-            user.name.localizedCaseInsensitiveContains(searchText) ||
-            "\(user.userId)".contains(searchText)
-        }
-    }
-
-    private var isMeRegistered: Bool {
-        store.isSelfRegistered
+    private var found: [RegisteredUser] {
+        store.registeredUsers.filter { search.isEmpty || $0.name.localizedStandardContains(search) || String($0.userId) == search }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "person.crop.circle.badge.checkmark")
-                        .font(.title2)
-                        .foregroundStyle(store.accentTint)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Registered Users")
-                            .font(.headline.bold())
-                        Text("All user accounts permanently registered on this server database.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                Button {
-                    store.requestRegisteredUsers()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.plain)
-                .help("Refresh registered users list")
-
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(Color(NSColor.windowBackgroundColor).opacity(0.8))
-
-            Divider()
-
-            VStack(spacing: 14) {
-                // Self registration banner
-                HStack(spacing: 12) {
-                    Image(systemName: isMeRegistered ? "checkmark.seal.fill" : "person.badge.plus")
-                        .font(.title2)
-                        .foregroundStyle(isMeRegistered ? .green : store.accentTint)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isMeRegistered ? "You are registered on this server" : "Your nickname is not yet registered")
-                            .font(.subheadline.bold())
-                        Text(isMeRegistered ? "Your username is permanently secured by your client certificate." : "Register your name so nobody else can take it on this server.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
+        DialogFrame(title: "Registered Users", subtitle: "Accounts on \(store.sessionTitle)", icon: "person.crop.circle.badge.checkmark", tint: store.accentTint,
+                    isLoading: isWorking || store.registeredUsersState == .loading, reload: { problem = nil; store.requestRegisteredUsers() }) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label(store.isSelfRegistered ? "You are registered here." : "You aren't registered here.",
+                          systemImage: store.isSelfRegistered ? "checkmark.seal.fill" : "person.badge.plus")
+                        .foregroundStyle(store.isSelfRegistered ? .green : .secondary)
                     Spacer()
-
-                    if !isMeRegistered {
-                        Button("Register Myself") {
-                            store.registerUser()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(store.accentTint)
-                        .disabled(store.connectionStatus != .connected)
-                    } else {
-                        Text("REGISTERED")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.green.opacity(0.15), in: Capsule())
-                            .foregroundStyle(.green)
+                    if !store.isSelfRegistered { Button("Register Myself") { store.registerSelf() }.disabled(!store.maySelfRegister) }
+                }
+                TextField("Search", text: $search, prompt: Text("Search by name or number")).textFieldStyle(.roundedBorder)
+                List(selection: $selection) {
+                    ForEach(found) { user in
+                        row(user).tag(user.userId).contextMenu { actions(user) }
                     }
                 }
-                .padding(12)
-                .background(Color(NSColor.controlBackgroundColor).opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(isMeRegistered ? Color.green.opacity(0.2) : store.accentTint.opacity(0.2), lineWidth: 0.8)
-                }
-
-                // Search Bar
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                    TextField("Filter registered users by name or ID...", text: $searchText)
-                        .textFieldStyle(.plain)
-                    if !searchText.isEmpty {
-                        Button {
-                            searchText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
+                    if let text = store.registeredUsersState.problem {
+                        ContentUnavailableView("Can't Load the Users", systemImage: "exclamationmark.triangle", description: Text(verbatim: text))
+                    } else if found.isEmpty, store.registeredUsersState == .loaded {
+                        if search.isEmpty { ContentUnavailableView("Nobody Is Registered", systemImage: "person.slash") } else { ContentUnavailableView.search(text: search) }
                     }
                 }
-                .padding(8)
-                .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-
-                // Users Count Banner
+                if let problem { ProblemLabel(problem) }
                 HStack {
-                    Text("\(registeredUsers.count) Registered Account\(registeredUsers.count == 1 ? "" : "s")")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
+                    if let user = found.first(where: { $0.userId == selection }) { actions(user) }
                     Spacer()
-                }
-
-                // Users Table
-                if registeredUsers.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "person.slash")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary.opacity(0.4))
-                            .padding(.top, 32)
-                        Text("No Registered Users Found")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.secondary)
-                        Text(searchText.isEmpty ? "The server has no registered user accounts, or query is pending." : "No accounts matched '\(searchText)'.")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        ForEach(registeredUsers) { user in
-                            let onlineUser = store.users.first(where: { $0.userId == user.userId })
-                            let isMe = (myUserId != nil && user.userId == myUserId)
-
-                            HStack(spacing: 12) {
-                                Circle()
-                                    .fill(onlineUser != nil ? Color.green : Color.secondary.opacity(0.4))
-                                    .frame(width: 8, height: 8)
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
-                                        Text(user.name)
-                                            .font(.subheadline.bold())
-
-                                        if isMe {
-                                            Text("YOU")
-                                                .font(.system(size: 9, weight: .heavy))
-                                                .padding(.horizontal, 5)
-                                                .padding(.vertical, 1)
-                                                .background(store.accentTint.opacity(0.18), in: Capsule())
-                                                .foregroundStyle(store.accentTint)
-                                        }
-
-                                        if onlineUser != nil {
-                                            Text("ONLINE")
-                                                .font(.system(size: 9, weight: .bold))
-                                                .padding(.horizontal, 5)
-                                                .padding(.vertical, 1)
-                                                .background(Color.green.opacity(0.18), in: Capsule())
-                                                .foregroundStyle(.green)
-                                        }
-                                    }
-
-                                    HStack(spacing: 6) {
-                                        Text("ID: #\(user.userId)")
-                                            .font(.caption2.monospaced())
-                                            .foregroundStyle(.secondary)
-
-                                        if let online = onlineUser {
-                                            Text("• In: \(store.channelName(for: online.channelId))")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        } else if let lastSeen = user.lastSeen, !lastSeen.isEmpty {
-                                            Text("• Last seen: \(formatLastSeen(lastSeen))")
-                                                .font(.caption2)
-                                                .foregroundStyle(.tertiary)
-                                        }
-                                    }
-                                }
-
-                                Spacer()
-
-                                if !isMe {
-                                    Button(role: .destructive) {
-                                        userToUnregister = user
-                                        showConfirmUnregister = true
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .foregroundStyle(.red.opacity(0.8))
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .help("Unregister user from server")
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    .listStyle(.inset)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    }
+                    Text("\(found.count) registered users").foregroundStyle(.secondary)
                 }
             }
             .padding(20)
         }
-        .frame(width: 540, height: 520)
-        .onAppear {
-            store.requestRegisteredUsers()
+        .frame(minWidth: 480, idealWidth: 560, minHeight: 400, idealHeight: 520)
+        .onAppear { store.requestRegisteredUsers() }
+        .confirmationDialog("Remove the registration of \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { user in
+            Button("Remove Registration", role: .destructive) { run(store.removeRegisteredUser(userId: user.userId)) }
+        } message: { _ in
+            Text("Their name becomes free, and they lose every right that was given to their account. This can't be undone.")
         }
-        .confirmationDialog(
-            "Unregister User",
-            isPresented: $showConfirmUnregister,
-            presenting: userToUnregister
-        ) { target in
-            Button("Unregister '\(target.name)'", role: .destructive) {
-                store.removeRegisteredUser(userId: target.userId)
-            }
+        .alert("Rename \(renaming?.name ?? "")", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { user in
+            TextField("New name", text: $newName)
+            Button("Rename") { run(store.renameRegisteredUser(userId: user.userId, newName: newName)) }
             Button("Cancel", role: .cancel) {}
-        } message: { target in
-            Text("Are you sure you want to remove the registration for '\(target.name)' (ID: #\(target.userId))? This will delete their account credentials on the server.")
         }
     }
 
-    private func formatLastSeen(_ raw: String) -> String {
-        // Formats ISO date "2026-10-16T12:00:00" to a friendly readable format
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = isoFormatter.date(from: raw) {
-            return date.formatted(date: .abbreviated, time: .shortened)
+    private func run(_ id: UInt64) {
+        isWorking = true
+        problem = nil
+        Task {
+            problem = await store.outcome(of: id).problem
+            isWorking = false
+            store.requestRegisteredUsers()
         }
-        isoFormatter.formatOptions = [.withInternetDateTime]
-        if let date = isoFormatter.date(from: raw) {
-            return date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    @ViewBuilder private func actions(_ user: RegisteredUser) -> some View {
+        Button("Rename…") { newName = user.name; renaming = user }
+        // 0 is the server's own SuperUser account.
+        Button("Remove…", role: .destructive) { removing = user }.disabled(user.userId == 0 || user.userId == store.myself?.userId)
+    }
+
+    private func row(_ user: RegisteredUser) -> some View {
+        let online = store.users.first { $0.userId == user.userId }
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: user.name).font(.headline)
+                Group {
+                    if let online { Text("Online in \(store.channelName(for: online.channelId))") }
+                    else if let date = Format.serverDate(user.lastSeen) { Text("Last seen \(date)") }
+                    else { Text("Never seen") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(verbatim: "#\(user.userId)").monospacedDigit().foregroundStyle(.secondary)
+            Circle().fill(online == nil ? Color.secondary.opacity(0.3) : .green).frame(width: 8, height: 8).accessibilityHidden(true)
         }
-        return raw.prefix(10).description
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 }

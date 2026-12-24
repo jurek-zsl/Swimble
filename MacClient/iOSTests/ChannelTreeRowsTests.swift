@@ -12,7 +12,7 @@ final class ChannelTreeRowsTests: XCTestCase {
         UserInfo(sessionId: session, channelId: channel, name: name, isMuted: false, isSuppressed: false,
                  isDeafened: false, isSelfMuted: false, isSelfDeafened: false, isPrioritySpeaker: false,
                  isRecording: false, commentHash: nil, userId: nil, isTalking: false, talkingState: .passive,
-                 certHash: nil, textureHash: nil, listeningChannels: [])
+                 certHash: nil, textureHash: nil, listeningChannels: [], listeningVolumes: [])
     }
 
     private var tree: [ChannelTreeNode] {

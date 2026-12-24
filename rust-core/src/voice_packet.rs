@@ -83,6 +83,11 @@ pub fn decode_varint(data: &[u8]) -> Result<(u64, usize), VoicePacketError> {
                 let res = u64::from_be_bytes(data[1..9].try_into().unwrap());
                 Ok((res, 9))
             }
+            // Negation applies to one plain number. Nesting it is never
+            // produced by a sender and would let a packet recurse freely.
+            0xF8 if data.get(1).is_some_and(|&b| b & 0xF8 == 0xF8) => {
+                Err(VoicePacketError::InvalidVarInt)
+            }
             0xF8 => {
                 let (inner, read) = decode_varint(&data[1..])?;
                 Ok((!inner, 1 + read))
@@ -236,7 +241,7 @@ pub fn decode_server_voice(data: &[u8]) -> Result<ServerVoicePacket, VoicePacket
     // Session ID
     let (session_id_u64, len) = decode_varint(&data[offset..])?;
     offset += len;
-    let session_id = session_id_u64 as u32;
+    let session_id = u32::try_from(session_id_u64).map_err(|_| VoicePacketError::InvalidVarInt)?;
 
     // Sequence number
     let (sequence, len) = decode_varint(&data[offset..])?;
@@ -250,7 +255,7 @@ pub fn decode_server_voice(data: &[u8]) -> Result<ServerVoicePacket, VoicePacket
         let opus_len = (len_flag & 0x1FFF) as usize;
         let is_terminator = (len_flag & 0x2000) != 0;
 
-        if data.len() < offset + opus_len {
+        if data.len() - offset < opus_len {
             return Err(VoicePacketError::UnexpectedEof);
         }
 
@@ -377,6 +382,51 @@ mod tests {
         let encoded = encode_udp_ping_versioned(1234567, true);
         assert_eq!(encoded[0], 1);
         assert_eq!(decode_udp_ping_reply(&encoded).unwrap().timestamp, 1234567);
+    }
+
+    #[test]
+    fn nested_negation_is_rejected_without_recursion() {
+        // A UDP datagram full of negation prefixes must not walk the stack.
+        assert_eq!(
+            decode_varint(&vec![0xF8; 1 << 20]),
+            Err(VoicePacketError::InvalidVarInt)
+        );
+        assert_eq!(
+            decode_varint(&[0xF8, 0xFC]),
+            Err(VoicePacketError::InvalidVarInt)
+        );
+        assert_eq!(decode_varint(&[0xF8, 0x05]), Ok((!5, 2)));
+        assert_eq!(decode_varint(&[0xF8]), Err(VoicePacketError::UnexpectedEof));
+    }
+
+    #[test]
+    fn oversized_session_ids_are_rejected_not_truncated() {
+        // Session 0x1_0000_0001 must not be attributed to session 1.
+        let mut packet = vec![0x80];
+        encode_varint(0x1_0000_0001, &mut packet);
+        encode_varint(0, &mut packet);
+        encode_varint(1, &mut packet);
+        packet.push(0);
+        assert_eq!(
+            decode_server_voice(&packet),
+            Err(VoicePacketError::InvalidVarInt)
+        );
+    }
+
+    #[test]
+    fn malformed_packets_never_panic() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
+        for _ in 0..50_000 {
+            let mut data = vec![0u8; rng.random_range(0..64)];
+            rng.fill(&mut data[..]);
+            if let Some(first) = data.first_mut() {
+                // Spend the time on the parsed kinds: modern, Opus, ping.
+                *first = [0, 1, 0x20, 0x80, 0x9F, *first][rng.random_range(0..6)];
+            }
+            let _ = decode_server_voice(&data);
+            let _ = decode_udp_ping_reply(&data);
+        }
     }
 
     #[test]

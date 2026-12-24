@@ -1,19 +1,22 @@
 use prost::Message;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tokio::io::AsyncWriteExt;
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, watch};
 
 use crate::audio_mixer::AudioMixer;
 use crate::connection::connect_tls;
+use crate::connection::ProxyConfig;
 use crate::crypt_ocb2::CryptStateOCB2;
+use crate::events::{self, ServerEvent, ServerEventKind};
 use crate::framing::{
     read_packet, write_raw_packet, TYPE_ACL, TYPE_AUTHENTICATE, TYPE_BAN_LIST, TYPE_CHANNEL_REMOVE,
-    TYPE_CHANNEL_STATE, TYPE_CRYPT_SETUP, TYPE_PERMISSION_DENIED, TYPE_PERMISSION_QUERY, TYPE_PING,
-    TYPE_PLUGIN_DATA, TYPE_QUERY_USERS, TYPE_REJECT, TYPE_REQUEST_BLOB, TYPE_SERVER_CONFIG,
-    TYPE_SERVER_SYNC, TYPE_TEXT_MESSAGE, TYPE_UDP_TUNNEL, TYPE_USER_LIST, TYPE_USER_REMOVE,
+    TYPE_CHANNEL_STATE, TYPE_CODEC_VERSION, TYPE_CONTEXT_ACTION, TYPE_CONTEXT_ACTION_MODIFY,
+    TYPE_CRYPT_SETUP, TYPE_PERMISSION_DENIED, TYPE_PERMISSION_QUERY, TYPE_PING, TYPE_PLUGIN_DATA,
+    TYPE_QUERY_USERS, TYPE_REJECT, TYPE_REQUEST_BLOB, TYPE_SERVER_CONFIG, TYPE_SERVER_SYNC,
+    TYPE_SUGGEST_CONFIG, TYPE_TEXT_MESSAGE, TYPE_UDP_TUNNEL, TYPE_USER_LIST, TYPE_USER_REMOVE,
     TYPE_USER_STATE, TYPE_USER_STATS, TYPE_VERSION, TYPE_VOICE_TARGET,
 };
 use crate::proto;
@@ -24,55 +27,129 @@ use crate::voice_packet::{
 };
 use crate::{
     BanEntryInfo, ChannelInfo, ChatMessage, ConnectionErrorKind, ConnectionStatus, GatedHandler,
-    MumbleEventHandler, PacketStats, RegisteredUser, ServerConnectionInfo, UserInfo, UserStatsInfo,
-    VoiceTargetConfig,
+    MumbleError, MumbleEventHandler, OperationResult, OperationStatus, PacketStats, RegisteredUser,
+    ServerConnectionInfo, UserInfo, UserStatsInfo, VoiceTargetConfig,
 };
 
-fn is_ipv4_mapped(addr: &[u8]) -> bool {
-    if addr.len() != 16 {
-        return false;
+/// The protocol version this client announces and implements (1.5.0).
+const PROTOCOL_VERSION: u64 = (1 << 48) | (5 << 32);
+/// First server version with separate certificate and address bans.
+const SELECTIVE_BANS_SINCE: (u32, u32, u32) = (1, 6, 0);
+/// Since this version a rule for a group that doesn't exist ends the whole
+/// server process ("Required ID of non-existing group"); before, it had no effect.
+const GROUPS_MUST_EXIST_SINCE: (u32, u32, u32) = (1, 6, 0);
+
+fn server_text(html: String) -> ChatMessage {
+    ChatMessage {
+        sender_session: 0,
+        sender_name: "Server".to_string(),
+        channel_id: None,
+        recipient_session: None,
+        html_body: html,
+        timestamp: events::now_ms(),
+        channel_ids: vec![],
+        tree_ids: vec![],
+        recipient_sessions: vec![],
+        is_private: false,
+        from_server: true,
     }
-    addr[0..10].iter().all(|&b| b == 0) && addr[10] == 0xff && addr[11] == 0xff
 }
 
-fn decode_ban_ip(addr: &[u8]) -> String {
-    if addr.len() == 16 {
-        if is_ipv4_mapped(addr) {
-            format!("{}.{}.{}.{}", addr[12], addr[13], addr[14], addr[15])
-        } else {
-            let mut octets = [0u8; 16];
-            octets.copy_from_slice(addr);
-            std::net::Ipv6Addr::from(octets).to_string()
-        }
-    } else if addr.len() == 4 {
-        format!("{}.{}.{}.{}", addr[0], addr[1], addr[2], addr[3])
-    } else {
-        String::new()
+/// `msg` as the UI receives chat, written by `sender` (session and name).
+fn chat_message(msg: proto::TextMessage, sender: Option<(u32, String)>) -> ChatMessage {
+    let is_private = msg.channel_id.is_empty() && msg.tree_id.is_empty() && !msg.session.is_empty();
+    ChatMessage {
+        channel_id: msg.channel_id.first().or(msg.tree_id.first()).copied(),
+        recipient_session: msg.session.first().copied(),
+        channel_ids: msg.channel_id,
+        tree_ids: msg.tree_id,
+        recipient_sessions: msg.session,
+        is_private: is_private && sender.is_some(),
+        from_server: sender.is_none(),
+        sender_session: sender.as_ref().map_or(0, |s| s.0),
+        sender_name: sender.map_or_else(|| "Server".to_string(), |s| s.1),
+        html_body: msg.message,
+        timestamp: events::now_ms(),
     }
 }
 
-fn encode_ban_ip(ip: &str, mask: u32) -> (Vec<u8>, u32) {
-    let trimmed = ip.trim();
-    if let Ok(ipv4) = trimmed.parse::<std::net::Ipv4Addr>() {
-        let octets = ipv4.octets();
-        let mut bytes = vec![0u8; 16];
-        bytes[10] = 0xff;
-        bytes[11] = 0xff;
-        bytes[12..16].copy_from_slice(&octets);
-        let effective_mask = if mask <= 32 { 96 + mask } else { 128 };
-        (bytes, effective_mask)
-    } else if let Ok(ipv6) = trimmed.parse::<std::net::Ipv6Addr>() {
-        let bytes = ipv6.octets().to_vec();
-        let effective_mask = if mask <= 128 { mask } else { 128 };
-        (bytes, effective_mask)
-    } else {
-        (vec![0u8; 16], 128)
+fn packet_stats(s: proto::user_stats::Stats) -> PacketStats {
+    PacketStats {
+        good: s.good.unwrap_or(0),
+        late: s.late.unwrap_or(0),
+        lost: s.lost.unwrap_or(0),
+        resync: s.resync.unwrap_or(0),
     }
+}
+
+/// The statistics after a `UserStats` reply. A reply with only the changing
+/// numbers keeps the details received before; nothing is ever made up.
+fn merge_user_stats(
+    prev: Option<UserStatsInfo>,
+    msg: proto::UserStats,
+    session_id: u32,
+    user_name: String,
+) -> UserStatsInfo {
+    let mut out = prev.unwrap_or_default();
+    out.session_id = session_id;
+    out.user_name = user_name;
+    let non_empty = |s: Option<String>| s.filter(|s| !s.trim().is_empty());
+    if let Some(v) = msg.version {
+        out.version = crate::state::version_triple(v.version_v1, v.version_v2)
+            .map(|(a, b, c)| format!("{a}.{b}.{c}"));
+        out.release = non_empty(v.release);
+        out.os = non_empty(v.os);
+        out.os_version = non_empty(v.os_version);
+    }
+    if let Some(ip) = msg.address.as_deref().and_then(crate::bans::address_text) {
+        out.ip_address = Some(ip);
+    }
+    if !msg.certificates.is_empty() {
+        out.certificates = crate::certinfo::parse_chain(&msg.certificates);
+        out.strong_certificate = msg.strong_certificate.unwrap_or(false);
+    }
+    if msg.opus.is_some() {
+        out.opus_supported = msg.opus;
+    }
+    let number = |v: Option<f32>| v.filter(|v| v.is_finite() && *v >= 0.0);
+    // The server sends variances.
+    let deviation = |v: Option<f32>| number(v).map(f32::sqrt);
+    let keep = |new: Option<f32>, old: Option<f32>| new.or(old);
+    out.tcp_ping_avg_ms = keep(number(msg.tcp_ping_avg), out.tcp_ping_avg_ms);
+    out.udp_ping_avg_ms = keep(number(msg.udp_ping_avg), out.udp_ping_avg_ms);
+    out.tcp_ping_dev_ms = keep(deviation(msg.tcp_ping_var), out.tcp_ping_dev_ms);
+    out.udp_ping_dev_ms = keep(deviation(msg.udp_ping_var), out.udp_ping_dev_ms);
+    out.tcp_packets = msg.tcp_packets.or(out.tcp_packets);
+    out.udp_packets = msg.udp_packets.or(out.udp_packets);
+    out.from_client = msg.from_client.map(packet_stats).or(out.from_client);
+    out.from_server = msg.from_server.map(packet_stats).or(out.from_server);
+    out.rolling = msg
+        .rolling_stats
+        .map(|r| crate::RollingStats {
+            window_seconds: r.time_window,
+            from_client: r.from_client.map(packet_stats),
+            from_server: r.from_server.map(packet_stats),
+        })
+        .or(out.rolling);
+    // Bytes per second.
+    out.bandwidth_kbps = msg
+        .bandwidth
+        .map(|b| b as f32 / 125.0)
+        .or(out.bandwidth_kbps);
+    out.online_seconds = msg.onlinesecs.or(out.online_seconds);
+    out.idle_seconds = msg.idlesecs.or(out.idle_seconds);
+    out
 }
 
 pub struct TokioRunner {
     handle: tokio::runtime::Handle,
     _runtime: Option<tokio::runtime::Runtime>,
+}
+
+impl Default for TokioRunner {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TokioRunner {
@@ -123,6 +200,9 @@ async fn write_packet_bounded<W: AsyncWriteExt + Unpin>(
 
 fn classify_connect_error(e: &std::io::Error) -> ConnectionErrorKind {
     use std::io::ErrorKind::*;
+    if e.to_string().starts_with("Proxy: ") {
+        return ConnectionErrorKind::Proxy;
+    }
     match e.kind() {
         ConnectionRefused | NotFound | AddrNotAvailable | NotConnected | ConnectionReset
         | ConnectionAborted | HostUnreachable | NetworkUnreachable | NetworkDown => {
@@ -166,6 +246,7 @@ fn command_name(type_id: u16) -> String {
         x if x == TYPE_BAN_LIST => "ban list update".into(),
         x if x == TYPE_USER_LIST => "registered-user update".into(),
         x if x == TYPE_VOICE_TARGET => "voice target".into(),
+        x if x == TYPE_CONTEXT_ACTION => "server action".into(),
         other => format!("request (type {other})"),
     }
 }
@@ -209,6 +290,8 @@ pub struct MumbleClient {
     chat_tx: RwLock<Option<mpsc::UnboundedSender<proto::TextMessage>>>,
     /// Window title reported to plugins (defaults to the host name).
     plugin_title: Arc<RwLock<String>>,
+    proxy: RwLock<ProxyConfig>,
+    next_operation: AtomicU64,
 }
 
 #[uniffi::export]
@@ -248,6 +331,8 @@ impl MumbleClient {
             host_conn: RwLock::new(None),
             chat_tx: RwLock::new(None),
             plugin_title: Arc::new(RwLock::new(String::new())),
+            proxy: RwLock::new(ProxyConfig::default()),
+            next_operation: AtomicU64::new(1),
         })
     }
 
@@ -273,7 +358,7 @@ impl MumbleClient {
         self.handler
             .on_connection_status_changed(ConnectionStatus::Connecting);
 
-        let (cmd_tx, mut cmd_rx) = mpsc::channel::<OutgoingCommand>(128);
+        let (cmd_tx, mut cmd_rx) = mpsc::channel::<OutgoingCommand>(256);
         let (voice_tx, mut voice_rx) = mpsc::channel::<Vec<u8>>(128);
         let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
 
@@ -317,6 +402,7 @@ impl MumbleClient {
 
         let initial_tokens = self.tokens.read().unwrap().clone();
         let force_tcp = Arc::clone(&self.force_tcp);
+        let proxy = self.proxy.read().unwrap().clone();
         let hide_os = self.hide_os.load(Ordering::Relaxed);
         let os_version = self.os_version.read().unwrap().clone();
 
@@ -333,6 +419,43 @@ impl MumbleClient {
             port,
             clock,
         );
+        let _ = host_conn.handler.set(Arc::clone(&handler_arc));
+        {
+            // Every Ping carries the full statistics: Murmur replaces what it
+            // tells others about us with each one.
+            let stats = Arc::clone(&ping_stats);
+            let crypt = Arc::clone(&crypt_arc);
+            let tcp_sent = Arc::clone(&tcp_sent_arc);
+            let udp_sent = Arc::clone(&udp_sent_arc);
+            let _ = host_conn.ping_builder.set(Box::new(move |timestamp| {
+                let (tcp_avg, tcp_var, udp_avg, udp_var) = {
+                    let st = stats.lock().unwrap();
+                    (
+                        st.tcp.mean(),
+                        st.tcp.variance(),
+                        st.udp.mean(),
+                        st.udp.variance(),
+                    )
+                };
+                let (good, late, lost, resync) = match crypt.lock().unwrap().as_ref() {
+                    Some(c) => (c.good, c.late, c.lost, c.resync),
+                    None => (0, 0, 0, 0),
+                };
+                proto::Ping {
+                    timestamp: Some(timestamp),
+                    good: Some(good),
+                    late: Some(late),
+                    lost: Some(lost),
+                    resync: Some(resync),
+                    udp_packets: Some(udp_sent.load(Ordering::Relaxed)),
+                    tcp_packets: Some(tcp_sent.load(Ordering::Relaxed)),
+                    udp_ping_avg: Some(udp_avg),
+                    udp_ping_var: Some(udp_var),
+                    tcp_ping_avg: Some(tcp_avg),
+                    tcp_ping_var: Some(tcp_var),
+                }
+            }));
+        }
         *self.host_conn.write().unwrap() = Some(Arc::clone(&host_conn));
         // User-composed chat goes through the outgoing plugin filters, in order.
         let (chat_tx, mut chat_rx) = mpsc::unbounded_channel::<proto::TextMessage>();
@@ -366,7 +489,18 @@ impl MumbleClient {
         self.runner.spawn(async move {
             let endpoints = tokio::select! {
                 _ = shutdown_rx.changed() => return,
-                endpoints = crate::dns::resolve_mumble_endpoints(&host, port) => endpoints,
+                endpoints = async {
+                    if proxy.is_active() {
+                        // The proxy resolves names: look nothing up here.
+                        vec![crate::dns::ResolvedEndpoint {
+                            host: host.trim().to_string(),
+                            port: if port == 0 { 64738 } else { port },
+                            is_srv: false,
+                        }]
+                    } else {
+                        crate::dns::resolve_mumble_endpoints(&host, port).await
+                    }
+                } => endpoints,
             };
             if endpoints.is_empty() {
                 report_failure(&generation_arc, my_gen, &state_arc, &handler_arc, ConnectionErrorKind::Unreachable,
@@ -375,8 +509,6 @@ impl MumbleClient {
             }
             let mut last_tls_error = None;
             let mut connected_stream = None;
-            let mut connected_host = host.clone();
-            let mut connected_port = port;
 
             let identity_failure = Arc::new(Mutex::new(None));
             for ep in endpoints {
@@ -391,13 +523,12 @@ impl MumbleClient {
                     client_cert_pem.as_deref(),
                     client_key_pem.as_deref(),
                     &host, port, trusted_fingerprint.clone(), Arc::clone(&identity_failure),
+                    &proxy,
                 )) => result.unwrap_or_else(|_| Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "TLS connection timed out"))),
                 };
                 if *shutdown_rx.borrow() { return; }
                 match attempt {
                     Ok(s) => {
-                        connected_host = ep.host;
-                        connected_port = ep.port;
                         connected_stream = Some(s);
                         break;
                     }
@@ -423,7 +554,6 @@ impl MumbleClient {
                     return;
                 }
             };
-            let _ = (connected_host, connected_port);
 
             let cipher_name = tls_stream
                 .get_ref()
@@ -431,27 +561,31 @@ impl MumbleClient {
                 .negotiated_cipher_suite()
                 .map(|cs| format!("{:?}", cs.suite()))
                 .unwrap_or_else(|| "TLS_AES_256_GCM_SHA384".to_string());
-            let server_cert_sha1 = tls_stream
+            let server_chain: Vec<Vec<u8>> = tls_stream
                 .get_ref()
                 .1
                 .peer_certificates()
-                .and_then(|certs| certs.first())
-                .map(|cert| cert_sha1_hex(cert.as_ref()));
+                .map(|certs| certs.iter().map(|c| c.to_vec()).collect())
+                .unwrap_or_default();
             {
                 let mut st = state_arc.write().unwrap();
                 st.server_info.tls_cipher = cipher_name;
-                st.server_cert_sha1_hex = server_cert_sha1;
+                st.server_cert_sha1_hex = server_chain.first().map(|c| cert_sha1_hex(c));
+                st.server_certificates = server_chain;
             }
 
             // UDP must go to the exact peer that accepted TCP (not a fresh DNS lookup,
             // which may pick a different address or family).
-            let udp_peer = tls_stream.get_ref().0.peer_addr().ok();
+            // Neither proxy kind carries it: voice then stays in the tunnel.
+            let udp_peer = (!proxy.is_active())
+                .then(|| tls_stream.get_ref().0.peer_addr().ok())
+                .flatten();
             let (mut reader, mut writer) = tokio::io::split(tls_stream);
 
             // Send Version (packet type 0)
             let version = proto::Version {
-                version_v1: Some((1 << 16) | (5 << 8) | 0), // 1.5.0
-                version_v2: Some((1 << 48) | (5 << 32) | 0),
+                version_v1: Some((1 << 16) | (5 << 8)),
+                version_v2: Some(PROTOCOL_VERSION),
                 release: Some(format!("Swimble {}", env!("CARGO_PKG_VERSION"))),
                 os: (!hide_os).then(|| "macOS".to_string()),
                 os_version: (!hide_os).then_some(os_version),
@@ -492,10 +626,7 @@ impl MumbleClient {
 
             // TCP Heartbeat task: sends TCP Ping every 5 seconds
             let cmd_tx_heartbeat = cmd_tx.clone();
-            let heartbeat_stats = Arc::clone(&ping_stats);
-            let heartbeat_crypt = Arc::clone(&crypt_arc);
-            let heartbeat_tcp_sent = Arc::clone(&tcp_sent_arc);
-            let heartbeat_udp_sent = Arc::clone(&udp_sent_arc);
+            let heartbeat_conn = Arc::clone(&hc_task);
             let heartbeat_clock = clock;
             let mut heartbeat_shutdown_rx = shutdown_rx.clone();
             runner_arc.spawn(async move {
@@ -506,27 +637,7 @@ impl MumbleClient {
                     tokio::select! {
                         _ = interval.tick() => {
                             let now_timestamp = heartbeat_clock.elapsed().as_micros() as u64;
-                            let (tcp_avg, tcp_var, udp_avg, udp_var) = {
-                                let st = heartbeat_stats.lock().unwrap();
-                                (st.tcp.mean(), st.tcp.variance(), st.udp.mean(), st.udp.variance())
-                            };
-                            let (good, late, lost, resync) = match heartbeat_crypt.lock().unwrap().as_ref() {
-                                Some(c) => (c.good, c.late, c.lost, c.resync),
-                                None => (0, 0, 0, 0),
-                            };
-                            let ping = proto::Ping {
-                                timestamp: Some(now_timestamp),
-                                good: Some(good),
-                                late: Some(late),
-                                lost: Some(lost),
-                                resync: Some(resync),
-                                udp_packets: Some(heartbeat_udp_sent.load(Ordering::Relaxed)),
-                                tcp_packets: Some(heartbeat_tcp_sent.load(Ordering::Relaxed)),
-                                udp_ping_avg: Some(udp_avg),
-                                udp_ping_var: Some(udp_var),
-                                tcp_ping_avg: Some(tcp_avg),
-                                tcp_ping_var: Some(tcp_var),
-                            };
+                            let ping = heartbeat_conn.ping(now_timestamp);
                             let _ = cmd_tx_heartbeat.send(OutgoingCommand::Proto(TYPE_PING, ping.encode_to_vec())).await;
                         }
                         _ = heartbeat_shutdown_rx.changed() => {
@@ -588,7 +699,7 @@ impl MumbleClient {
             let udp_holder_clone = Arc::clone(&udp_socket_holder);
 
             // Outgoing Voice Routing Task:
-            // Checks if UDP is responsive (UDP ping received within 15 seconds).
+            // Checks if UDP is responsive (a ping answered within UDP_SILENCE_LIMIT).
             // If responsive, encrypts via OCB2 and sends over UDP socket.
             // Otherwise, falls back to sending raw voice packet inside TCP UDPTunnel (type 1) frames.
             let cmd_tx_voice = cmd_tx.clone();
@@ -607,7 +718,7 @@ impl MumbleClient {
                                 None => break,
                             };
 
-                            let is_udp_active = last_ping_voice.read().unwrap().elapsed() < Duration::from_secs(15);
+                            let is_udp_active = last_ping_voice.read().unwrap().elapsed() < UDP_SILENCE_LIMIT;
                             let maybe_udp = udp_holder_clone.read().unwrap().clone();
 
                             let mut sent_via_udp = false;
@@ -723,43 +834,17 @@ impl MumbleClient {
                                     handler_arc.on_connection_status_changed(ConnectionStatus::Connected);
                                     handler_arc.on_server_connection_info_updated(info);
 
-                                    let timestamp = SystemTime::now()
-                                        .duration_since(UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64;
-                                    let connect_msg = ChatMessage {
-                                        sender_session: 0,
-                                        sender_name: "System".to_string(),
-                                        channel_id: None,
-                                        recipient_session: None,
-                                        html_body: "Connected to server.".to_string(),
-                                        timestamp,
-                                    };
-                                    handler_arc.on_chat_message(connect_msg);
-
-                                    if let Some(welcome) = welcome_opt {
-                                        let trimmed = welcome.trim();
-                                        if !trimmed.is_empty() {
-                                            let chat = ChatMessage {
-                                                sender_session: 0,
-                                                sender_name: "Server".to_string(),
-                                                channel_id: None,
-                                                recipient_session: None,
-                                                html_body: welcome,
-                                                timestamp,
-                                            };
-                                            handler_arc.on_chat_message(chat);
-                                        }
+                                    handler_arc.on_server_event(ServerEvent::new(ServerEventKind::Connected));
+                                    if let Some(welcome) = welcome_opt.filter(|w| !w.trim().is_empty()) {
+                                        handler_arc.on_chat_message(server_text(welcome));
                                     }
                                 }
                             }
                             TYPE_CHANNEL_STATE => {
                                 if let Ok(cstate) = proto::ChannelState::decode(&packet.payload[..]) {
-                                    let (ch_event_msg, channels, host_events, description_arrived) = {
+                                    let (ch_event, channels, host_events, description_arrived) = {
                                         let mut state = state_arc.write().unwrap();
                                         let before = cstate.channel_id.and_then(|cid| state.channels.get(&cid).cloned());
-                                        let is_new = cstate.channel_id.map(|cid| !state.channels.contains_key(&cid)).unwrap_or(false);
-                                        let prev_name = cstate.channel_id.and_then(|cid| state.channels.get(&cid).map(|c| c.name.clone()));
                                         let prev = cstate.channel_id.filter(|_| crate::plugin_host::has_plugins()).and_then(|cid| state.channels.get(&cid).cloned()
                                             .map(|c| (c, state.channel_blobs.get(&cid).cloned().unwrap_or_default())));
                                         let description = state.update_channel(cstate.clone());
@@ -773,50 +858,26 @@ impl MumbleClient {
                                             },
                                             _ => Vec::new(),
                                         };
-                                        let current_name = cstate.channel_id.and_then(|cid| state.channels.get(&cid).map(|c| c.name.clone())).unwrap_or_default();
-
-                                        let msg = if state.is_synced {
-                                            if is_new && !current_name.is_empty() {
-                                                Some(format!("Channel '{}' created.", current_name))
-                                            } else if let (Some(prev), Some(_cid)) = (prev_name, cstate.channel_id) {
-                                                if let Some(ref new_n) = cstate.name {
-                                                    if &prev != new_n {
-                                                        Some(format!("Channel '{}' renamed to '{}'.", prev, new_n))
-                                                    } else {
-                                                        None
-                                                    }
-                                                } else {
-                                                    None
-                                                }
-                                            } else {
-                                                None
-                                            }
-                                        } else {
-                                            None
+                                        let now = cstate.channel_id.and_then(|cid| state.channels.get(&cid)).filter(|_| state.is_synced);
+                                        let event = match (&before, now) {
+                                            (None, Some(now)) => Some(ServerEvent::channel(ServerEventKind::ChannelCreated, now.id, &now.name)),
+                                            (Some(old), Some(now)) if old.name != now.name => Some(ServerEvent {
+                                                previous_name: Some(old.name.clone()),
+                                                ..ServerEvent::channel(ServerEventKind::ChannelRenamed, now.id, &now.name)
+                                            }),
+                                            _ => None,
                                         };
                                         // A description blob reply only fills the cache: no list resend.
                                         // Link edits also change the other channels' links.
                                         let links_edited = !cstate.links.is_empty() || !cstate.links_add.is_empty() || !cstate.links_remove.is_empty();
                                         let changed = links_edited || before.as_ref() != cstate.channel_id.and_then(|cid| state.channels.get(&cid));
                                         let arrived = (state.is_synced && description.content_changed).then_some(cstate.channel_id).flatten();
-                                        (msg, (state.is_synced && changed).then(|| state.channels_list()), host_events, arrived)
+                                        (event, (state.is_synced && changed).then(|| state.channels_list()), host_events, arrived)
                                     };
                                     hc_task.refresh_if_synced();
                                     hc_task.post_all(host_events);
-                                    if let Some(msg) = ch_event_msg {
-                                        let timestamp = SystemTime::now()
-                                            .duration_since(UNIX_EPOCH)
-                                            .unwrap_or_default()
-                                            .as_millis() as u64;
-                                        let chat = ChatMessage {
-                                            sender_session: 0,
-                                            sender_name: "System".to_string(),
-                                            channel_id: None,
-                                            recipient_session: None,
-                                            html_body: msg,
-                                            timestamp,
-                                        };
-                                        handler_arc.on_chat_message(chat);
+                                    if let Some(event) = ch_event {
+                                        handler_arc.on_server_event(event);
                                     }
                                     // Before ServerSync the whole list is sent once, at sync.
                                     if let Some(channels) = channels {
@@ -832,35 +893,19 @@ impl MumbleClient {
                             }
                             TYPE_CHANNEL_REMOVE => {
                                 if let Ok(cremove) = proto::ChannelRemove::decode(&packet.payload[..]) {
-                                    let (ch_event_msg, channels, removed) = {
+                                    let (ch_event, channels, removed) = {
                                         let mut state = state_arc.write().unwrap();
-                                        let ch_name = state.channels.get(&cremove.channel_id).map(|c| c.name.clone());
-                                        let removed = state.remove_channel(cremove.channel_id).is_some();
-                                        let msg = if state.is_synced {
-                                            ch_name.map(|name| format!("Channel '{}' removed.", name))
-                                        } else {
-                                            None
-                                        };
-                                        (msg, state.is_synced.then(|| state.channels_list()), removed)
+                                        let old = state.remove_channel(cremove.channel_id);
+                                        let event = old.as_ref().filter(|_| state.is_synced)
+                                            .map(|c| ServerEvent::channel(ServerEventKind::ChannelRemoved, c.id, &c.name));
+                                        (event, state.is_synced.then(|| state.channels_list()), old.is_some())
                                     };
                                     hc_task.refresh_if_synced();
                                     if let (true, Some(conn)) = (removed, hc_task.id()) {
                                         hc_task.post_all(vec![HostEvent::ChannelRemoved { conn, channel: cremove.channel_id as i32 }]);
                                     }
-                                    if let Some(msg) = ch_event_msg {
-                                        let timestamp = SystemTime::now()
-                                            .duration_since(UNIX_EPOCH)
-                                            .unwrap_or_default()
-                                            .as_millis() as u64;
-                                        let chat = ChatMessage {
-                                            sender_session: 0,
-                                            sender_name: "System".to_string(),
-                                            channel_id: None,
-                                            recipient_session: None,
-                                            html_body: msg,
-                                            timestamp,
-                                        };
-                                        handler_arc.on_chat_message(chat);
+                                    if let Some(event) = ch_event {
+                                        handler_arc.on_server_event(event);
                                     }
                                     if let Some(channels) = channels {
                                         handler_arc.on_channels_updated(channels);
@@ -868,126 +913,34 @@ impl MumbleClient {
                                 }
                             }
                             TYPE_USER_STATE => {
-                                if let Ok(ustate) = proto::UserState::decode(&packet.payload[..]) {
+                                if let Some(ustate) = proto::UserState::decode(&packet.payload[..]).ok().filter(|u| u.session.is_some()) {
                                     // Comment and avatar blobs are not requested here: like Mumble, only
                                     // when shown (`MumbleClient::user_comment` / `user_texture`).
-                                    let (user_event_msg, users, host_events, blobs_arrived) = {
+                                    let (user_events, users, host_events, blobs_arrived) = {
                                         let mut state = state_arc.write().unwrap();
-                                        let my_session = state.my_session;
                                         let session = ustate.session.unwrap_or(0);
                                         // Copy for the diff (comment and avatar content live in the blob cache).
                                         // The blob changes are filled in after the update.
                                         let prev = state.users.get(&session).map(|u| (u.clone(), (false, false)));
-                                        let prev_user = prev.as_ref().map(|(u, _)| u);
                                         let prev_blobs = if crate::plugin_host::has_plugins() {
                                             state.user_blobs.get(&session).cloned().unwrap_or_default()
                                         } else {
                                             Default::default()
                                         };
                                         let is_synced = state.is_synced;
-                                        let target_name = prev_user.map(|u| u.name.clone())
-                                            .or_else(|| ustate.name.clone())
-                                            .unwrap_or_else(|| format!("User #{}", session));
-                                        let actor_name = ustate.actor.and_then(|a| state.users.get(&a).map(|u| u.name.clone()));
-
-                                        let mut msg: Option<String> = None;
-
-                                        if is_synced {
-                                            if let Some(prev) = prev_user {
-                                                // Check admin action
-                                                if let Some(actor) = &actor_name {
-                                                    if ustate.actor != Some(session) {
-                                                        if let Some(cid) = ustate.channel_id {
-                                                            if cid != prev.channel_id {
-                                                                let ch_name = state.channels.get(&cid).map(|c| c.name.clone()).unwrap_or_else(|| format!("Channel #{}", cid));
-                                                                 if Some(session) == my_session {
-                                                                    msg = Some(format!("You were moved to {} by {}.", ch_name, actor));
-                                                                } else if ustate.actor == my_session {
-                                                                    msg = Some(format!("You moved {} to {}.", target_name, ch_name));
-                                                                } else {
-                                                                    msg = Some(format!("{} moved {} to {}.", actor, target_name, ch_name));
-                                                                }
-                                                            }
-                                                        }
-                                                        if let Some(mute) = ustate.mute {
-                                                            if mute != prev.is_muted {
-                                                                if Some(session) == my_session {
-                                                                    msg = Some(format!("You were {} by {}.", if mute { "muted" } else { "unmuted" }, actor));
-                                                                } else if ustate.actor == my_session {
-                                                                    msg = Some(format!("You {} {}.", if mute { "muted" } else { "unmuted" }, target_name));
-                                                                } else {
-                                                                    msg = Some(format!("{} was {} by {}.", target_name, if mute { "muted" } else { "unmuted" }, actor));
-                                                                }
-                                                            }
-                                                        }
-                                                        if let Some(deaf) = ustate.deaf {
-                                                            if deaf != prev.is_deafened {
-                                                                if Some(session) == my_session {
-                                                                    msg = Some(format!("You were {} by {}.", if deaf { "deafened" } else { "undeafened" }, actor));
-                                                                } else if ustate.actor == my_session {
-                                                                    msg = Some(format!("You {} {}.", if deaf { "deafened" } else { "undeafened" }, target_name));
-                                                                } else {
-                                                                    msg = Some(format!("{} was {} by {}.", target_name, if deaf { "deafened" } else { "undeafened" }, actor));
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                // Registration
-                                                if msg.is_none() && prev.user_id.is_none() && ustate.user_id.is_some() {
-                                                    if Some(session) == my_session {
-                                                        msg = Some("You registered on the server.".to_string());
-                                                    } else {
-                                                        msg = Some(format!("{} registered on the server.", target_name));
-                                                    }
-                                                }
-
-                                                // Recording
-                                                if msg.is_none() {
-                                                    if let Some(rec) = ustate.recording {
-                                                        if rec != prev.is_recording {
-                                                            if Some(session) == my_session {
-                                                                msg = Some(if rec { "Recording started.".to_string() } else { "Recording stopped.".to_string() });
-                                                            } else {
-                                                                msg = Some(format!("{} is {} recording.", target_name, if rec { "now" } else { "no longer" }));
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                // Priority Speaker
-                                                if msg.is_none() {
-                                                    if let Some(prio) = ustate.priority_speaker {
-                                                        if prio != prev.is_priority_speaker && prio {
-                                                            if Some(session) == my_session {
-                                                                msg = Some("You are now priority speaker.".to_string());
-                                                            } else {
-                                                                msg = Some(format!("{} is now priority speaker.", target_name));
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                            } else if !target_name.is_empty() {
-                                                // New user connected
-                                                if Some(session) != my_session {
-                                                    msg = Some(format!("{} connected.", target_name));
-                                                }
-                                            }
-                                        }
-
-                                        let blobs = state.update_user(ustate);
+                                        let blobs = state.update_user(ustate.clone());
                                         // Comment/avatar: only a new or removed one counts, not the
                                         // content of a known one arriving after `RequestBlob`.
-                                        if msg.is_none() && is_synced && prev.is_some() {
-                                            let mine = Some(session) == my_session;
-                                            if blobs.comment.changed {
-                                                msg = Some(if mine { "You changed comment.".to_string() } else { format!("{} changed comment.", target_name) });
-                                            } else if blobs.texture.changed {
-                                                msg = Some(if mine { "You changed avatar.".to_string() } else { format!("{} changed avatar.", target_name) });
-                                            }
-                                        }
+                                        let events = if is_synced {
+                                            events::user_state_server_events(
+                                                &state,
+                                                prev.as_ref().map(|(u, _)| u),
+                                                &ustate,
+                                                (blobs.comment.changed, blobs.texture.changed),
+                                            )
+                                        } else {
+                                            Vec::new()
+                                        };
                                         let prev = prev.map(|(u, _)| (u, (blobs.comment.changed, blobs.texture.changed)));
                                         // Skip the full list when nothing in it changed (e.g. a blob
                                         // reply, which only fills the content cache).
@@ -1005,28 +958,17 @@ impl MumbleClient {
                                         };
                                         let users = (is_synced && user_changed).then(|| state.users_list());
                                         let arrived = (is_synced && blobs.comment.content_changed, is_synced && blobs.texture.content_changed);
-                                        (msg, users, host_events, (session, arrived))
+                                        (events, users, host_events, (session, arrived))
                                     };
                                     hc_task.refresh_if_synced();
                                     hc_task.post_all(host_events);
-                                    if let Some(msg) = user_event_msg {
-                                        let timestamp = SystemTime::now()
-                                            .duration_since(UNIX_EPOCH)
-                                            .unwrap_or_default()
-                                            .as_millis() as u64;
-                                        let chat = ChatMessage {
-                                            sender_session: 0,
-                                            sender_name: "System".to_string(),
-                                            channel_id: None,
-                                            recipient_session: None,
-                                            html_body: msg,
-                                            timestamp,
-                                        };
-                                        handler_arc.on_chat_message(chat);
-                                    }
                                     // Before ServerSync the whole list is sent once, at sync.
                                     if let Some(users) = users {
                                         handler_arc.on_users_updated(users);
+                                    }
+                                    // After the list, so the UI knows who is meant.
+                                    for event in user_events {
+                                        handler_arc.on_server_event(event);
                                     }
                                     let (session, (comment_arrived, texture_arrived)) = blobs_arrived;
                                     if comment_arrived {
@@ -1039,92 +981,25 @@ impl MumbleClient {
                             }
                             TYPE_USER_REMOVE => {
                                 if let Ok(uremove) = proto::UserRemove::decode(&packet.payload[..]) {
-                                    { let mut state = state_arc.write().unwrap();
-                                      if state.my_session == Some(uremove.session) {
-                                        state.reconnect_allowed = false;
-                                        state.disconnect_reason = format!("{}: {}", if uremove.ban.unwrap_or(false) { "Banned" } else { "Kicked" }, uremove.reason.clone().unwrap_or_default());
-                                      }
-                                    }
-                                    let (removed_user_name, is_self, is_actor_self) = {
-                                        let state = state_arc.read().unwrap();
-                                        let name = state.users.get(&uremove.session).map(|u| u.name.clone()).unwrap_or_else(|| "User".to_string());
-                                        let is_me = state.my_session == Some(uremove.session);
-                                        let is_actor_me = uremove.actor.is_some() && state.my_session == uremove.actor;
-                                        (name, is_me, is_actor_me)
-                                    };
-                                    let actor_name = if let Some(actor_sess) = uremove.actor {
-                                        let state = state_arc.read().unwrap();
-                                        state.users.get(&actor_sess).map(|u| u.name.clone())
-                                    } else {
-                                        None
-                                    };
-                                    let reason_text = uremove.reason.as_deref().unwrap_or("").trim();
-                                    let reason_suffix = if !reason_text.is_empty() {
-                                        format!(": {}", reason_text)
-                                    } else {
-                                        ".".to_string()
-                                    };
-
-                                    let is_ban = uremove.ban.unwrap_or(false);
-                                    let remove_msg = if is_ban {
-                                        if is_self {
-                                            if let Some(actor) = actor_name {
-                                                format!("You were banned by {}{}", actor, reason_suffix)
-                                            } else {
-                                                format!("You were banned from the server{}", reason_suffix)
-                                            }
-                                        } else if is_actor_self {
-                                            format!("You banned {}{}", removed_user_name, reason_suffix)
-                                        } else {
-                                            if let Some(actor) = actor_name {
-                                                format!("{} was banned by {}{}", removed_user_name, actor, reason_suffix)
-                                            } else {
-                                                format!("{} was banned from the server{}", removed_user_name, reason_suffix)
-                                            }
-                                        }
-                                    } else if let Some(actor) = actor_name {
-                                        if uremove.actor != Some(uremove.session) {
-                                            if is_self {
-                                                format!("You were kicked by {}{}", actor, reason_suffix)
-                                            } else if is_actor_self {
-                                                format!("You kicked {}{}", removed_user_name, reason_suffix)
-                                            } else {
-                                                format!("{} was kicked by {}{}", removed_user_name, actor, reason_suffix)
-                                            }
-                                        } else {
-                                            if is_self {
-                                                "You disconnected.".to_string()
-                                            } else {
-                                                format!("{} disconnected.", removed_user_name)
-                                            }
-                                        }
-                                    } else {
-                                        if is_self {
-                                            "You disconnected.".to_string()
-                                        } else {
-                                            format!("{} disconnected.", removed_user_name)
-                                        }
-                                    };
-
-                                    let timestamp = SystemTime::now()
-                                        .duration_since(UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64;
-                                    let chat = ChatMessage {
-                                        sender_session: 0,
-                                        sender_name: "System".to_string(),
-                                        channel_id: None,
-                                        recipient_session: None,
-                                        html_body: remove_msg,
-                                        timestamp,
-                                    };
-                                    handler_arc.on_chat_message(chat);
-
-                                    let (users, removed) = {
+                                    let (event, users, removed) = {
                                         let mut state = state_arc.write().unwrap();
+                                        let is_me = state.my_session == Some(uremove.session);
+                                        let known = state.users.contains_key(&uremove.session);
+                                        let event = (known || is_me).then(|| events::user_remove_server_event(&state, &uremove));
+                                        if is_me {
+                                            state.reconnect_allowed = false;
+                                            state.disconnect_reason = uremove.reason.clone().unwrap_or_default();
+                                        }
                                         let removed = state.remove_user(uremove.session).is_some();
-                                        (state.is_synced.then(|| state.users_list()), removed)
+                                        (event, state.is_synced.then(|| state.users_list()), removed)
                                     };
+                                    if let Ok(mut mixer) = mixer_arc.lock() {
+                                        // Its session number may be given to somebody else.
+                                        mixer.remove_user(uremove.session);
+                                    }
+                                    if let Some(event) = event {
+                                        handler_arc.on_server_event(event);
+                                    }
                                     hc_task.refresh_if_synced();
                                     if let (true, Some(conn)) = (removed, hc_task.id()) {
                                         hc_task.post_all(vec![HostEvent::UserRemoved { conn, user: uremove.session }]);
@@ -1155,29 +1030,11 @@ impl MumbleClient {
                                             outgoing: false,
                                         }]);
                                     }
-                                    let sender_session = tmsg.actor.unwrap_or(0);
-                                    let sender_name = {
+                                    let sender = tmsg.actor.and_then(|actor| {
                                         let state = state_arc.read().unwrap();
-                                        state.users.get(&sender_session)
-                                            .map(|u| u.name.clone())
-                                            .unwrap_or_else(|| "Server".to_string())
-                                    };
-                                    let channel_id = tmsg.channel_id.first().copied();
-                                    let recipient_session = tmsg.session.first().copied();
-                                    let timestamp = SystemTime::now()
-                                        .duration_since(UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64;
-
-                                    let chat = ChatMessage {
-                                        sender_session,
-                                        sender_name,
-                                        channel_id,
-                                        recipient_session,
-                                        html_body: tmsg.message,
-                                        timestamp,
-                                    };
-                                    handler_arc.on_chat_message(chat);
+                                        state.users.get(&actor).map(|u| (actor, u.name.clone()))
+                                    });
+                                    handler_arc.on_chat_message(chat_message(tmsg, sender));
                                 }
                             }
                             TYPE_VERSION => {
@@ -1185,9 +1042,11 @@ impl MumbleClient {
                                     let supports_modern = ver.version_v2.map(|v| v >= (1u64<<48 | 5u64<<32))
                                         .unwrap_or_else(|| ver.version_v1.is_some_and(|v| v >= 0x10500));
                                     modern_voice.store(supports_modern, Ordering::Relaxed);
+                                    mixer_arc.lock().unwrap().set_modern_framing(supports_modern);
                                     let info = {
                                         let mut state = state_arc.write().unwrap();
                                         state.server_version_num = crate::state::version_triple(ver.version_v1, ver.version_v2);
+                                        state.server_info.selective_bans = state.server_version_num.is_some_and(|v| v >= SELECTIVE_BANS_SINCE);
                                         if let Some(rel) = ver.release {
                                             state.server_info.server_version = rel;
                                         } else if let Some(v1) = ver.version_v1 {
@@ -1207,6 +1066,7 @@ impl MumbleClient {
                             }
                             TYPE_SERVER_CONFIG => {
                                 if let Ok(cfg) = proto::ServerConfig::decode(&packet.payload[..]) {
+                                    let mut stop_recording_for = None;
                                     let (info, new_welcome) = {
                                         let mut state = state_arc.write().unwrap();
                                         if let Some(max_band) = cfg.max_bandwidth {
@@ -1214,9 +1074,9 @@ impl MumbleClient {
                                             state.max_bandwidth_bps = max_band;
                                             mixer_arc.lock().unwrap().set_server_bandwidth(max_band);
                                         }
-                                        if let Some(len) = cfg.message_length { state.max_message_length = len; }
-                                        if let Some(len) = cfg.image_message_length { state.max_image_length = len; }
-                                        if let Some(html) = cfg.allow_html { state.allow_html = Some(html); }
+                                        if let Some(len) = cfg.message_length { state.max_message_length = len; state.server_info.max_message_length = len; }
+                                        if let Some(len) = cfg.image_message_length { state.max_image_length = len; state.server_info.max_image_message_length = len; }
+                                        if let Some(html) = cfg.allow_html { state.allow_html = Some(html); state.server_info.allow_html = Some(html); }
                                         let new_welcome = if let Some(ref welcome) = cfg.welcome_text {
                                             let trimmed = welcome.trim();
                                             if !trimmed.is_empty() && trimmed != state.server_info.welcome_text.trim() {
@@ -1234,12 +1094,7 @@ impl MumbleClient {
                                         if let Some(allowed) = cfg.recording_allowed {
                                             state.server_info.recording_allowed = allowed;
                                             if !allowed {
-                                                // Policy changed to "forbidden": stop any recording in progress.
-                                                audio_port_arc.stop_recording();
-                                                if let Some(me) = state.my_session {
-                                                    let off = proto::UserState { session: Some(me), recording: Some(false), ..Default::default() };
-                                                    let _ = cmd_tx.try_send(OutgoingCommand::Proto(TYPE_USER_STATE, off.encode_to_vec()));
-                                                }
+                                                stop_recording_for = Some(state.my_session);
                                             }
                                         }
                                         (state.server_info.clone(), new_welcome)
@@ -1247,26 +1102,26 @@ impl MumbleClient {
                                     hc_task.refresh();
                                     handler_arc.on_server_connection_info_updated(info);
 
+                                    if let Some(me) = stop_recording_for {
+                                        // Policy says "forbidden": stop any recording in progress.
+                                        // Completing the file may take a moment.
+                                        let port = Arc::clone(&audio_port_arc);
+                                        runner_arc.spawn(async move {
+                                            let _ = tokio::task::spawn_blocking(move || port.stop_recording()).await;
+                                        });
+                                        if let Some(me) = me {
+                                            let off = proto::UserState { session: Some(me), recording: Some(false), ..Default::default() };
+                                            let _ = cmd_tx.try_send(OutgoingCommand::Proto(TYPE_USER_STATE, off.encode_to_vec()));
+                                        }
+                                    }
                                     if let Some(welcome) = new_welcome {
-                                        let timestamp = SystemTime::now()
-                                            .duration_since(UNIX_EPOCH)
-                                            .unwrap_or_default()
-                                            .as_millis() as u64;
-                                        let chat = ChatMessage {
-                                            sender_session: 0,
-                                            sender_name: "Server".to_string(),
-                                            channel_id: None,
-                                            recipient_session: None,
-                                            html_body: welcome,
-                                            timestamp,
-                                        };
-                                        handler_arc.on_chat_message(chat);
+                                        handler_arc.on_chat_message(server_text(welcome));
                                     }
                                 }
                             }
                             TYPE_PING => {
                                 if let Ok(ping) = proto::Ping::decode(&packet.payload[..]) {
-                                    let using_udp = !force_tcp.load(Ordering::Relaxed) && last_udp_ping_arc.read().unwrap().elapsed() < Duration::from_secs(15);
+                                    let using_udp = !force_tcp.load(Ordering::Relaxed) && last_udp_ping_arc.read().unwrap().elapsed() < UDP_SILENCE_LIMIT;
                                     // Our own TCP round-trip (monotonic). The server's echo of our timestamp is the
                                     // only source; never fall back to numbers describing a different measurement.
                                     let tcp_sample = ping.timestamp.and_then(|sent| {
@@ -1334,7 +1189,7 @@ impl MumbleClient {
                                                         old.abort();
                                                     }
 
-                                                    // UDP Ping heartbeat task (sends UDP Ping every 5s)
+                                                    // UDP Ping heartbeat task
                                                     let udp_ping_sock = Arc::clone(&udp_shared);
                                                     let crypt_ping = Arc::clone(&crypt_arc);
                                                     let udp_sent_ping = Arc::clone(&udp_sent_arc);
@@ -1342,13 +1197,18 @@ impl MumbleClient {
                                                     let modern_ping = modern_voice.load(Ordering::Relaxed);
                                                     let force_tcp_ping = Arc::clone(&force_tcp);
                                                     let udp_ping_clock = clock;
+                                                    let last_reply_ping = Arc::clone(&last_udp_ping_arc);
 
                                                     udp_tasks.push(runner_arc.spawn(async move {
-                                                        let mut interval = tokio::time::interval(Duration::from_secs(5));
+                                                        let mut interval = tokio::time::interval(Duration::from_secs(1));
+                                                        let mut last_sent: Option<Instant> = None;
                                                         loop {
                                                             tokio::select! {
                                                                 _ = interval.tick() => {
                                                                     if force_tcp_ping.load(Ordering::Relaxed) { continue; }
+                                                                    let last_reply = *last_reply_ping.read().unwrap();
+                                                                    if !udp_ping_due(last_sent, last_reply, Instant::now()) { continue; }
+                                                                    last_sent = Some(Instant::now());
                                                                     let ts = udp_ping_clock.elapsed().as_micros() as u64;
                                                                     let ping_bytes = encode_udp_ping_versioned(ts, modern_ping);
                                                                     let mut encrypted = vec![0u8; ping_bytes.len() + 4];
@@ -1399,7 +1259,11 @@ impl MumbleClient {
                                                                 recv_res = udp_recv_sock.recv(&mut buf) => {
                                                                     let n = match recv_res {
                                                                         Ok(n) => n,
-                                                                        Err(_) => break,
+                                                                        // "Port unreachable" or a network change; it can pass.
+                                                                        Err(_) => {
+                                                                            tokio::time::sleep(Duration::from_millis(200)).await;
+                                                                            continue;
+                                                                        }
                                                                     };
                                                                     if udp_gen.load(Ordering::SeqCst) != my_gen { break; }
                                                                     let decrypted = {
@@ -1442,26 +1306,7 @@ impl MumbleClient {
                                                                         } else if packet_data[0] == 0 || packet_type == 4 {
                                                                             // Opus Voice packet over UDP
                                                                             if let Ok(voice_pkt) = decode_server_voice(packet_data) {
-                                                                                let (volume, priority) = { let state = state_recv.read().unwrap(); (state.user_volumes.get(&voice_pkt.session_id).copied().unwrap_or(1.0), state.users.get(&voice_pkt.session_id).is_some_and(|u| u.is_priority_speaker)) };
-                                                                                let self_priority_talking = self_priority_recv.load(Ordering::Relaxed);
-                                                                                let talking_change = {
-                                                                                    if let Ok(mut mixer) = mixer_recv.lock() {
-                                                                                        mixer.process_incoming_voice(voice_pkt, volume, priority, self_priority_talking)
-                                                                                    } else {
-                                                                                        None
-                                                                                    }
-                                                                                };
-                                                                                // After the mixer lock is released (see `voice_arrived`).
-                                                                                port_recv.voice_arrived();
-                                                                                if let Some((sess, talking, talking_state)) = talking_change {
-                                                                                    if talking {
-                                                                                        // The ticker detects the stop.
-                                                                                        hc_udp.wake_ticker();
-                                                                                    }
-                                                                                    state_recv.write().unwrap().set_user_talking(sess, talking, talking_state);
-                                                                                    hc_udp.talking_changed(sess, talking_state);
-                                                                                    handler_recv.on_user_talking_changed(sess, talking, talking_state);
-                                                                                }
+                                                                                receive_voice(voice_pkt, &state_recv, &mixer_recv, &port_recv, &hc_udp, handler_recv.as_ref(), self_priority_recv.load(Ordering::Relaxed));
                                                                             }
                                                                         }
                                                                     }
@@ -1482,130 +1327,20 @@ impl MumbleClient {
                             TYPE_UDP_TUNNEL => {
                                 // Raw voice packet tunneled through TCP
                                 if let Ok(voice_pkt) = decode_server_voice(&packet.payload) {
-                                    let (volume, priority) = { let state = state_arc.read().unwrap(); (state.user_volumes.get(&voice_pkt.session_id).copied().unwrap_or(1.0), state.users.get(&voice_pkt.session_id).is_some_and(|u| u.is_priority_speaker)) };
-                                    let self_priority_talking = self_priority_for_tcp.load(Ordering::Relaxed);
-                                    let talking_change = {
-                                        if let Ok(mut mixer) = mixer_arc.lock() {
-                                            mixer.process_incoming_voice(voice_pkt, volume, priority, self_priority_talking)
-                                        } else {
-                                            None
-                                        }
-                                    };
-                                    // After the mixer lock is released (see `voice_arrived`).
-                                    audio_port_arc.voice_arrived();
-                                    if let Some((sess, talking, talking_state)) = talking_change {
-                                        if talking {
-                                            // The ticker detects the stop.
-                                            hc_task.wake_ticker();
-                                        }
-                                        state_arc.write().unwrap().set_user_talking(sess, talking, talking_state);
-                                        hc_task.talking_changed(sess, talking_state);
-                                        handler_arc.on_user_talking_changed(sess, talking, talking_state);
-                                    }
+                                    receive_voice(voice_pkt, &state_arc, &mixer_arc, &audio_port_arc, &hc_task, handler_arc.as_ref(), self_priority_for_tcp.load(Ordering::Relaxed));
                                 }
                             }
                             TYPE_PERMISSION_DENIED => {
                                 if let Ok(denied) = proto::PermissionDenied::decode(&packet.payload[..]) {
                                     hc_task.on_permission_denied(&denied);
-                                    let (ch_name, target_user_name, is_self) = {
-                                        let state = state_arc.read().unwrap();
-                                        let ch = denied.channel_id.and_then(|cid| state.channels.get(&cid).map(|c| c.name.clone()))
-                                            .unwrap_or_else(|| {
-                                                if let Some(cid) = denied.channel_id {
-                                                    format!("Channel #{}", cid)
-                                                } else {
-                                                    "Root".to_string()
-                                                }
-                                            });
-                                        let is_me = denied.session.is_none() || denied.session == state.my_session;
-                                        let user = denied.session.and_then(|s| state.users.get(&s).map(|u| u.name.clone()))
-                                            .unwrap_or_else(|| "User".to_string());
-                                        (ch, user, is_me)
-                                    };
-
-                                    let perm_name = match denied.permission.unwrap_or(0) {
-                                        0x1 => "Write",
-                                        0x2 => "Traverse",
-                                        0x4 => "Enter",
-                                        0x8 => "Speak",
-                                        0x10 => "Mute/Deafen",
-                                        0x20 => "Move",
-                                        0x40 => "Make channel",
-                                        0x80 => "Link channel",
-                                        0x100 => "Whisper",
-                                        0x200 => "Text message",
-                                        0x400 => "Temporary channel",
-                                        0x800 => "Listen",
-                                        _ => "requested",
-                                    };
-
-                                    let is_enter_perm = denied.permission == Some(0x4) || (denied.permission.unwrap_or(0) & 0x4 != 0);
-
-                                    let msg = match denied.r#type {
-                                        Some(1) | None if denied.permission.is_some() || denied.r#type == Some(1) => {
-                                            if is_enter_perm {
-                                                format!("Unable to Enter into {} - Adding the respective access (password) token might grant you access.", ch_name)
-                                            } else if is_self {
-                                                format!("You were denied {} privileges in {}.", perm_name, ch_name)
-                                            } else {
-                                                format!("{} was denied {} privileges in {}.", target_user_name, perm_name, ch_name)
-                                            }
-                                        }
-                                        Some(2) => "Cannot modify SuperUser.".to_string(),
-                                        Some(3) => "According to the server's configuration, the channel name is considered invalid.".to_string(),
-                                        Some(4) => "Text message too long.".to_string(),
-                                        Some(5) => "The flux capacitor was spelled wrong.".to_string(),
-                                        Some(6) => "Operation not permitted in temporary channel.".to_string(),
-                                        Some(7) => "Operation requires certificate.".to_string(),
-                                        Some(8) => {
-                                            if let Some(ref bad_name) = denied.name {
-                                                format!("According to the server's configuration, the name '{}' is considered invalid.", bad_name)
-                                            } else {
-                                                "According to the server's configuration, the name is considered invalid.".to_string()
-                                            }
-                                        }
-                                        Some(9) => "Channel is full.".to_string(),
-                                        Some(10) => "Channel nesting limit reached.".to_string(),
-                                        Some(11) => "Maximum channel count reached.".to_string(),
-                                        Some(12) => "Amount of listener objects for this channel has been reached.".to_string(),
-                                        Some(13) => "Amount of listener proxies for the user has been reached.".to_string(),
-                                        _ => {
-                                            if let Some(ref r) = denied.reason {
-                                                r.clone()
-                                            } else if is_enter_perm {
-                                                format!("Unable to Enter into {} - Adding the respective access (password) token might grant you access.", ch_name)
-                                            } else {
-                                                "Permission denied.".to_string()
-                                            }
-                                        }
-                                    };
-
-                                    let formatted_msg = if msg.starts_with("Unable to") || msg.starts_with("You were denied") || msg.contains("was denied") || msg.starts_with("Denied:") {
-                                        msg
-                                    } else if let Some(ref r) = denied.reason {
-                                        if !r.is_empty() && r != &msg {
-                                            format!("Denied: {} ({})", msg, r)
-                                        } else {
-                                            format!("Denied: {}", msg)
-                                        }
-                                    } else {
-                                        format!("Denied: {}", msg)
-                                    };
-
-                                    eprintln!("PermissionDenied from server: {}", formatted_msg);
-                                    let timestamp = SystemTime::now()
-                                        .duration_since(UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64;
-                                    let chat = ChatMessage {
-                                        sender_session: 0,
-                                        sender_name: "System".to_string(),
-                                        channel_id: None,
-                                        recipient_session: None,
-                                        html_body: formatted_msg,
-                                        timestamp,
-                                    };
-                                    handler_arc.on_chat_message(chat);
+                                    let denial = events::denial(&state_arc.read().unwrap(), &denied);
+                                    let is_enter_perm = denial.kind == crate::DenialKind::Permission
+                                        && denied.permission.unwrap_or(0) & 0x4 != 0
+                                        && (denied.session.is_none() || denial.user.as_ref().is_some_and(|u| u.is_self));
+                                    handler_arc.on_server_event(ServerEvent {
+                                        denial: Some(denial),
+                                        ..ServerEvent::new(ServerEventKind::PermissionDenied)
+                                    });
                                     let users = state_arc.read().unwrap().users_list();
                                     handler_arc.on_users_updated(users);
 
@@ -1629,7 +1364,7 @@ impl MumbleClient {
                             }
                             TYPE_ACL => {
                                 if let Ok(acl) = proto::Acl::decode(&packet.payload[..]) {
-                                    handler_arc.on_channel_acl_received(crate::ChannelAcl {
+                                    let acl = crate::ChannelAcl {
                                         channel_id: acl.channel_id, inherit_acls: acl.inherit_acls.unwrap_or(true),
                                         groups: acl.groups.into_iter().map(|g| crate::ChannelAclGroup {
                                             name: g.name, inherited: g.inherited.unwrap_or(true),
@@ -1641,7 +1376,9 @@ impl MumbleClient {
                                             inherited: a.inherited.unwrap_or(true), user_id: a.user_id, group: a.group,
                                             grant: a.grant.unwrap_or(0), deny: a.deny.unwrap_or(0),
                                         }).collect(),
-                                    });
+                                    };
+                                    state_arc.write().unwrap().last_acl = Some(acl.clone());
+                                    handler_arc.on_channel_acl_received(acl);
                                 }
                             }
                             TYPE_PERMISSION_QUERY => {
@@ -1714,21 +1451,16 @@ impl MumbleClient {
                                     } else {
                                         reason_str
                                     };
-                                    { let mut state = state_arc.write().unwrap(); state.disconnect_reason = full_reason.clone(); state.reconnect_allowed = matches!(reject.r#type, Some(6) | Some(9)); }
-                                    eprintln!("Mumble connection rejected: {}", full_reason);
-                                    let timestamp = SystemTime::now()
-                                        .duration_since(UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64;
-                                    let chat = ChatMessage {
-                                        sender_session: 0,
-                                        sender_name: "System".to_string(),
-                                        channel_id: None,
-                                        recipient_session: None,
-                                        html_body: format!("Connection rejected: {}", full_reason),
-                                        timestamp,
-                                    };
-                                    handler_arc.on_chat_message(chat);
+                                    {
+                                        let mut state = state_arc.write().unwrap();
+                                        state.disconnect_reason = full_reason.clone();
+                                        state.reconnect_allowed = matches!(reject.r#type, Some(6) | Some(9));
+                                        state.reject_type = reject.r#type.and_then(|t| u32::try_from(t).ok());
+                                    }
+                                    handler_arc.on_server_event(ServerEvent::with_text(
+                                        ServerEventKind::ConnectionRejected,
+                                        Some(full_reason.clone()),
+                                    ));
                                     handler_arc.on_connection_error(ConnectionErrorKind::Rejected, full_reason.clone());
                                     ended_failed = true;
                                     break;
@@ -1755,142 +1487,26 @@ impl MumbleClient {
                             }
                             TYPE_BAN_LIST => {
                                 if let Ok(bl) = proto::BanList::decode(&packet.payload[..]) {
-                                    let bans: Vec<BanEntryInfo> = bl
-                                        .bans
-                                        .into_iter()
-                                        .map(|b| {
-                                            let ip_str = decode_ban_ip(&b.address);
-                                            let effective_mask = if b.mask >= 96
-                                                && b.address.len() == 16
-                                                && is_ipv4_mapped(&b.address)
-                                            {
-                                                b.mask - 96
-                                            } else {
-                                                b.mask
-                                            };
-                                            BanEntryInfo {
-                                                ip: ip_str,
-                                                mask: effective_mask,
-                                                name: b.name.unwrap_or_default(),
-                                                hash: b.hash.unwrap_or_default(),
-                                                reason: b.reason.unwrap_or_default(),
-                                                start: b.start.unwrap_or_default(),
-                                                duration: b.duration.unwrap_or(0),
-                                            }
-                                        })
-                                        .collect();
+                                    let bans: Vec<BanEntryInfo> = bl.bans.into_iter().map(crate::bans::decode).collect();
                                     {
                                         let mut state = state_arc.write().unwrap();
                                         state.ban_list = bans.clone();
                                     }
+                                    hc_task.on_ban_list(&bans);
                                     handler_arc.on_ban_list_updated(bans);
                                 }
                             }
                             TYPE_USER_STATS => {
                                 if let Ok(us) = proto::UserStats::decode(&packet.payload[..]) {
                                     let session_id = us.session.unwrap_or(0);
-                                    let user_name = state_arc
-                                        .read()
-                                        .unwrap()
-                                        .users
-                                        .get(&session_id)
-                                        .map(|u| u.name.clone())
-                                        .unwrap_or_else(|| format!("User #{}", session_id));
-
-                                    let prev = {
-                                        let state = state_arc.read().unwrap();
-                                        state.user_stats.get(&session_id).cloned()
-                                    };
-
-                                    let (ver_v, ver_rel, ver_os, ver_os_v) = if let Some(v) = us.version {
-                                        let v_int = v.version_v1.unwrap_or(0);
-                                        let v_str = if v_int > 0 {
-                                            format!("{}.{}.{}", (v_int >> 16) & 0xff, (v_int >> 8) & 0xff, v_int & 0xff)
-                                        } else if let Some(v2) = v.version_v2 {
-                                            format!("{}.{}.{}", (v2 >> 48) & 0xffff, (v2 >> 32) & 0xffff, (v2 >> 16) & 0xffff)
-                                        } else {
-                                            String::new()
-                                        };
-                                        (v_str, v.release.unwrap_or_default(), v.os.unwrap_or_default(), v.os_version.unwrap_or_default())
-                                    } else if let Some(ref p) = prev {
-                                        (p.version_v.clone(), p.version_release.clone(), p.version_os.clone(), p.version_os_version.clone())
-                                    } else {
-                                        (String::new(), String::new(), String::new(), String::new())
-                                    };
-
-                                    let ip_address = if let Some(addr) = us.address.as_deref().map(decode_ban_ip) {
-                                        if !addr.is_empty() { addr } else { prev.as_ref().map(|p| p.ip_address.clone()).unwrap_or_default() }
-                                    } else {
-                                        prev.as_ref().map(|p| p.ip_address.clone()).unwrap_or_default()
-                                    };
-
-                                    let cert_der = if !us.certificates.is_empty() {
-                                        us.certificates.first().cloned()
-                                    } else {
-                                        prev.as_ref().and_then(|p| p.certificate_der.clone())
-                                    };
-
-                                    let cert_name = if cert_der.is_some() {
-                                        "Swimble User".to_string()
-                                    } else if let Some(ref p) = prev {
-                                        p.certificate_name.clone()
-                                    } else {
-                                        "None".to_string()
-                                    };
-
-                                    let cert_details = if let Some(ref der) = cert_der {
-                                        format!("Certificate ({} bytes DER)", der.len())
-                                    } else if let Some(ref p) = prev {
-                                        p.certificate_details.clone()
-                                    } else {
-                                        "No certificate".to_string()
-                                    };
-
-                                    let from_client = us.from_client.map(|s| PacketStats {
-                                        good: s.good.unwrap_or(0),
-                                        late: s.late.unwrap_or(0),
-                                        lost: s.lost.unwrap_or(0),
-                                        resync: s.resync.unwrap_or(0),
-                                    }).unwrap_or_else(|| prev.as_ref().map(|p| p.from_client.clone()).unwrap_or_default());
-
-                                    let from_server = us.from_server.map(|s| PacketStats {
-                                        good: s.good.unwrap_or(0),
-                                        late: s.late.unwrap_or(0),
-                                        lost: s.lost.unwrap_or(0),
-                                        resync: s.resync.unwrap_or(0),
-                                    }).unwrap_or_else(|| prev.as_ref().map(|p| p.from_server.clone()).unwrap_or_default());
-
-                                    let stats_info = UserStatsInfo {
-                                        session_id,
-                                        user_name,
-                                        version_v: ver_v,
-                                        version_os: ver_os,
-                                        version_os_version: ver_os_v,
-                                        version_release: ver_rel,
-                                        ip_address,
-                                        certificate_name: cert_name,
-                                        certificate_details: cert_details,
-                                        certificate_der: cert_der,
-                                        strong_certificate: us.strong_certificate.unwrap_or_else(|| prev.as_ref().map(|p| p.strong_certificate).unwrap_or(false)),
-                                        opus_supported: us.opus.unwrap_or_else(|| prev.as_ref().map(|p| p.opus_supported).unwrap_or(true)),
-                                        tcp_ping_avg: us.tcp_ping_avg.unwrap_or_else(|| prev.as_ref().map(|p| p.tcp_ping_avg).unwrap_or(0.0)),
-                                        tcp_ping_var: us.tcp_ping_var.unwrap_or_else(|| prev.as_ref().map(|p| p.tcp_ping_var).unwrap_or(0.0)),
-                                        udp_ping_avg: us.udp_ping_avg.unwrap_or_else(|| prev.as_ref().map(|p| p.udp_ping_avg).unwrap_or(0.0)),
-                                        udp_ping_var: us.udp_ping_var.unwrap_or_else(|| prev.as_ref().map(|p| p.udp_ping_var).unwrap_or(0.0)),
-                                        tcp_packets: us.tcp_packets.unwrap_or_else(|| prev.as_ref().map(|p| p.tcp_packets).unwrap_or(0)),
-                                        udp_packets: us.udp_packets.unwrap_or_else(|| prev.as_ref().map(|p| p.udp_packets).unwrap_or(0)),
-                                        from_client,
-                                        from_server,
-                                        bandwidth: us.bandwidth.unwrap_or_else(|| prev.as_ref().map(|p| p.bandwidth).unwrap_or(0)),
-                                        onlinesecs: us.onlinesecs.unwrap_or_else(|| prev.as_ref().map(|p| p.onlinesecs).unwrap_or(0)),
-                                        idlesecs: us.idlesecs.unwrap_or_else(|| prev.as_ref().map(|p| p.idlesecs).unwrap_or(0)),
-                                    };
-
-                                    {
+                                    let stats_info = {
                                         let mut state = state_arc.write().unwrap();
-                                        state.user_stats.insert(session_id, stats_info.clone());
-                                    }
-
+                                        let Some(name) = state.users.get(&session_id).map(|u| u.name.clone()) else { continue };
+                                        let prev = state.user_stats.remove(&session_id);
+                                        let merged = merge_user_stats(prev, us, session_id, name);
+                                        state.user_stats.insert(session_id, merged.clone());
+                                        merged
+                                    };
                                     handler_arc.on_user_stats_received(stats_info);
                                 }
                             }
@@ -1903,6 +1519,42 @@ impl MumbleClient {
                                         };
                                         // Plugins' return values are ignored (as upstream).
                                         hc_task.post_all(ev.into_iter().collect());
+                                    }
+                                }
+                            }
+                            TYPE_CONTEXT_ACTION_MODIFY => {
+                                if let Ok(msg) = proto::ContextActionModify::decode(&packet.payload[..]) {
+                                    let actions = {
+                                        let mut state = state_arc.write().unwrap();
+                                        state.update_context_action(msg).then(|| state.context_actions.clone())
+                                    };
+                                    if let Some(actions) = actions {
+                                        handler_arc.on_context_actions_updated(actions);
+                                    }
+                                }
+                            }
+                            TYPE_SUGGEST_CONFIG => {
+                                if let Ok(msg) = proto::SuggestConfig::decode(&packet.payload[..]) {
+                                    for event in events::suggestion_events(&msg, PROTOCOL_VERSION) {
+                                        handler_arc.on_server_event(event);
+                                    }
+                                }
+                            }
+                            TYPE_CODEC_VERSION => {
+                                if let Ok(codec) = proto::CodecVersion::decode(&packet.payload[..]) {
+                                    if !codec.opus.unwrap_or(false) {
+                                        // Swimble speaks Opus only. Without this, the user would sit
+                                        // in a channel where nobody can hear anybody.
+                                        let reason = "The server requires an audio codec other than Opus.".to_string();
+                                        {
+                                            let mut state = state_arc.write().unwrap();
+                                            state.reconnect_allowed = false;
+                                            state.disconnect_reason = reason.clone();
+                                        }
+                                        handler_arc.on_server_event(ServerEvent::new(ServerEventKind::CodecIncompatible));
+                                        handler_arc.on_connection_error(ConnectionErrorKind::Rejected, reason);
+                                        ended_failed = true;
+                                        break;
                                     }
                                 }
                             }
@@ -1938,19 +1590,8 @@ impl MumbleClient {
                 synced
             };
             if was_synced && !ended_failed {
-                let timestamp = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis() as u64;
-                let chat = ChatMessage {
-                    sender_session: 0,
-                    sender_name: "System".to_string(),
-                    channel_id: None,
-                    recipient_session: None,
-                    html_body: "Server connection closed.".to_string(),
-                    timestamp,
-                };
-                handler_arc.on_chat_message(chat);
+                let reason = state_arc.read().unwrap().disconnect_reason.clone();
+                handler_arc.on_server_event(ServerEvent::with_text(ServerEventKind::Disconnected, Some(reason)));
             }
             handler_arc.on_connection_status_changed(if ended_failed { ConnectionStatus::Failed } else { ConnectionStatus::Disconnected });
         });
@@ -2014,6 +1655,21 @@ impl MumbleClient {
         self.force_tcp.store(force_tcp, Ordering::Relaxed);
         self.hide_os.store(hide_os, Ordering::Relaxed);
         *self.os_version.write().unwrap() = os_version;
+    }
+    /// Use a proxy from the next connection on. Voice then goes through the
+    /// TCP connection.
+    pub fn configure_proxy(&self, proxy: ProxyConfig) {
+        *self.proxy.write().unwrap() = proxy;
+    }
+    /// `Reject.RejectType` of the last refused login (3: wrong user password,
+    /// 4: wrong server password, 5: name in use, ...).
+    pub fn reject_type(&self) -> Option<u32> {
+        self.state.read().unwrap().reject_type
+    }
+    /// The certificates the connected server presented, its own first.
+    pub fn server_certificates(&self) -> Vec<crate::CertificateInfo> {
+        let chain = self.state.read().unwrap().server_certificates.clone();
+        crate::certinfo::parse_chain(&chain)
     }
     pub fn disconnect_reason(&self) -> String {
         self.state.read().unwrap().disconnect_reason.clone()
@@ -2084,6 +1740,11 @@ impl MumbleClient {
             .unwrap()
             .configure_quality(bitrate, packet_ms, fec);
     }
+    /// The outgoing voice settings in effect after adapting to the server's
+    /// bandwidth limit.
+    pub fn audio_quality(&self) -> crate::AudioQuality {
+        self.audio_mixer.lock().unwrap().quality()
+    }
     pub fn audio_metrics(&self) -> crate::AudioMetrics {
         let mut metrics = self.audio_port.metrics.lock().unwrap().clone();
         // Level and frame count live in atomics: closed-gate capture updates
@@ -2118,18 +1779,36 @@ impl MumbleClient {
     pub fn audio_bitrate(&self) -> u32 {
         self.audio_mixer.lock().unwrap().bitrate()
     }
-    pub fn set_channel_listening(&self, channel_id: u32, listening: bool) {
-        self.send_proto(
+    pub fn set_channel_listening(&self, channel_id: u32, listening: bool) -> u64 {
+        self.send_tracked(
             TYPE_USER_STATE,
             &proto::UserState {
                 listening_channel_add: if listening { vec![channel_id] } else { vec![] },
                 listening_channel_remove: if listening { vec![] } else { vec![channel_id] },
                 ..Default::default()
             },
+            &[],
+        )
+    }
+    /// Volume factor of what is heard through the listener in `channel_id`
+    /// (applied by the server).
+    pub fn set_channel_listening_volume(&self, channel_id: u32, volume: f32) {
+        if !volume.is_finite() {
+            return;
+        }
+        self.send_proto(
+            TYPE_USER_STATE,
+            &proto::UserState {
+                listening_volume_adjustment: vec![proto::user_state::VolumeAdjustment {
+                    listening_channel: Some(channel_id),
+                    volume_adjustment: Some(volume.clamp(0.0, 8.0)),
+                }],
+                ..Default::default()
+            },
         );
     }
-    pub fn set_channel_link(&self, channel_id: u32, other_id: u32, linked: bool) {
-        self.send_proto(
+    pub fn set_channel_link(&self, channel_id: u32, other_id: u32, linked: bool) -> u64 {
+        self.send_tracked(
             TYPE_CHANNEL_STATE,
             &proto::ChannelState {
                 channel_id: Some(channel_id),
@@ -2137,7 +1816,8 @@ impl MumbleClient {
                 links_remove: if linked { vec![] } else { vec![other_id] },
                 ..Default::default()
             },
-        );
+            &[],
+        )
     }
     pub fn edit_channel(
         &self,
@@ -2146,7 +1826,7 @@ impl MumbleClient {
         parent: Option<u32>,
         position: i32,
         max_users: u32,
-    ) {
+    ) -> u64 {
         let (name, parent) = {
             let state = self.state.read().unwrap();
             let old = state.channels.get(&channel_id);
@@ -2159,7 +1839,7 @@ impl MumbleClient {
                 parent.filter(|id| old.is_none_or(|c| c.parent_id != Some(*id))),
             )
         };
-        self.send_proto(
+        self.send_tracked(
             TYPE_CHANNEL_STATE,
             &proto::ChannelState {
                 channel_id: Some(channel_id),
@@ -2169,7 +1849,8 @@ impl MumbleClient {
                 max_users: Some(max_users),
                 ..Default::default()
             },
-        );
+            &[],
+        )
     }
     pub fn audio_port_handle(self: Arc<Self>) -> u64 {
         if !self.audio_worker_started.swap(true, Ordering::AcqRel) {
@@ -2181,31 +1862,117 @@ impl MumbleClient {
     pub fn recording_allowed(&self) -> bool {
         self.state.read().unwrap().server_info.recording_allowed
     }
-    pub fn start_recording(&self, path: String) -> bool {
+    /// Record to a WAV file. `on_recording_finished` reports the result.
+    pub fn start_recording(&self, path: String) -> Result<(), MumbleError> {
         if !self.recording_allowed() {
-            return false;
+            return Err(MumbleError::RecordingForbidden);
         }
-        self.audio_port.start_recording(path).is_ok()
+        let handler = Arc::clone(&self.handler);
+        let command_tx = Arc::clone(&self.command_tx);
+        self.audio_port
+            .start_recording(
+                &path,
+                Box::new(move |result| {
+                    if result.error.is_some() {
+                        // Others must not go on seeing us as recording.
+                        let off = proto::UserState {
+                            recording: Some(false),
+                            ..Default::default()
+                        };
+                        if let Some(tx) = command_tx.read().unwrap().as_ref() {
+                            let _ = tx.try_send(OutgoingCommand::Proto(
+                                TYPE_USER_STATE,
+                                off.encode_to_vec(),
+                            ));
+                        }
+                    }
+                    handler.on_recording_finished(result);
+                }),
+            )
+            .map_err(MumbleError::RecordingFailed)
     }
+    /// Complete the recording in progress.
     pub fn stop_recording(&self) {
         self.audio_port.stop_recording();
     }
 
-    pub fn join_channel(&self, channel_id: u32) {
+    pub fn join_channel(&self, channel_id: u32) -> u64 {
         let msg = proto::UserState {
             channel_id: Some(channel_id),
             ..Default::default()
         };
-        self.send_proto(TYPE_USER_STATE, &msg);
+        self.send_tracked(TYPE_USER_STATE, &msg, &[])
     }
 
     pub fn send_chat_message(&self, channel_id: u32, message: String) {
-        let msg = proto::TextMessage {
-            channel_id: vec![channel_id],
+        self.send_message_to(vec![channel_id], vec![], vec![], message);
+    }
+
+    /// Send one message to channels, to channels with everything below them
+    /// (`tree_ids`) and to users.
+    pub fn send_message_to(
+        &self,
+        channel_ids: Vec<u32>,
+        tree_ids: Vec<u32>,
+        sessions: Vec<u32>,
+        message: String,
+    ) {
+        if channel_ids.is_empty() && tree_ids.is_empty() && sessions.is_empty() {
+            return;
+        }
+        self.send_user_text(proto::TextMessage {
+            actor: None,
+            session: sessions,
+            channel_id: channel_ids,
+            tree_id: tree_ids,
             message,
-            ..Default::default()
-        };
-        self.send_user_text(msg);
+        });
+    }
+
+    /// Whether the server would accept `message` (also a comment or a channel
+    /// description).
+    pub fn check_message(&self, message: String) -> crate::MessageCheck {
+        let limits = self.state.read().unwrap().text_limits();
+        crate::message_check::check_message(&message, limits)
+    }
+
+    /// The server's menu actions.
+    pub fn context_actions(&self) -> Vec<crate::ContextActionInfo> {
+        self.state.read().unwrap().context_actions.clone()
+    }
+
+    /// Run a server action on a user, a channel or (neither) the server.
+    pub fn trigger_context_action(
+        &self,
+        action: String,
+        session_id: Option<u32>,
+        channel_id: Option<u32>,
+    ) -> u64 {
+        self.send_tracked(
+            TYPE_CONTEXT_ACTION,
+            &proto::ContextAction {
+                session: session_id,
+                channel_id,
+                action,
+            },
+            &[],
+        )
+    }
+
+    /// Look up registered users by id and by name; answered through
+    /// `on_users_resolved`.
+    pub fn query_users(&self, ids: Vec<u32>, names: Vec<String>) {
+        if ids.is_empty() && names.is_empty() {
+            return;
+        }
+        let hc = self.host_conn.read().ok().and_then(|g| g.clone());
+        if let Some(hc) = hc {
+            let msg = proto::QueryUsers { ids, names };
+            let _ = hc.queue_tracked(
+                PendingAction::app(0, vec![]).query(),
+                vec![(TYPE_QUERY_USERS, msg.encode_to_vec())],
+            );
+        }
     }
 
     pub fn set_self_mute(&self, muted: bool) {
@@ -2279,15 +2046,13 @@ impl MumbleClient {
         self.push_mic_pcm_slice(&samples, target);
     }
 
-    pub fn finish_mic_stream(&self, target: Option<u8>) {
+    pub fn finish_mic_stream(&self) {
         self.self_priority_transmitting
             .store(false, Ordering::Relaxed);
 
-        let effective_target =
-            target.unwrap_or_else(|| *self.active_voice_target_id.read().unwrap());
         let maybe_pkt = {
             if let Ok(mut mixer) = self.audio_mixer.lock() {
-                mixer.finish_mic_stream(effective_target)
+                mixer.finish_mic_stream()
             } else {
                 None
             }
@@ -2346,7 +2111,7 @@ impl MumbleClient {
         description: String,
         position: i32,
         is_temporary: bool,
-    ) {
+    ) -> u64 {
         let cstate = proto::ChannelState {
             parent: Some(parent_id),
             name: Some(name),
@@ -2355,55 +2120,54 @@ impl MumbleClient {
             temporary: Some(is_temporary),
             ..Default::default()
         };
-        self.send_proto(TYPE_CHANNEL_STATE, &cstate);
+        self.send_tracked(TYPE_CHANNEL_STATE, &cstate, &[])
     }
 
-    pub fn set_channel_description(&self, channel_id: u32, description: String) {
+    pub fn set_channel_description(&self, channel_id: u32, description: String) -> u64 {
         let cstate = proto::ChannelState {
             channel_id: Some(channel_id),
             description: Some(description),
             ..Default::default()
         };
-        self.send_proto(TYPE_CHANNEL_STATE, &cstate);
+        self.send_tracked(TYPE_CHANNEL_STATE, &cstate, &[])
     }
 
-    pub fn remove_channel(&self, channel_id: u32) {
+    pub fn remove_channel(&self, channel_id: u32) -> u64 {
         let cremove = proto::ChannelRemove { channel_id };
-        self.send_proto(TYPE_CHANNEL_REMOVE, &cremove);
+        self.send_tracked(TYPE_CHANNEL_REMOVE, &cremove, &[])
     }
 
-    pub fn register_user(&self, session_id: Option<u32>) {
-        let target_session = session_id.or_else(|| self.state.read().unwrap().my_session);
-        if let Some(session) = target_session {
-            let ustate = proto::UserState {
-                session: Some(session),
+    /// Register a user (`None`: ourselves) with their certificate.
+    pub fn register_user(&self, session_id: Option<u32>) -> u64 {
+        let session = session_id.or_else(|| self.get_my_session());
+        self.send_tracked(
+            TYPE_USER_STATE,
+            &proto::UserState {
+                session,
                 user_id: Some(0),
                 ..Default::default()
-            };
-            self.send_proto(TYPE_USER_STATE, &ustate);
-        }
+            },
+            session.as_slice(),
+        )
     }
 
-    pub fn set_comment(&self, comment: String) {
-        if let Some(session) = self.state.read().unwrap().my_session {
-            let ustate = proto::UserState {
-                session: Some(session),
-                comment: Some(comment),
-                ..Default::default()
-            };
-            self.send_proto(TYPE_USER_STATE, &ustate);
-        }
+    pub fn set_comment(&self, comment: String) -> u64 {
+        self.change_blobs(None, Some(comment), None)
     }
 
-    pub fn set_avatar(&self, texture: Vec<u8>) {
-        if let Some(session) = self.state.read().unwrap().my_session {
-            let ustate = proto::UserState {
-                session: Some(session),
-                texture: Some(texture),
-                ..Default::default()
-            };
-            self.send_proto(TYPE_USER_STATE, &ustate);
-        }
+    pub fn set_avatar(&self, texture: Vec<u8>) -> u64 {
+        self.change_blobs(None, None, Some(texture))
+    }
+
+    /// Remove another user's comment (needs "Reset user content" on the
+    /// root channel).
+    pub fn reset_user_comment(&self, session_id: u32) -> u64 {
+        self.change_blobs(Some(session_id), Some(String::new()), None)
+    }
+
+    /// Remove another user's avatar.
+    pub fn reset_user_avatar(&self, session_id: u32) -> u64 {
+        self.change_blobs(Some(session_id), None, Some(vec![]))
     }
 
     pub fn request_blob(
@@ -2457,15 +2221,8 @@ impl MumbleClient {
         )
     }
 
-    pub fn remove_avatar(&self) {
-        if let Some(session) = self.state.read().unwrap().my_session {
-            let ustate = proto::UserState {
-                session: Some(session),
-                texture: Some(vec![]),
-                ..Default::default()
-            };
-            self.send_proto(TYPE_USER_STATE, &ustate);
-        }
+    pub fn remove_avatar(&self) -> u64 {
+        self.change_blobs(None, None, Some(vec![]))
     }
 
     pub fn set_recording_state(&self, recording: bool) {
@@ -2483,44 +2240,39 @@ impl MumbleClient {
     }
 
     pub fn send_user_message(&self, session_id: u32, message: String) {
-        let msg = proto::TextMessage {
-            session: vec![session_id],
-            message,
-            ..Default::default()
-        };
-        self.send_user_text(msg);
+        self.send_message_to(vec![], vec![], vec![session_id], message);
     }
 
-    pub fn set_user_priority_speaker(&self, session_id: u32, priority: bool) {
+    pub fn set_user_priority_speaker(&self, session_id: u32, priority: bool) -> u64 {
         let is_self = self.state.read().unwrap().my_session == Some(session_id);
         let ustate = proto::UserState {
             session: if is_self { None } else { Some(session_id) },
             priority_speaker: Some(priority),
             ..Default::default()
         };
-        self.send_proto(TYPE_USER_STATE, &ustate);
+        self.send_tracked(TYPE_USER_STATE, &ustate, &[session_id])
     }
 
-    pub fn set_user_server_mute_deaf(&self, session_id: u32, mute: bool, deaf: bool) {
+    pub fn set_user_server_mute_deaf(&self, session_id: u32, mute: bool, deaf: bool) -> u64 {
         let ustate = proto::UserState {
             session: Some(session_id),
             mute: Some(mute),
             deaf: Some(deaf),
             ..Default::default()
         };
-        self.send_proto(TYPE_USER_STATE, &ustate);
+        self.send_tracked(TYPE_USER_STATE, &ustate, &[session_id])
     }
 
-    pub fn move_user(&self, session_id: u32, channel_id: u32) {
+    pub fn move_user(&self, session_id: u32, channel_id: u32) -> u64 {
         let ustate = proto::UserState {
             session: Some(session_id),
             channel_id: Some(channel_id),
             ..Default::default()
         };
-        self.send_proto(TYPE_USER_STATE, &ustate);
+        self.send_tracked(TYPE_USER_STATE, &ustate, &[session_id])
     }
 
-    pub fn kick_user(&self, session_id: u32, reason: Option<String>) {
+    pub fn kick_user(&self, session_id: u32, reason: Option<String>) -> u64 {
         let uremove = proto::UserRemove {
             session: session_id,
             reason,
@@ -2528,18 +2280,37 @@ impl MumbleClient {
             actor: self.state.read().unwrap().my_session,
             ..Default::default()
         };
-        self.send_proto(TYPE_USER_REMOVE, &uremove);
+        self.send_tracked(TYPE_USER_REMOVE, &uremove, &[session_id])
     }
 
-    pub fn ban_user(&self, session_id: u32, reason: Option<String>) {
-        let uremove = proto::UserRemove {
+    /// Ban a user by certificate, by address or both. Servers before Mumble
+    /// 1.6 always ban both.
+    pub fn ban_user(
+        &self,
+        session_id: u32,
+        reason: Option<String>,
+        ban_certificate: bool,
+        ban_address: bool,
+    ) -> Result<u64, MumbleError> {
+        if !ban_certificate && !ban_address {
+            return Err(MumbleError::EmptyBan);
+        }
+        let (me, selective) = {
+            let state = self.state.read().unwrap();
+            (state.my_session, state.server_info.selective_bans)
+        };
+        if !selective && !(ban_certificate && ban_address) {
+            return Err(MumbleError::UnsupportedByServer);
+        }
+        let msg = proto::UserRemove {
             session: session_id,
             reason,
             ban: Some(true),
-            actor: self.state.read().unwrap().my_session,
-            ..Default::default()
+            actor: me,
+            ban_certificate: selective.then_some(ban_certificate),
+            ban_ip: selective.then_some(ban_address),
         };
-        self.send_proto(TYPE_USER_REMOVE, &uremove);
+        Ok(self.send_tracked(TYPE_USER_REMOVE, &msg, &[session_id]))
     }
 
     pub fn request_channel_permissions(&self, channel_id: u32) {
@@ -2563,42 +2334,35 @@ impl MumbleClient {
         );
     }
 
-    pub fn set_channel_acl(&self, acl: crate::ChannelAcl) {
-        let message = proto::Acl {
-            channel_id: acl.channel_id,
-            inherit_acls: Some(acl.inherit_acls),
-            query: Some(false),
-            groups: acl
-                .groups
-                .into_iter()
-                .map(|g| proto::acl::ChanGroup {
-                    name: g.name,
-                    inherited: None,
-                    inherit: Some(g.inherit),
-                    inheritable: Some(g.inheritable),
-                    add: g.add,
-                    remove: g.remove,
-                    inherited_members: vec![],
-                })
-                .collect(),
-            acls: acl
-                .entries
-                .into_iter()
-                .filter(|a| !a.inherited)
-                .map(|a| proto::acl::ChanAcl {
-                    apply_here: Some(a.apply_here),
-                    apply_subs: Some(a.apply_subs),
-                    inherited: None,
-                    user_id: a.user_id,
-                    group: a.group,
-                    grant: Some(a.grant),
-                    deny: Some(a.deny),
-                })
-                .collect(),
-        };
-        self.send_proto(TYPE_ACL, &message);
-        self.request_channel_permissions(acl.channel_id);
-        self.request_channel_acl(acl.channel_id);
+    /// Groups that `acl` has rules for but that don't exist, when this server
+    /// can't take such rules. `set_channel_acl` refuses while there are any.
+    pub fn undefined_acl_groups(&self, acl: &crate::ChannelAcl) -> Vec<String> {
+        let state = self.state.read().unwrap();
+        if state
+            .server_version_num
+            .is_some_and(|v| v < GROUPS_MUST_EXIST_SINCE)
+        {
+            return vec![];
+        }
+        let known = state.last_acl.as_ref();
+        undefined_acl_groups(acl, known.filter(|k| k.channel_id == acl.channel_id))
+    }
+
+    pub fn set_channel_acl(&self, acl: crate::ChannelAcl) -> u64 {
+        let missing = self.undefined_acl_groups(&acl);
+        if !missing.is_empty() {
+            self.handler.on_command_failed(
+                command_name(TYPE_ACL),
+                format!("no such group: {}", missing.join(", ")),
+            );
+            return 0;
+        }
+        let channel_id = acl.channel_id;
+        let message = acl_message(acl);
+        let operation = self.send_tracked(TYPE_ACL, &message, &[]);
+        self.request_channel_permissions(channel_id);
+        self.request_channel_acl(channel_id);
+        operation
     }
 
     pub fn configure_spatial_audio(&self, spatial: bool, mumble_link: bool, jitter_ms: u32) {
@@ -2651,7 +2415,7 @@ impl MumbleClient {
         self.send_proto(TYPE_USER_LIST, &ul);
     }
 
-    pub fn remove_registered_user(&self, user_id: u32) {
+    pub fn remove_registered_user(&self, user_id: u32) -> u64 {
         let ul = proto::UserList {
             users: vec![proto::user_list::User {
                 user_id,
@@ -2660,11 +2424,12 @@ impl MumbleClient {
                 last_channel: None,
             }],
         };
-        self.send_proto(TYPE_USER_LIST, &ul);
+        let operation = self.send_tracked(TYPE_USER_LIST, &ul, &[]);
         self.request_registered_users();
+        operation
     }
 
-    pub fn rename_registered_user(&self, user_id: u32, new_name: String) {
+    pub fn rename_registered_user(&self, user_id: u32, new_name: String) -> u64 {
         let ul = proto::UserList {
             users: vec![proto::user_list::User {
                 user_id,
@@ -2673,8 +2438,9 @@ impl MumbleClient {
                 last_channel: None,
             }],
         };
-        self.send_proto(TYPE_USER_LIST, &ul);
+        let operation = self.send_tracked(TYPE_USER_LIST, &ul, &[]);
         self.request_registered_users();
+        operation
     }
 
     pub fn request_ban_list(&self) {
@@ -2685,70 +2451,39 @@ impl MumbleClient {
         self.send_proto(TYPE_BAN_LIST, &bl);
     }
 
-    pub fn set_ban_list(&self, bans: Vec<BanEntryInfo>) {
-        let proto_bans: Vec<proto::ban_list::BanEntry> = bans
-            .iter()
-            .map(|b| {
-                let (addr_bytes, proto_mask) = encode_ban_ip(&b.ip, b.mask);
-                proto::ban_list::BanEntry {
-                    address: addr_bytes,
-                    mask: proto_mask,
-                    name: if b.name.is_empty() {
-                        None
-                    } else {
-                        Some(b.name.clone())
-                    },
-                    hash: if b.hash.is_empty() {
-                        None
-                    } else {
-                        Some(b.hash.clone())
-                    },
-                    reason: if b.reason.is_empty() {
-                        None
-                    } else {
-                        Some(b.reason.clone())
-                    },
-                    start: if b.start.is_empty() {
-                        None
-                    } else {
-                        Some(b.start.clone())
-                    },
-                    duration: Some(b.duration),
-                }
-            })
-            .collect();
-
-        let bl = proto::BanList {
-            bans: proto_bans,
+    /// Replace the server's ban list `base` (as received before) with `bans`.
+    /// Mumble can only replace the whole list, so it is read again first:
+    /// when somebody changed it meanwhile, nothing is written and the
+    /// operation ends in `Conflict`. The current list is reported through
+    /// `on_ban_list_updated` either way.
+    pub fn update_ban_list(
+        &self,
+        base: Vec<BanEntryInfo>,
+        bans: Vec<BanEntryInfo>,
+    ) -> Result<u64, MumbleError> {
+        let certificate_only = self.state.read().unwrap().server_info.selective_bans;
+        let mut entries = Vec::with_capacity(bans.len());
+        for ban in &bans {
+            if !base.contains(ban) && !crate::bans::is_valid_ban(ban.clone(), certificate_only) {
+                return Err(MumbleError::InvalidBan);
+            }
+            entries.push(crate::bans::encode(ban)?);
+        }
+        let update = proto::BanList {
+            bans: entries,
             query: Some(false),
         };
-        self.send_proto(TYPE_BAN_LIST, &bl);
-
-        {
-            let mut state = self.state.write().unwrap();
-            state.ban_list = bans.clone();
-        }
-        self.handler.on_ban_list_updated(bans);
-    }
-
-    pub fn add_ban(&self, ip: String, mask: u32, reason: String, duration_seconds: u32) {
-        let mut bans = self.state.read().unwrap().ban_list.clone();
-        bans.push(BanEntryInfo {
-            ip,
-            mask,
-            name: String::new(),
-            hash: String::new(),
-            reason,
-            start: String::new(),
-            duration: duration_seconds,
+        let id = self.next_operation.fetch_add(1, Ordering::Relaxed);
+        let mut pending = PendingAction::app(id, vec![]);
+        pending.ban_edit = Some(BanEdit {
+            base,
+            update: update.encode_to_vec(),
         });
-        self.set_ban_list(bans);
-    }
-
-    pub fn remove_ban(&self, ip: String, mask: u32) {
-        let mut bans = self.state.read().unwrap().ban_list.clone();
-        bans.retain(|b| !(b.ip == ip && b.mask == mask));
-        self.set_ban_list(bans);
+        let query = proto::BanList {
+            bans: vec![],
+            query: Some(true),
+        };
+        Ok(self.queue_operation(pending, TYPE_BAN_LIST, query.encode_to_vec()))
     }
 
     pub fn get_registered_users(&self) -> Vec<RegisteredUser> {
@@ -2784,6 +2519,60 @@ impl MumbleClient {
         if let Some(hc) = self.host_conn.read().unwrap().as_ref() {
             hc.wake_ticker();
         }
+    }
+
+    /// Set or clear (empty) a comment or avatar, of ourselves or of
+    /// `session`.
+    fn change_blobs(
+        &self,
+        session: Option<u32>,
+        comment: Option<String>,
+        texture: Option<Vec<u8>>,
+    ) -> u64 {
+        let session = session.or_else(|| self.get_my_session());
+        self.send_tracked(
+            TYPE_USER_STATE,
+            &proto::UserState {
+                session,
+                comment,
+                texture,
+                ..Default::default()
+            },
+            session.as_slice(),
+        )
+    }
+
+    /// Send a request the server may refuse. Returns the operation id
+    /// reported by `on_operation_finished`, or 0 when it could not be sent
+    /// (reported by `on_command_failed`). `sessions`: whom a denial may name
+    /// besides ourselves.
+    ///
+    /// Every such request is tracked, even if nobody looks at the result: the
+    /// server answers in order, so a denial belongs to the oldest one open.
+    fn send_tracked<M: Message>(&self, type_id: u16, msg: &M, sessions: &[u32]) -> u64 {
+        let id = self.next_operation.fetch_add(1, Ordering::Relaxed);
+        let me = self.get_my_session();
+        let named = me
+            .into_iter()
+            .chain(sessions.iter().copied().filter(|s| Some(*s) != me))
+            .collect();
+        self.queue_operation(PendingAction::app(id, named), type_id, msg.encode_to_vec())
+    }
+
+    fn queue_operation(&self, pending: PendingAction, type_id: u16, payload: Vec<u8>) -> u64 {
+        let id = pending.request;
+        let hc = self.host_conn.read().ok().and_then(|g| g.clone());
+        let failure = match hc {
+            None => "not connected",
+            Some(hc) => match hc.queue_tracked(pending, vec![(type_id, payload)]) {
+                Ok(()) => return id,
+                Err(HostError::Busy) => "the send queue is full",
+                Err(_) => "the connection is closed",
+            },
+        };
+        self.handler
+            .on_command_failed(command_name(type_id), failure.to_string());
+        0
     }
 
     /// Cached blob content, or `None` after sending one `RequestBlob`
@@ -2973,6 +2762,18 @@ use crate::plugin_host::ids::PluginId;
 use crate::plugin_host::HostError;
 use crate::state::{ChannelBlobs, UserBlobs};
 
+/// Voice moves to TCP when no UDP ping was answered for this long.
+const UDP_SILENCE_LIMIT: Duration = Duration::from_secs(8);
+
+/// Whether to ping over UDP now (asked every second): every 5 s, and every
+/// second while an answer is missing, so that a few lost pings don't move voice
+/// to TCP but an outage does soon.
+fn udp_ping_due(last_sent: Option<Instant>, last_reply: Instant, now: Instant) -> bool {
+    let Some(sent) = last_sent else { return true };
+    let unanswered = last_reply < sent && now.duration_since(last_reply) < UDP_SILENCE_LIMIT;
+    unanswered || now.duration_since(sent) >= Duration::from_millis(4900)
+}
+
 /// How long a connection waits for plugins to see `ServerDisconnected`.
 pub(crate) const DISCONNECT_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 /// How long incoming/outgoing chat waits for the plugin filter chain before
@@ -2980,6 +2781,49 @@ pub(crate) const DISCONNECT_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 pub(crate) const CHAT_FILTER_TIMEOUT: Duration = Duration::from_millis(500);
 /// A server action whose barrier ping never came back is resolved after this.
 pub(crate) const SERVER_ACTION_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// One voice packet from the server, over UDP or tunneled through TCP.
+/// Voice of a session the server never announced is dropped, as Mumble does:
+/// such a stream has no user to mute, show or remove.
+fn receive_voice(
+    packet: crate::voice_packet::ServerVoicePacket,
+    state: &RwLock<ClientState>,
+    mixer: &Mutex<AudioMixer>,
+    port: &crate::audio_io::AudioPort,
+    hc: &ClientHostConn,
+    handler: &dyn MumbleEventHandler,
+    self_priority: bool,
+) {
+    let session = packet.session_id;
+    let (volume, priority) = {
+        let state = state.read().unwrap();
+        let Some(user) = state.users.get(&session) else {
+            return;
+        };
+        (
+            state.user_volumes.get(&session).copied().unwrap_or(1.0),
+            user.is_priority_speaker,
+        )
+    };
+    let change = match mixer.lock() {
+        Ok(mut mixer) => mixer.process_incoming_voice(packet, volume, priority, self_priority),
+        Err(_) => None,
+    };
+    // After the mixer lock is released (see `voice_arrived`).
+    port.voice_arrived();
+    if let Some((session, talking, talking_state)) = change {
+        if talking {
+            // The ticker detects the stop.
+            hc.wake_ticker();
+        }
+        state
+            .write()
+            .unwrap()
+            .set_user_talking(session, talking, talking_state);
+        hc.talking_changed(session, talking_state);
+        handler.on_user_talking_changed(session, talking, talking_state);
+    }
+}
 
 /// Post a host event (never blocks; call with no lock held).
 fn post_host_event(ev: HostEvent) {
@@ -3384,7 +3228,9 @@ fn action_sessions(action: &ServerAction, me: Option<u32>) -> Vec<u32> {
 /// One server action waiting for its outcome.
 #[derive(Clone, Debug)]
 struct PendingAction {
-    plugin: PluginId,
+    /// `None`: requested by the app (`request` is its operation id, 0 when
+    /// nobody waits for the result).
+    plugin: Option<PluginId>,
     request: u64,
     /// The timestamp of the barrier `Ping` sent right after the action: a
     /// `Ping` reply with a timestamp at least this large proves Murmur
@@ -3393,21 +3239,52 @@ struct PendingAction {
     /// Sessions a `PermissionDenied` for it may name (empty: any).
     sessions: Vec<u32>,
     query: bool,
+    /// A ban list change that waits for the current list. Its barrier is set
+    /// when the change is sent.
+    ban_edit: Option<BanEdit>,
     deadline: Instant,
+}
+
+#[derive(Clone, Debug)]
+struct BanEdit {
+    base: Vec<BanEntryInfo>,
+    /// Encoded `BanList` to send when the server still has `base`.
+    update: Vec<u8>,
+}
+
+impl PendingAction {
+    fn app(id: u64, sessions: Vec<u32>) -> Self {
+        Self {
+            plugin: None,
+            request: id,
+            barrier: 0,
+            sessions,
+            query: false,
+            ban_edit: None,
+            deadline: Instant::now() + SERVER_ACTION_TIMEOUT,
+        }
+    }
+
+    fn query(mut self) -> Self {
+        self.query = true;
+        self
+    }
 }
 
 /// Outcome to post as `HostEvent::ServerActionResult`.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ActionResult {
-    pub plugin: PluginId,
+    pub plugin: Option<PluginId>,
     pub request: u64,
     pub status: i32,
     pub json: String,
+    pub outcome: OperationStatus,
 }
 
 impl ActionResult {
-    fn new(p: &PendingAction, status: i32, json: String) -> Self {
+    fn new(p: &PendingAction, outcome: OperationStatus, status: i32, json: String) -> Self {
         Self {
+            outcome,
             plugin: p.plugin,
             request: p.request,
             status,
@@ -3415,14 +3292,15 @@ impl ActionResult {
         }
     }
 
-    fn into_event(self, conn: ConnId) -> HostEvent {
-        HostEvent::ServerActionResult {
+    /// The plugin event, `None` for the app's own requests.
+    fn into_event(self, conn: ConnId) -> Option<HostEvent> {
+        Some(HostEvent::ServerActionResult {
             conn,
-            plugin: self.plugin,
+            plugin: self.plugin?,
             request: self.request,
             status: self.status,
             json: Arc::from(self.json),
-        }
+        })
     }
 }
 
@@ -3556,7 +3434,12 @@ impl PendingActions {
             .reason
             .clone()
             .unwrap_or_else(|| "permission denied".to_string());
-        Some(ActionResult::new(&p, SWIMBLE_DENIED, error_json(&reason)))
+        Some(ActionResult::new(
+            &p,
+            OperationStatus::Denied,
+            SWIMBLE_DENIED,
+            error_json(&reason),
+        ))
     }
 
     /// A `QueryUsers` reply: resolves the oldest pending query.
@@ -3571,6 +3454,7 @@ impl PendingActions {
             .collect();
         Some(ActionResult::new(
             &p,
+            OperationStatus::Accepted,
             SWIMBLE_OK,
             serde_json::json!({ "users": users }).to_string(),
         ))
@@ -3582,13 +3466,18 @@ impl PendingActions {
     pub fn on_ping(&mut self, timestamp: u64) -> Vec<ActionResult> {
         let mut out = Vec::new();
         self.items.retain(|p| {
-            if timestamp < p.barrier {
+            if p.ban_edit.is_some() || timestamp < p.barrier {
                 return true;
             }
             out.push(if p.query {
-                ActionResult::new(p, SWIMBLE_DENIED, error_json("no reply from server"))
+                ActionResult::new(
+                    p,
+                    OperationStatus::Denied,
+                    SWIMBLE_DENIED,
+                    error_json("no reply from server"),
+                )
             } else {
-                ActionResult::new(p, SWIMBLE_OK, "{}".into())
+                ActionResult::new(p, OperationStatus::Accepted, SWIMBLE_OK, "{}".into())
             });
             false
         });
@@ -3602,18 +3491,25 @@ impl PendingActions {
             if now < p.deadline {
                 return true;
             }
-            out.push(if p.query {
+            out.push(if p.query || p.plugin.is_none() {
                 ActionResult::new(
                     p,
+                    OperationStatus::TimedOut,
                     crate::plugin_host::ext::abi::SWIMBLE_TIMEOUT,
                     error_json("timed out"),
                 )
             } else {
-                ActionResult::new(p, SWIMBLE_OK, "{}".into())
+                ActionResult::new(p, OperationStatus::Accepted, SWIMBLE_OK, "{}".into())
             });
             false
         });
         out
+    }
+
+    /// The oldest ban list change waiting for the current list.
+    fn take_ban_edit(&mut self) -> Option<PendingAction> {
+        let idx = self.items.iter().position(|p| p.ban_edit.is_some())?;
+        Some(self.items.remove(idx))
     }
 
     /// The connection closed: everything pending failed.
@@ -3623,6 +3519,7 @@ impl PendingActions {
             .map(|p| {
                 ActionResult::new(
                     &p,
+                    OperationStatus::ConnectionClosed,
                     HostError::ConnectionNotFound.to_swimble(),
                     error_json("disconnected"),
                 )
@@ -3657,6 +3554,11 @@ pub(crate) struct ClientHostConn {
     ticker_wake: Arc<tokio::sync::Notify>,
     /// Ticker passes that ran the body (tests and diagnostics).
     ticker_passes: AtomicU64,
+    /// Receives the outcome of the app's own requests.
+    handler: std::sync::OnceLock<Arc<dyn MumbleEventHandler>>,
+    /// Builds a `Ping` with this connection's statistics.
+    #[allow(clippy::type_complexity)]
+    ping_builder: std::sync::OnceLock<Box<dyn Fn(u64) -> proto::Ping + Send + Sync>>,
 }
 
 /// Wake handles of every live connection's talking ticker.
@@ -3718,6 +3620,8 @@ impl ClientHostConn {
             snapshot_lock: parking_lot::Mutex::new(()),
             ticker_wake: Arc::new(tokio::sync::Notify::new()),
             ticker_passes: AtomicU64::new(0),
+            handler: std::sync::OnceLock::new(),
+            ping_builder: std::sync::OnceLock::new(),
         });
         {
             let mut list = ticker_wakes().lock().unwrap_or_else(|e| e.into_inner());
@@ -3877,21 +3781,119 @@ impl ClientHostConn {
     }
 
     fn post_results(&self, results: Vec<ActionResult>) {
-        let Some(conn) = self.id() else { return };
+        self.finish(results, None);
+    }
+
+    /// Report outcomes to the plugin or the app that asked (no lock held).
+    fn finish(&self, results: Vec<ActionResult>, denial: Option<crate::Denial>) {
         for r in results {
-            post_host_event(r.into_event(conn));
+            if r.plugin.is_none() {
+                if let (Some(handler), true) = (self.handler.get(), r.request != 0) {
+                    handler.on_operation_finished(OperationResult {
+                        id: r.request,
+                        status: r.outcome,
+                        denial: denial.clone(),
+                    });
+                }
+            } else if let Some(event) = self.id().and_then(|conn| r.into_event(conn)) {
+                post_host_event(event);
+            }
+        }
+    }
+
+    /// A `Ping` with `timestamp` and the connection's current statistics.
+    fn ping(&self, timestamp: u64) -> proto::Ping {
+        match self.ping_builder.get() {
+            Some(build) => build(timestamp),
+            None => proto::Ping {
+                timestamp: Some(timestamp),
+                ..Default::default()
+            },
+        }
+    }
+
+    /// Send `messages` followed by a barrier `Ping`, and remember `pending`
+    /// until the server answered.
+    fn queue_tracked(
+        &self,
+        mut pending: PendingAction,
+        messages: Vec<(u16, Vec<u8>)>,
+    ) -> Result<(), HostError> {
+        self.live()?;
+        {
+            let mut actions = self.actions.lock();
+            for (type_id, payload) in messages {
+                self.enqueue(type_id, payload)?;
+            }
+            // Read the clock after the action is queued, so any ping carrying
+            // a timestamp >= barrier was queued after it.
+            pending.barrier = self.clock.elapsed().as_micros() as u64;
+            // If the barrier cannot be queued, the heartbeat ping or the
+            // deadline resolves the action instead.
+            let _ = self.enqueue(TYPE_PING, self.ping(pending.barrier).encode_to_vec());
+            actions.push(pending);
+        }
+        // The ticker resolves the action at its deadline.
+        self.wake_ticker();
+        Ok(())
+    }
+
+    /// Reader hook: the server's ban list. Writes a waiting change if the
+    /// list is still the one it was made from.
+    pub(crate) fn on_ban_list(&self, current: &[BanEntryInfo]) {
+        let Some(mut pending) = self.actions.lock().take_ban_edit() else {
+            return;
+        };
+        let Some(edit) = pending.ban_edit.take() else {
+            return;
+        };
+        let failed = |outcome| ActionResult::new(&pending, outcome, SWIMBLE_DENIED, String::new());
+        if !crate::bans::same_list(&edit.base, current) {
+            let result = failed(OperationStatus::Conflict);
+            self.finish(vec![result], None);
+            return;
+        }
+        let closed = failed(OperationStatus::Failed);
+        let query = proto::BanList {
+            bans: vec![],
+            query: Some(true),
+        };
+        pending.deadline = Instant::now() + SERVER_ACTION_TIMEOUT;
+        let sent = self.queue_tracked(
+            pending,
+            vec![
+                (TYPE_BAN_LIST, edit.update),
+                (TYPE_BAN_LIST, query.encode_to_vec()),
+            ],
+        );
+        if sent.is_err() {
+            self.finish(vec![closed], None);
         }
     }
 
     /// Reader hook: `PermissionDenied`.
     pub(crate) fn on_permission_denied(&self, denied: &proto::PermissionDenied) {
         let r = self.actions.lock().on_denied(denied);
-        self.post_results(r.into_iter().collect());
+        if let Some(r) = r {
+            let denial = events::denial(&read_lock(&self.state), denied);
+            self.finish(vec![r], Some(denial));
+        }
     }
 
     /// Reader hook: `QueryUsers` reply.
     pub(crate) fn on_query_users(&self, reply: &proto::QueryUsers) {
         let r = self.actions.lock().on_query_reply(reply);
+        if let (Some(ActionResult { plugin: None, .. }), Some(handler)) = (&r, self.handler.get()) {
+            let users = reply.ids.iter().zip(&reply.names);
+            handler.on_users_resolved(
+                users
+                    .map(|(id, name)| crate::ResolvedUser {
+                        user_id: *id,
+                        name: name.clone(),
+                    })
+                    .collect(),
+            );
+        }
         self.post_results(r.into_iter().collect());
     }
 
@@ -3958,6 +3960,17 @@ impl ClientHostConn {
                 FilterOutcome::Drop => return Ok(None),
             }
         }
+        let limits = read_lock(&self.state).text_limits();
+        match crate::message_check::check_message(&msg.message, limits) {
+            crate::MessageCheck::Ok => {}
+            crate::MessageCheck::ImagesNotAllowed => {
+                return Err("the server does not allow images".into())
+            }
+            crate::MessageCheck::TextTooLong { length, limit }
+            | crate::MessageCheck::ImageTooLong { length, limit } => {
+                return Err(format!("it is too long ({length} of {limit} allowed)"))
+            }
+        }
         let event = self.id().map(|conn| HostEvent::TextMessage {
             conn,
             actor: self.my_session(),
@@ -3967,15 +3980,17 @@ impl ClientHostConn {
             html: Arc::from(msg.message.as_str()),
             outgoing: true,
         });
-        match self.cmd_tx.try_send(OutgoingCommand::Proto(
-            TYPE_TEXT_MESSAGE,
-            msg.encode_to_vec(),
-        )) {
+        // Tracked like every request the server may refuse (nobody waits for
+        // this one's result).
+        let named = self
+            .my_session()
+            .into_iter()
+            .chain(msg.session.iter().copied());
+        let pending = PendingAction::app(0, named.collect());
+        match self.queue_tracked(pending, vec![(TYPE_TEXT_MESSAGE, msg.encode_to_vec())]) {
             Ok(()) => {}
-            Err(mpsc::error::TrySendError::Full(_)) => return Err("the send queue is full".into()),
-            Err(mpsc::error::TrySendError::Closed(_)) => {
-                return Err("the connection is closed".into())
-            }
+            Err(HostError::Busy) => return Err("the send queue is full".into()),
+            Err(_) => return Err("the connection is closed".into()),
         }
         self.post_all(event.into_iter().collect());
         Ok(Some(msg))
@@ -3984,7 +3999,7 @@ impl ClientHostConn {
     /// The local echo of a message this client sent, as the UI receives
     /// chat (sender = our own session).
     pub(crate) fn sent_chat_message(&self, msg: &proto::TextMessage) -> ChatMessage {
-        let (sender_session, sender_name) = {
+        let sender = {
             let state = read_lock(&self.state);
             let me = state.my_session.unwrap_or(0);
             let name = state
@@ -3994,17 +4009,7 @@ impl ClientHostConn {
                 .unwrap_or_else(|| "Me".to_string());
             (me, name)
         };
-        ChatMessage {
-            sender_session,
-            sender_name,
-            channel_id: msg.channel_id.first().copied(),
-            recipient_session: msg.session.first().copied(),
-            html_body: msg.message.clone(),
-            timestamp: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64,
-        }
+        chat_message(msg.clone(), Some(sender))
     }
 }
 
@@ -4155,32 +4160,14 @@ impl HostConnection for ClientHostConn {
         let me = self.my_session();
         let messages = server_action_messages(&action, me)?;
         let query = matches!(action, ServerAction::QueryUsers { .. });
-        let mut pending = self.actions.lock();
-        for (type_id, payload) in messages {
-            self.enqueue(type_id, payload)?;
-        }
-        // Barrier: read the clock after the action is queued, so any ping
-        // carrying a timestamp >= barrier was queued after it.
-        let barrier = self.clock.elapsed().as_micros() as u64;
-        let ping = proto::Ping {
-            timestamp: Some(barrier),
-            ..Default::default()
-        };
-        // If the barrier cannot be queued, the heartbeat ping or the deadline
-        // resolves the action instead.
-        let _ = self.enqueue(TYPE_PING, ping.encode_to_vec());
-        pending.push(PendingAction {
-            plugin,
-            request,
-            barrier,
-            sessions: action_sessions(&action, me),
-            query,
-            deadline: Instant::now() + SERVER_ACTION_TIMEOUT,
-        });
-        drop(pending);
-        // The ticker resolves the action at its deadline.
-        self.wake_ticker();
-        Ok(())
+        self.queue_tracked(
+            PendingAction {
+                plugin: Some(plugin),
+                query,
+                ..PendingAction::app(request, action_sessions(&action, me))
+            },
+            messages,
+        )
     }
 
     fn set_tokens(&self, tokens: Vec<String>) -> Result<(), HostError> {
@@ -4203,9 +4190,209 @@ impl HostConnection for ClientHostConn {
     }
 }
 
+/// The rules as the server stores them: only what belongs to this channel.
+fn acl_message(acl: crate::ChannelAcl) -> proto::Acl {
+    proto::Acl {
+        channel_id: acl.channel_id,
+        inherit_acls: Some(acl.inherit_acls),
+        query: Some(false),
+        // A group that only exists further up must not be created here too.
+        groups: acl
+            .groups
+            .into_iter()
+            .filter(|g| {
+                !(g.inherited
+                    && g.inherit
+                    && g.inheritable
+                    && g.add.is_empty()
+                    && g.remove.is_empty())
+            })
+            .map(|g| proto::acl::ChanGroup {
+                name: g.name,
+                inherited: None,
+                inherit: Some(g.inherit),
+                inheritable: Some(g.inheritable),
+                add: g.add,
+                remove: g.remove,
+                inherited_members: vec![],
+            })
+            .collect(),
+        acls: acl
+            .entries
+            .into_iter()
+            .filter(|a| !a.inherited)
+            .map(|a| proto::acl::ChanAcl {
+                apply_here: Some(a.apply_here),
+                apply_subs: Some(a.apply_subs),
+                inherited: None,
+                user_id: a.user_id,
+                group: a.group,
+                grant: Some(a.grant),
+                deny: Some(a.deny),
+            })
+            .collect(),
+    }
+}
+
+/// Groups named by this channel's own rules that don't exist, by the rules of
+/// Murmur's `parseLegacyGroupSpecification`. `known` is the server's last
+/// version: a group it names without listing belongs to another channel.
+fn undefined_acl_groups(acl: &crate::ChannelAcl, known: Option<&crate::ChannelAcl>) -> Vec<String> {
+    const BUILT_IN: [&str; 7] = ["all", "auth", "in", "out", "sub", "none", "strong"];
+    fn named(acl: &crate::ChannelAcl) -> impl Iterator<Item = &str> {
+        acl.entries
+            .iter()
+            .filter(|e| !e.inherited && e.user_id.is_none())
+            .filter_map(|e| e.group.as_deref())
+            .filter_map(|spec| {
+                let name = spec.trim_start_matches(['!', '~', '#', '$']);
+                let modifiers = &spec[..spec.len() - name.len()];
+                let is_group = !modifiers.contains(['#', '$'])
+                    && !name.is_empty()
+                    && !name.starts_with("sub,")
+                    && !BUILT_IN.contains(&name);
+                is_group.then_some(name)
+            })
+    }
+    let lists = |acl: &crate::ChannelAcl, name: &str| acl.groups.iter().any(|g| g.name == name);
+    let mut missing: Vec<String> = Vec::new();
+    for name in named(acl) {
+        let elsewhere = known.is_some_and(|k| !lists(k, name) && named(k).any(|n| n == name));
+        if !lists(acl, name) && !elsewhere && !missing.iter().any(|m| m == name) {
+            missing.push(name.to_string());
+        }
+    }
+    missing
+}
+
+#[cfg(test)]
+mod acl_message_tests {
+    use super::{acl_message, undefined_acl_groups};
+    use crate::{ChannelAcl, ChannelAclEntry, ChannelAclGroup};
+
+    fn group(name: &str, inherited: bool) -> ChannelAclGroup {
+        ChannelAclGroup {
+            name: name.into(),
+            inherited,
+            inherit: true,
+            inheritable: true,
+            add: vec![],
+            remove: vec![],
+            inherited_members: vec![4],
+        }
+    }
+
+    fn entry(inherited: bool) -> ChannelAclEntry {
+        ChannelAclEntry {
+            apply_here: true,
+            apply_subs: true,
+            inherited,
+            user_id: None,
+            group: Some("all".into()),
+            grant: 4,
+            deny: 0,
+        }
+    }
+
+    #[test]
+    fn inherited_rules_are_not_copied_into_the_channel() {
+        let mut changed = group("changed-here", true);
+        changed.remove = vec![9];
+        let mut sealed = group("sealed-here", true);
+        sealed.inheritable = false;
+        let message = acl_message(ChannelAcl {
+            channel_id: 7,
+            inherit_acls: true,
+            groups: vec![group("above", true), group("local", false), changed, sealed],
+            entries: vec![entry(true), entry(false)],
+        });
+        let names: Vec<_> = message.groups.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, ["local", "changed-here", "sealed-here"]);
+        assert!(message
+            .groups
+            .iter()
+            .all(|g| g.inherited_members.is_empty()));
+        assert_eq!(message.acls.len(), 1);
+        assert_eq!(message.query, Some(false));
+    }
+
+    #[test]
+    fn rules_for_groups_that_do_not_exist_are_found() {
+        let rule = |name: &str| ChannelAclEntry {
+            group: Some(name.into()),
+            ..entry(false)
+        };
+        let acl = |groups: Vec<ChannelAclGroup>, names: &[&str]| ChannelAcl {
+            channel_id: 7,
+            inherit_acls: true,
+            groups,
+            entries: names.iter().map(|n| rule(n)).collect(),
+        };
+        let built_in = [
+            "all",
+            "auth",
+            "in",
+            "out",
+            "sub",
+            "sub,0,1,2",
+            "none",
+            "strong",
+            "!in",
+            "~sub,1",
+            "#token",
+            "!#token",
+            "$abcdef",
+            "",
+        ];
+        assert!(undefined_acl_groups(&acl(vec![], &built_in), None).is_empty());
+
+        let defined = vec![group("staff", false), group("above", true)];
+        let names = ["staff", "!above", "typo", "~!typo", "Staff"];
+        assert_eq!(
+            undefined_acl_groups(&acl(defined, &names), None),
+            ["typo", "Staff"]
+        );
+
+        // The server knows a group of another channel: its own rule names it.
+        // A group that was in this channel and is now deleted is gone.
+        let known = acl(vec![group("deleted", false)], &["elsewhere", "deleted"]);
+        assert_eq!(
+            undefined_acl_groups(&acl(vec![], &["elsewhere", "deleted"]), Some(&known)),
+            ["deleted"]
+        );
+
+        let mut foreign = acl(vec![], &["typo"]);
+        foreign.entries[0].inherited = true;
+        assert!(undefined_acl_groups(&foreign, None).is_empty());
+    }
+}
+
 #[cfg(test)]
 mod plugin_host_tests {
     use super::*;
+
+    #[test]
+    fn unanswered_udp_pings_are_repeated_until_voice_moves_to_tcp() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        assert!(udp_ping_due(None, start, start));
+        // Answered: wait for the next regular one.
+        assert!(!udp_ping_due(
+            Some(at(5)),
+            at(5) + Duration::from_millis(30),
+            at(6)
+        ));
+        assert!(udp_ping_due(
+            Some(at(5)),
+            at(5) + Duration::from_millis(30),
+            at(10)
+        ));
+        // Not answered: at once, but no longer than voice still uses UDP.
+        assert!(udp_ping_due(Some(at(5)), at(0), at(6)));
+        assert!(!udp_ping_due(Some(at(8)), at(0), at(9)));
+        assert!(udp_ping_due(Some(at(8)), at(0), at(13)));
+    }
+
     use crate::plugin_host::connections::BlobState;
     use crate::plugin_host::ext::abi::{SWIMBLE_NOT_FOUND, SWIMBLE_TIMEOUT};
     use crate::plugin_host::testing;
@@ -4230,6 +4417,7 @@ mod plugin_host_tests {
             cert_hash: None,
             texture_hash: None,
             listening_channels: vec![],
+            listening_volumes: vec![],
         }
     }
 
@@ -4661,11 +4849,12 @@ mod plugin_host_tests {
 
     fn pending(request: u64, barrier: u64, sessions: Vec<u32>, query: bool) -> PendingAction {
         PendingAction {
-            plugin: PluginId(1),
+            plugin: Some(PluginId(1)),
             request,
             barrier,
             sessions,
             query,
+            ban_edit: None,
             deadline: Instant::now() + SERVER_ACTION_TIMEOUT,
         }
     }
@@ -4976,7 +5165,10 @@ mod plugin_host_tests {
         // The reply to that ping resolves it.
         let results = r.hc.actions.lock().on_ping(barrier);
         assert_eq!(results.len(), 1);
-        assert_eq!((results[0].plugin, results[0].request), (PluginId(2), 11));
+        assert_eq!(
+            (results[0].plugin, results[0].request),
+            (Some(PluginId(2)), 11)
+        );
         // Invalid actions are rejected without anything pending or sent.
         assert!(r
             .hc
@@ -5088,6 +5280,11 @@ mod plugin_host_tests {
     #[derive(Default)]
     struct TalkLog(std::sync::Mutex<Vec<(u32, bool, Instant)>>);
     impl MumbleEventHandler for TalkLog {
+        fn on_server_event(&self, _: crate::ServerEvent) {}
+        fn on_operation_finished(&self, _: crate::OperationResult) {}
+        fn on_context_actions_updated(&self, _: Vec<crate::ContextActionInfo>) {}
+        fn on_users_resolved(&self, _: Vec<crate::ResolvedUser>) {}
+        fn on_recording_finished(&self, _: crate::RecordingResult) {}
         fn on_server_identity_challenge(&self, _: crate::ServerIdentityChallenge) {}
         fn on_channel_acl_received(&self, _: crate::ChannelAcl) {}
         fn on_connection_status_changed(&self, _: ConnectionStatus) {}

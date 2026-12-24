@@ -16,12 +16,16 @@ pub const TYPE_PERMISSION_DENIED: u16 = 12;
 pub const TYPE_ACL: u16 = 13;
 pub const TYPE_QUERY_USERS: u16 = 14;
 pub const TYPE_CRYPT_SETUP: u16 = 15;
+pub const TYPE_CONTEXT_ACTION_MODIFY: u16 = 16;
+pub const TYPE_CONTEXT_ACTION: u16 = 17;
 pub const TYPE_USER_LIST: u16 = 18;
 pub const TYPE_VOICE_TARGET: u16 = 19;
 pub const TYPE_PERMISSION_QUERY: u16 = 20;
+pub const TYPE_CODEC_VERSION: u16 = 21;
 pub const TYPE_USER_STATS: u16 = 22;
 pub const TYPE_REQUEST_BLOB: u16 = 23;
 pub const TYPE_SERVER_CONFIG: u16 = 24;
+pub const TYPE_SUGGEST_CONFIG: u16 = 25;
 /// `PluginDataTransmission` (Mumble 1.4+).
 pub const TYPE_PLUGIN_DATA: u16 = 26;
 

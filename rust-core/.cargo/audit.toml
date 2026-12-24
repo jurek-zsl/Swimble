@@ -1,0 +1,11 @@
+# Advisories that were looked at and don't reach Swimble. Everything else fails CI.
+# Check again whenever ribergshamra-pkcs12 is updated.
+[advisories]
+ignore = [
+    # All three come only through ribergshamra-pkcs12 -> riptering, which reads .p12
+    # files. That code derives keys, checks the MAC and decrypts (HMAC, PBKDF2, AES,
+    # 3DES); it never signs, decrypts with RSA, or multiplies on a curve.
+    "RUSTSEC-2023-0071", # rsa: timing of private key operations
+    "RUSTSEC-2026-0387", # crypto-bigint 0.5: timing of private key operations
+    "RUSTSEC-2026-0620", # curve25519-dalek 4: wrong results with AVX-512
+]

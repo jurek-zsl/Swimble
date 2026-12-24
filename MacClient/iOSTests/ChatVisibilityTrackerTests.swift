@@ -16,11 +16,9 @@ final class ChatTestPlatform: StorePlatform {
     func focusPTT(on store: MumbleStore?) { focusedStore = store }
     func setUnreadBadge(_ count: Int?) {}
     func performHaptic() {}
-    func dispatchEvent(eventName: String, detail: String, store: MumbleStore,
-                       ttsOverride: String?, soundNameOverride: String?) {}
+    func dispatchEvent(_ notice: StoreNotice, store: MumbleStore) {}
     func playWhisperCue() {}
     func playPrioritySpeakerCue(isActive: Bool) {}
-    func speak(_ text: String) {}
 }
 
 /// Chat visibility and chat-field focus counted across every window.
@@ -55,8 +53,7 @@ final class ChatVisibilityTrackerTests: XCTestCase {
     }
 
     private func incoming(_ body: String) -> ChatMessage {
-        ChatMessage(senderSession: 42, senderName: "alice", channelId: 0, recipientSession: nil,
-                    htmlBody: body, timestamp: 0)
+        .test(from: 42, name: "alice", channel: 0, body: body)
     }
 
     // MARK: Visibility

@@ -1,133 +1,64 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
-/// Native Audio Output configuration tab tailored for macOS 26 CoreAudio.
-public struct AudioOutputSettingsTab: View {
-    @Bindable public var store: MumbleStore
-    @Bindable public var state: SettingsState = SettingsState.shared
-    private var deviceManager = CoreAudioDeviceManager.shared
+struct AudioOutputSettingsTab: View {
+    let store: MumbleStore
+    @Bindable private var state = SettingsState.shared
+    private var devices: CoreAudioDeviceManager { .shared }
 
-    public init(store: MumbleStore) {
-        self.store = store
-    }
+    init(store: MumbleStore) { self.store = store }
 
-    public var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                PositionalAudioSettings(store: store)
-                deviceCard
-                playbackCard
-                spatialCard
-                duckingCard
-                loopbackCard
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-        }
-    }
-
-    private var deviceCard: some View {
-        SettingsCard {
-            SettingsSectionHeader(
-                "Output Device",
-                systemImage: "speaker.wave.3.fill",
-                subtitle: "Configure speaker or headphone output hardware."
-            )
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Output Device")
-                    .font(.subheadline.bold())
+    var body: some View {
+        SettingsForm {
+            Section("Speakers or Headphones") {
+                AudioProblemView(engine: store.macAudioEngine)
                 Picker("Device", selection: $state.audioOutputDevice) {
-                    Text("Default Device").tag("")
-                    ForEach(deviceManager.outputDevices) { dev in
-                        Text(dev.name).tag(dev.uid)
+                    Text("System default").tag("")
+                    ForEach(devices.outputDevices) { Text(verbatim: $0.name).tag($0.uid) }
+                    if !state.audioOutputDevice.isEmpty, !devices.outputDevices.contains(where: { $0.uid == state.audioOutputDevice }) {
+                        Text("Not connected").tag(state.audioOutputDevice)
                     }
                 }
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
+                SettingSlider("Volume", value: $state.outputVolumePercent, in: 0...200, step: 1, format: SettingText.percent)
+                TestSoundButton(engine: store.macAudioEngine)
+                SettingSwitch("Lower other apps while someone speaks", "Uses macOS voice processing, which then also runs for your microphone.", isOn: $state.audioDuckingEnabled)
             }
-        }
-    }
-
-    private var playbackCard: some View {
-        SettingsCard {
-            SettingsSectionHeader(
-                "Playback & Buffering",
-                systemImage: "waveform.path.ecg",
-                subtitle: "Network jitter buffering and master listening volume."
-            )
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Master Output Volume:")
-                        .font(.subheadline.bold())
-                    Spacer()
-                    Text("\(Int(state.outputVolumePercent))%")
-                        .font(.subheadline.monospacedDigit().bold())
-                        .foregroundStyle(store.accentTint)
+            Section {
+                SettingSlider("Jitter buffer", value: $state.defaultJitterBufferMs, in: 10...100, step: 5, format: SettingText.milliseconds)
+            } footer: { Text("A larger buffer evens out an unsteady network, with a little more delay.") }
+            Section {
+                Picker("Hear yourself", selection: $state.loopbackMode) {
+                    ForEach(LoopbackMode.allCases) { Text(verbatim: $0.title).tag($0) }
                 }
-                Slider(value: $state.outputVolumePercent, in: 0.0...200.0, step: 1.0)
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Default Jitter Buffer:")
-                        .font(.subheadline.bold())
-                    Spacer()
-                    Text("\(Int(state.defaultJitterBufferMs)) ms")
-                        .font(.caption.monospacedDigit().bold())
-                        .foregroundStyle(store.accentTint)
+                .onChange(of: state.loopbackMode) { store.client.setLoopbackMode(mode: state.loopbackMode.coreMode) }
+            } header: { Text("Test") } footer: { Text("“Through the server” needs a connection; nobody else hears it. The test ends when you leave this page.") }
+            Section("Recordings") {
+                LabeledContent("Folder") {
+                    HStack {
+                        Text(verbatim: state.recordingDirectory.path(percentEncoded: false)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        if !state.recordingFolderPath.isEmpty { Button("Use Default") { state.recordingFolderPath = "" } }
+                        Button("Choose…", action: chooseFolder)
+                    }
                 }
-                Slider(value: $state.defaultJitterBufferMs, in: 10.0...100.0, step: 5.0)
-
-                Text("Higher values cushion against network packet jitter at the expense of slight latency.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
+            PositionalAudioSettings(store: store)
         }
     }
 
-    private var spatialCard: some View {
-        SettingsCard {
-            SettingsSectionHeader("Spatial Audio", systemImage: "spatialaudio",
-                                  subtitle: "Stereo headphones or speakers are required.")
-            SettingsToggleRow("Spatial Placement of Channel Speakers",
-                              subtitle: "Assigns each speaker a stable position across the stereo field.",
-                              isOn: $state.spatialAudioEnabled)
-            SettingsToggleRow("Mumble Link Game Positioning",
-                              subtitle: "Shares your avatar position and game identity with the server. Compatible native games use /MumbleLink.<uid>; matching game contexts receive 3D direction and distance audio. No head tracking.",
-                              isOn: $state.mumbleLinkEnabled)
-        }
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url { state.recordingFolderPath = url.path(percentEncoded: false) }
     }
+}
 
-    private var duckingCard: some View {
-        SettingsCard {
-            SettingsSectionHeader(
-                "Audio Ducking",
-                systemImage: "speaker.badge.waveform.fill",
-                subtitle: "Automatically lower background applications when participants speak."
-            )
-
-            SettingsToggleRow(
-                "Duck Background Audio When Someone Speaks",
-                subtitle: "Uses macOS voice processing to lower other audio during local or remote speech, then restore it during silence. This enables voice processing.",
-                isOn: $state.audioDuckingEnabled
-            )
-        }
-    }
-
-    private var loopbackCard: some View {
-        SettingsCard {
-            Picker("Microphone test", selection: $state.loopbackMode) {
-                ForEach(LoopbackMode.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .onChange(of: state.loopbackMode) { _, mode in
-                let target: UInt32 = mode == .server ? 2 : mode == .local ? 1 : 0
-                store.client.setLoopbackMode(mode: target)
-            }
-            Text("Server test requires a connection and uses Mumble's loopback voice target. Local test also works offline.").font(.caption).foregroundStyle(.secondary)
+struct TestSoundButton: View {
+    let engine: MacAudioEngine
+    var body: some View {
+        Button { engine.isPlayingTestSound ? engine.stopTestSound() : engine.playTestSound(seconds: 6) } label: {
+            Label(engine.isPlayingTestSound ? "Stop Test Sound" : "Play Test Sound", systemImage: engine.isPlayingTestSound ? "stop.fill" : "play.fill")
         }
     }
 }

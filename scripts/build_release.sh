@@ -6,9 +6,12 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "$REPO_ROOT"
 export MACOSX_DEPLOYMENT_TARGET=26.0
 
+./scripts/check_environment.sh --release
 ./scripts/check_versions.py
-./scripts/build_bridge.sh
+./scripts/third_party.py --check
+# Opus first: the bridge links it.
 ./scripts/build_opus.sh
+./scripts/build_bridge.sh
 xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble \
   -destination 'platform=macOS' -configuration Release \
   ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \

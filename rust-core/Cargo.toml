@@ -23,6 +23,7 @@ aes = "0.8"
 opus = "0.4"
 rtrb = "0.3"
 p12 = "0.6.3"
+yasna = "0.5.2"
 base64 = "0.22"
 ribergshamra-pkcs12 = "0.11.0"
 tempfile = "3.27.0"
@@ -46,3 +47,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 [build-dependencies]
 cc = "1"
 prost-build = "0.13"
+
+[lints.clippy]
+# Commands the app calls through UniFFI, which has no builders.
+too_many_arguments = "allow"

@@ -1,3 +1,5 @@
+mod common;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -15,9 +17,12 @@ struct TestHandlerInner {
     channels: Vec<ChannelInfo>,
     users: Vec<UserInfo>,
     chat_messages: Vec<ChatMessage>,
+    events: Vec<mumble_core::ServerEvent>,
+    operations: Vec<mumble_core::OperationResult>,
     textures_changed: Vec<u32>,
     comments_changed: Vec<u32>,
     descriptions_changed: Vec<u32>,
+    talking: Vec<(u32, TalkingState)>,
 }
 
 struct TestHandler {
@@ -44,6 +49,15 @@ impl TestHandler {
 }
 
 impl MumbleEventHandler for TestHandler {
+    fn on_server_event(&self, event: mumble_core::ServerEvent) {
+        self.inner.lock().unwrap().events.push(event);
+    }
+    fn on_operation_finished(&self, result: mumble_core::OperationResult) {
+        self.inner.lock().unwrap().operations.push(result);
+    }
+    fn on_context_actions_updated(&self, _: Vec<mumble_core::ContextActionInfo>) {}
+    fn on_users_resolved(&self, _: Vec<mumble_core::ResolvedUser>) {}
+    fn on_recording_finished(&self, _: mumble_core::RecordingResult) {}
     fn on_server_identity_challenge(&self, challenge: mumble_core::ServerIdentityChallenge) {
         panic!("Unexpected certificate challenge after explicit test pin: {challenge:?}");
     }
@@ -80,6 +94,12 @@ impl MumbleEventHandler for TestHandler {
             "TestHandler: user {} talking: {} ({:?})",
             session_id, is_talking, talking_state
         );
+        let state = if is_talking {
+            talking_state
+        } else {
+            TalkingState::Passive
+        };
+        self.inner.lock().unwrap().talking.push((session_id, state));
     }
 
     fn on_chat_message(&self, message: ChatMessage) {
@@ -142,6 +162,7 @@ impl MumbleEventHandler for TestHandler {
 
 #[tokio::test]
 async fn test_murmur_live_integration() {
+    let port = common::require_murmur();
     let test_name = format!("SwimbleTest{}", std::process::id());
     let connected_notify = Arc::new(Notify::new());
     let chat_notify = Arc::new(Notify::new());
@@ -169,13 +190,14 @@ async fn test_murmur_live_integration() {
     let failure = Arc::new(Mutex::new(None));
     let strict = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     assert!(
@@ -189,13 +211,14 @@ async fn test_murmur_live_integration() {
         .expect("Certificate challenge");
     let changed = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         Some("00".into()),
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     assert!(
@@ -204,10 +227,10 @@ async fn test_murmur_live_integration() {
     );
 
     // 2. Connect to local Murmur server
-    println!("==> Connecting to Murmur on 127.0.0.1:64738...");
+    println!("==> Connecting to Murmur on 127.0.0.1:{port}...");
     client.connect(
         "127.0.0.1".to_string(),
-        64738,
+        port,
         test_name.clone(),
         None,
         Some(identity.cert_pem),
@@ -310,11 +333,12 @@ async fn test_murmur_live_integration() {
 
 #[tokio::test]
 async fn test_ping_mumble_server_udp_and_tcp() {
+    let port = common::require_murmur();
     // 1. Local Murmur supports standard UDP ping
-    let local_ping = mumble_core::ping_mumble_server("127.0.0.1".into(), 64738, 2000).await;
+    let local_ping = mumble_core::ping_mumble_server("127.0.0.1".into(), port, 2000).await;
     assert!(
         local_ping.is_ok(),
-        "Local UDP ping to 127.0.0.1:64738 failed: {:?}",
+        "Local UDP ping failed: {:?}",
         local_ping.err()
     );
     let info = local_ping.unwrap();
@@ -336,8 +360,9 @@ async fn test_remote_ping_gameone() {
 
 // Run against the disposable admin fixture documented in scripts/test_acl.sh.
 #[tokio::test]
-#[ignore = "Requires disposable admin fixture on 127.0.0.1:64739"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn test_acl_admin_fixture() {
+    common::require_admin_murmur();
     let connected = Arc::new(Notify::new());
     let handler = TestHandler::new(
         Arc::clone(&connected),
@@ -355,7 +380,8 @@ async fn test_acl_admin_fixture() {
         "127.0.0.1",
         64739,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -414,6 +440,29 @@ async fn test_acl_admin_fixture() {
     .await
     .expect("Murmur ACL query");
     let mut updated = acl;
+    // Murmur 1.6 exits when a rule names a group that doesn't exist.
+    let mut typo = updated.clone();
+    typo.entries.push(mumble_core::ChannelAclEntry {
+        apply_here: true,
+        apply_subs: false,
+        inherited: false,
+        user_id: None,
+        group: Some("no-such-group".into()),
+        grant: 0x200,
+        deny: 0,
+    });
+    if !client.undefined_acl_groups(&typo).is_empty() {
+        assert_eq!(client.set_channel_acl(typo), 0);
+    }
+    updated.groups.push(mumble_core::ChannelAclGroup {
+        name: "swimble-integration-fixture".into(),
+        inherited: false,
+        inherit: true,
+        inheritable: true,
+        add: vec![],
+        remove: vec![],
+        inherited_members: vec![],
+    });
     updated.entries.push(mumble_core::ChannelAclEntry {
         apply_here: true,
         apply_subs: false,
@@ -640,16 +689,18 @@ async fn test_acl_admin_fixture() {
 
 #[tokio::test]
 async fn test_live_voice_stereo_and_deafening() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -666,7 +717,7 @@ async fn test_live_voice_stereo_and_deafening() {
         let identity = generate_client_identity(name.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.into(),
             None,
             Some(identity.cert_pem),
@@ -690,12 +741,12 @@ async fn test_live_voice_stereo_and_deafening() {
         tokio::time::sleep(Duration::from_millis(20)).await;
         let out = receiver.pull_speaker_pcm(960);
         assert_eq!(out.len(), 1920);
-        for pair in out.chunks_exact(2) {
+        for pair in out.as_chunks::<2>().0 {
             energy[0] += pair[0] * pair[0];
             energy[1] += pair[1] * pair[1];
         }
     }
-    sender.finish_mic_stream(None);
+    sender.finish_mic_stream();
     assert!(
         energy.iter().sum::<f32>() > 0.1,
         "Voice must traverse Murmur and decode to PCM: {energy:?}"
@@ -716,16 +767,18 @@ async fn test_live_voice_stereo_and_deafening() {
 /// by an explicit un-mute, after which the server forwards voice again.
 #[tokio::test]
 async fn undeafen_then_unmute_restores_transmission() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -742,7 +795,7 @@ async fn undeafen_then_unmute_restores_transmission() {
         let identity = generate_client_identity(name.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.into(),
             None,
             Some(identity.cert_pem),
@@ -790,7 +843,7 @@ async fn undeafen_then_unmute_restores_transmission() {
             .map(|s| s * s)
             .sum::<f32>();
     }
-    sender.finish_mic_stream(None);
+    sender.finish_mic_stream();
     assert!(energy > 0.1, "Voice must flow after un-deafen: {energy}");
 
     // Un-muting while deafened also un-deafens (Mumble client convention),
@@ -822,16 +875,18 @@ async fn wait_for(mut condition: impl FnMut() -> bool) {
 
 #[tokio::test]
 async fn native_audio_bridge_recording_and_forced_tcp() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     let _ = mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let fingerprint = failure.lock().unwrap().take().unwrap().fingerprint;
@@ -848,7 +903,7 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
         let identity = generate_client_identity(label.into());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             format!("{label}{}", std::process::id()),
             None,
             Some(identity.cert_pem),
@@ -868,7 +923,9 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
     unsafe {
         mumble_core::audio_io::swimble_audio_active(handle, true);
     }
-    assert!(receiver.start_recording(path.to_str().unwrap().into()));
+    assert!(receiver
+        .start_recording(path.to_str().unwrap().into())
+        .is_ok());
     let tone: Vec<f32> = (0..960)
         .map(|i| (i as f32 * 440.0 * 2.0 * std::f32::consts::PI / 48000.0).sin() * 0.2)
         .collect();
@@ -956,7 +1013,7 @@ async fn native_audio_recording_respects_transmission_gate() {
 
 async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: u32) {
     client.set_loopback_mode(loopback);
-    let handle = Arc::clone(&client).audio_port_handle();
+    let handle = Arc::clone(client).audio_port_handle();
     let directory = tempfile::tempdir().unwrap();
     unsafe { mumble_core::audio_io::swimble_audio_active(handle, true) };
     if loopback == 2 {
@@ -996,7 +1053,9 @@ async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: 
         ("release", 0, 0.2, -1, 0.7),
     ] {
         let path = directory.path().join(format!("{name}.wav"));
-        assert!(client.start_recording(path.to_str().unwrap().into()));
+        assert!(client
+            .start_recording(path.to_str().unwrap().into())
+            .is_ok());
         let mut preview_energy = 0.0f32;
         for (target, sample, blocks) in [
             (initial_target, initial_sample, 20),
@@ -1078,8 +1137,9 @@ async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: 
 /// PRO-01 against a real Murmur configured with `allowrecording=false`
 /// (docker run -p 64739:64738 -e MUMBLE_CONFIG_ALLOWRECORDING=false ...).
 #[tokio::test]
-#[ignore = "Requires a Murmur with recording disabled on 127.0.0.1:64739"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn live_server_forbidding_recording_is_honoured() {
+    common::require_admin_murmur();
     let handler = TestHandler::new(
         Arc::new(Notify::new()),
         Arc::new(Notify::new()),
@@ -1097,6 +1157,7 @@ async fn live_server_forbidding_recording_is_honoured() {
         64739,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let fingerprint = failure
@@ -1117,7 +1178,9 @@ async fn live_server_forbidding_recording_is_honoured() {
     wait_for(|| client.get_connection_status() == ConnectionStatus::Connected).await;
     wait_for(|| !client.recording_allowed()).await;
     let dir = tempfile::tempdir().unwrap();
-    assert!(!client.start_recording(dir.path().join("x.wav").to_string_lossy().into()));
+    assert!(client
+        .start_recording(dir.path().join("x.wav").to_string_lossy().into())
+        .is_err());
     client.disconnect();
 }
 
@@ -1126,16 +1189,18 @@ async fn live_server_forbidding_recording_is_honoured() {
 /// without a full user-list update or another "changed avatar" line.
 #[tokio::test]
 async fn avatars_and_comments_are_fetched_on_demand() {
+    let port = common::require_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        port,
         None,
         None,
         "127.0.0.1",
-        64738,
+        port,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -1159,7 +1224,7 @@ async fn avatars_and_comments_are_fetched_on_demand() {
         let identity = generate_client_identity(name.clone());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            port,
             name.clone(),
             None,
             Some(identity.cert_pem),
@@ -1192,9 +1257,9 @@ async fn avatars_and_comments_are_fetched_on_demand() {
     let changed_lines = || {
         seen.lock()
             .unwrap()
-            .chat_messages
+            .events
             .iter()
-            .filter(|m| m.html_body.contains("changed avatar"))
+            .filter(|e| e.kind == mumble_core::ServerEventKind::AvatarChanged)
             .count()
     };
     wait_for(|| changed_lines() == 1).await;
@@ -1222,9 +1287,9 @@ async fn avatars_and_comments_are_fetched_on_demand() {
     let comment_lines = || {
         seen.lock()
             .unwrap()
-            .chat_messages
+            .events
             .iter()
-            .filter(|m| m.html_body.contains("changed comment"))
+            .filter(|e| e.kind == mumble_core::ServerEventKind::CommentChanged)
             .count()
     };
     wait_for(|| comment_lines() == 1).await;
@@ -1248,25 +1313,30 @@ async fn avatars_and_comments_are_fetched_on_demand() {
 /// SuperUser password set to `swimbletest` (`mumble-server -supw swimbletest`)
 /// so the description of the root channel can be changed.
 #[tokio::test]
-#[ignore = "Requires a Murmur on 127.0.0.1:64738 with SuperUser password swimbletest"]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn channel_descriptions_are_fetched_on_demand() {
+    common::require_admin_murmur();
     let failure = Arc::new(Mutex::new(None));
     assert!(mumble_core::connection::connect_tls(
         "127.0.0.1",
-        64738,
+        64739,
         None,
         None,
         "127.0.0.1",
-        64738,
+        64739,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
     let pin = failure.lock().unwrap().take().unwrap().fingerprint;
     let tag = std::process::id();
     let logins = [
-        ("SuperUser".to_string(), Some("swimbletest".to_string())),
+        (
+            "SuperUser".to_string(),
+            Some("swimble-local-acl-fixture".to_string()),
+        ),
         (format!("SwimbleDescViewer{tag}"), None),
     ];
     let mut clients = Vec::new();
@@ -1283,7 +1353,7 @@ async fn channel_descriptions_are_fetched_on_demand() {
         let identity = generate_client_identity(name.clone());
         client.connect(
             "127.0.0.1".into(),
-            64738,
+            64739,
             name.clone(),
             password.clone(),
             Some(identity.cert_pem),
@@ -1327,4 +1397,527 @@ async fn channel_descriptions_are_fetched_on_demand() {
     for client in clients {
         client.disconnect();
     }
+}
+
+/// A client that trusts exactly the certificate the server shows now.
+async fn login(
+    host: &str,
+    port: u16,
+    name: &str,
+    password: Option<&str>,
+) -> (Arc<MumbleClient>, Arc<Mutex<TestHandlerInner>>) {
+    let failure = Arc::new(Mutex::new(None));
+    let first = mumble_core::connection::connect_tls(
+        host,
+        port,
+        None,
+        None,
+        host,
+        port,
+        None,
+        Arc::clone(&failure),
+        &Default::default(),
+    )
+    .await;
+    assert!(first.is_err(), "a self-signed certificate needs approval");
+    let pin = failure.lock().unwrap().take().unwrap().fingerprint;
+    let handler = TestHandler::new(Default::default(), Default::default(), Default::default());
+    let inner = Arc::clone(&handler.inner);
+    let client = MumbleClient::new(Box::new(handler));
+    let identity = generate_client_identity(name.into());
+    client.connect(
+        host.into(),
+        port,
+        name.into(),
+        password.map(Into::into),
+        password.is_none().then_some(identity.cert_pem),
+        password.is_none().then_some(identity.key_pem),
+        Some(pin),
+    );
+    (client, inner)
+}
+
+#[tokio::test]
+async fn ipv6_login_ping_and_repeated_reconnects() {
+    let port = common::require_murmur();
+    let ping = mumble_core::ping_mumble_server("::1".into(), port, 2000).await;
+    assert!(ping.is_ok(), "UDP over IPv6: {ping:?}");
+
+    let name = format!("SwimbleV6{}", std::process::id());
+    for _ in 0..3 {
+        let (client, _) = login("::1", port, &name, None).await;
+        wait_for(|| client.get_connection_status() == ConnectionStatus::Connected).await;
+        let users = client.get_users();
+        assert_eq!(users.iter().filter(|u| u.name == name).count(), 1);
+        client.disconnect();
+        wait_for(|| client.get_connection_status() == ConnectionStatus::Disconnected).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "Run by scripts/test_acl.sh"]
+async fn bans_are_enforced_and_can_be_lifted() {
+    common::require_admin_murmur();
+    let password = Some("swimble-local-acl-fixture");
+    let (admin, events) = login("127.0.0.1", 64739, "SuperUser", password).await;
+    wait_for(|| admin.get_connection_status() == ConnectionStatus::Connected).await;
+    let name = format!("Banned{}", std::process::id());
+    let (guest, _) = login("127.0.0.1", 64739, &name, None).await;
+    let session = || {
+        let users = admin.get_users();
+        users.iter().find(|u| u.name == name).map(|u| u.session_id)
+    };
+    wait_for(|| session().is_some()).await;
+
+    let accepted = |id: u64| {
+        let events = events.lock().unwrap();
+        events.operations.iter().any(|o| {
+            o.id == id && {
+                assert_eq!(o.status, mumble_core::OperationStatus::Accepted, "{o:?}");
+                true
+            }
+        })
+    };
+    let ban = admin
+        .ban_user(session().unwrap(), Some("test".into()), true, true)
+        .unwrap();
+    wait_for(|| accepted(ban)).await;
+    wait_for(|| session().is_none()).await;
+    wait_for(|| guest.get_connection_status() != ConnectionStatus::Connected).await;
+
+    admin.request_ban_list();
+    wait_for(|| admin.get_ban_list().iter().any(|b| b.name == name)).await;
+    // A banned address never gets to see the server's certificate.
+    let shown = Arc::new(Mutex::new(None));
+    let refused = mumble_core::connection::connect_tls(
+        "127.0.0.1",
+        64739,
+        None,
+        None,
+        "127.0.0.1",
+        64739,
+        None,
+        Arc::clone(&shown),
+        &Default::default(),
+    )
+    .await;
+    assert!(refused.is_err());
+    assert!(shown.lock().unwrap().is_none(), "the ban had no effect");
+
+    let bans = admin.get_ban_list();
+    let kept = bans.iter().filter(|b| b.name != name).cloned().collect();
+    let lift = admin.update_ban_list(bans, kept).unwrap();
+    wait_for(|| accepted(lift)).await;
+    // Back in, from the same address.
+    let (again, _) = login("127.0.0.1", 64739, &name, None).await;
+    wait_for(|| again.get_connection_status() == ConnectionStatus::Connected).await;
+    for client in [&admin, &guest, &again] {
+        client.disconnect();
+    }
+}
+
+/// The original Mumble client in its container (scripts/test_original_mumble.sh).
+mod original {
+    use std::process::{Child, Command, Stdio};
+
+    pub fn run(script: &str) -> Vec<u8> {
+        let output = command(script).output().expect("docker runs");
+        output.stdout
+    }
+    pub fn start(script: &str) -> Child {
+        command(script).stdout(Stdio::piped()).spawn().unwrap()
+    }
+    fn command(script: &str) -> Command {
+        let mut command = Command::new("docker");
+        command.args(["exec", "swimble-original", "bash", "-c", script]);
+        command
+    }
+    /// The chat log, as the client shows it.
+    pub fn log(kind: &str) -> String {
+        let script = format!(
+            "xdotool mousemove 120 390 click 1 key ctrl+a ctrl+c; sleep 0.3; timeout 3 xclip -o -selection clipboard -t {kind}"
+        );
+        String::from_utf8_lossy(&run(&script)).into_owned()
+    }
+}
+
+/// Half a second of what was played, from its start.
+struct Heard {
+    sides: [Vec<f32>; 2],
+    frequency: f32,
+}
+
+impl Heard {
+    fn new(samples: &[[f32; 2]], skip: usize, frequency: f32) -> Self {
+        let start = samples
+            .iter()
+            .position(|s| s[0].abs().max(s[1].abs()) > 0.01);
+        let samples = &samples[start.unwrap_or(samples.len())..];
+        let side = |i: usize| {
+            samples
+                .iter()
+                .skip(skip)
+                .take(24000)
+                .map(|s| s[i])
+                .collect()
+        };
+        Self {
+            sides: [side(0), side(1)],
+            frequency,
+        }
+    }
+    fn levels(&self) -> [f32; 2] {
+        let level =
+            |s: &Vec<f32>| (s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32).sqrt();
+        [level(&self.sides[0]), level(&self.sides[1])]
+    }
+    /// The share of the energy that is the spoken tone, over 0.1 s pieces, so
+    /// that a skipped packet doesn't cancel the rest.
+    fn purity(&self) -> f64 {
+        let (mut matching, mut total) = (0.0f64, 1e-12f64);
+        for piece in self.sides.iter().flat_map(|side| side.chunks(4800)) {
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (i, &s) in piece.iter().enumerate() {
+                let angle = i as f64 * self.frequency as f64 * std::f64::consts::TAU / 48000.0;
+                re += s as f64 * angle.cos();
+                im += s as f64 * angle.sin();
+                total += (s as f64).powi(2);
+            }
+            matching += 2.0 * (re * re + im * im) / piece.len() as f64;
+        }
+        matching / total
+    }
+    #[track_caller]
+    fn assert_clear(&self, what: &str) {
+        let (levels, purity) = (self.levels(), self.purity());
+        assert!(
+            levels[0].max(levels[1]) > 0.02 && purity > 0.8,
+            "{what}: levels {levels:?}, purity {purity}"
+        );
+    }
+    #[track_caller]
+    fn assert_silent(&self, what: &str) {
+        let levels = self.levels();
+        assert!(
+            levels[0].max(levels[1]) < 0.005,
+            "{what}: levels {levels:?}"
+        );
+    }
+    /// Right level divided by left level.
+    fn balance(&self) -> f32 {
+        let [left, right] = self.levels();
+        right / left.max(1e-6)
+    }
+}
+
+/// A game on this machine at x = 1, reporting through Mumble Link.
+struct Game {
+    running: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Game {
+    fn start(context: &str) -> Self {
+        use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+        const SIZE: usize = 10580;
+        let name = format!("/MumbleLink.{}", unsafe { libc::getuid() });
+        let name = std::ffi::CString::new(name).unwrap();
+        let memory = unsafe {
+            // Stays when a game or Swimble quits; macOS sizes it only once.
+            let flags = libc::O_RDWR | libc::O_CREAT;
+            let fd = libc::shm_open(name.as_ptr(), flags, 0o600);
+            assert!(fd >= 0, "Mumble Link can't be opened");
+            let _ = libc::ftruncate(fd, SIZE as libc::off_t);
+            let access = libc::PROT_READ | libc::PROT_WRITE;
+            libc::mmap(std::ptr::null_mut(), SIZE, access, libc::MAP_SHARED, fd, 0)
+        };
+        assert_ne!(memory, libc::MAP_FAILED);
+        let memory = memory as usize;
+        let tick = || unsafe { (*(memory as *const AtomicU32).add(1)).load(Ordering::Relaxed) };
+        let before = tick();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(before, tick(), "a real game is using Mumble Link: quit it");
+        let context = context.as_bytes().to_vec();
+        let running = Arc::new(AtomicBool::new(true));
+        let keep = Arc::clone(&running);
+        let thread = std::thread::spawn(move || {
+            // SAFETY: the mapping is SIZE bytes long and never unmapped.
+            let word = |i: usize| unsafe { &*(memory as *const AtomicU32).add(i) };
+            let set = |i: usize, value: u32| word(i).store(value, Ordering::Relaxed);
+            for pose in [2, 267] {
+                set(pose, 1f32.to_bits()); // Mumble takes 0, 0, 0 for "no position"
+                set(pose + 5, 1f32.to_bits()); // front: +z
+                set(pose + 7, 1f32.to_bits()); // up: +y
+            }
+            for (i, c) in "Game".chars().enumerate() {
+                set(11 + i, c as u32);
+            }
+            set(532, context.len() as u32);
+            for (i, bytes) in context.chunks(4).enumerate() {
+                let mut four = [0; 4];
+                four[..bytes.len()].copy_from_slice(bytes);
+                set(533 + i, u32::from_ne_bytes(four));
+            }
+            set(0, 2);
+            for tick in 1.. {
+                if !keep.load(Ordering::Relaxed) {
+                    break;
+                }
+                set(1, tick);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            (0..SIZE / 4).for_each(|i| set(i, 0));
+        });
+        Self {
+            running,
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for Game {
+    fn drop(&mut self) {
+        self.running
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        let _ = self.thread.take().unwrap().join();
+    }
+}
+
+/// Swimble speaks a 600 Hz tone for a second; what the original client plays.
+async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> Heard {
+    let recorder = original::start(
+        "timeout 2.2 parec -d ears.monitor --raw --format=s16le --rate=48000 --channels=2",
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut clock = tokio::time::interval(Duration::from_millis(20));
+    for block in 0..50 {
+        clock.tick().await;
+        let samples = (0..960)
+            .map(|i| {
+                let t = (block * 960 + i) as f32 / 48000.0;
+                (t * 600.0 * std::f32::consts::TAU).sin() * 0.3
+            })
+            .collect();
+        client.push_mic_pcm(samples, target);
+    }
+    client.finish_mic_stream();
+    let bytes = tokio::task::spawn_blocking(|| recorder.wait_with_output().unwrap().stdout)
+        .await
+        .unwrap();
+    let sample = |b: &[u8]| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
+    let samples: Vec<[f32; 2]> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| [sample(&b[..2]), sample(&b[2..])])
+        .collect();
+    Heard::new(&samples, 0, 600.0)
+}
+
+/// The original client speaks a 440 Hz tone with push-to-talk; what Swimble plays.
+async fn heard_by_swimble(client: &MumbleClient) -> Heard {
+    let mut speech = original::start(
+        "(sox -q -n -r 48000 -c 1 -b 16 -e signed -t raw - synth 1.6 sine 440 vol 0.4 | pacat -d mic --raw --format=s16le --rate=48000 --channels=1) & \
+         sleep 0.3; mumble rpc starttalking; sleep 1; mumble rpc stoptalking; wait",
+    );
+    let mut heard = Vec::new();
+    let mut clock = tokio::time::interval(Duration::from_millis(20));
+    for _ in 0..150 {
+        clock.tick().await;
+        let out = client.pull_speaker_pcm(960);
+        heard.extend_from_slice(out.as_chunks::<2>().0);
+    }
+    let _ = speech.wait();
+    Heard::new(&heard, 4800, 440.0)
+}
+
+/// Both directions against the original client, not only another Swimble, so a
+/// mistake made the same way when sending and receiving can't hide.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "run scripts/test_original_mumble.sh"]
+async fn original_mumble_client_interoperates() {
+    // Murmur never forwards SuperUser's voice, so somebody else speaks.
+    let password = Some("swimble-local-acl-fixture");
+    let (admin, _) = login("127.0.0.1", 64739, "SuperUser", password).await;
+    let (client, inner) = login("127.0.0.1", 64739, "Swimble", None).await;
+    let user = |name: &str| {
+        let inner = inner.lock().unwrap();
+        inner.users.iter().find(|u| u.name == name).cloned()
+    };
+    wait_for(|| user("Original").is_some() && user("Swimble").is_some()).await;
+    let them = user("Original").unwrap().session_id;
+
+    // Voice in the same channel, and that speech is seen to end.
+    let heard = heard_by_swimble(&client).await;
+    heard.assert_clear("Swimble hears the original client");
+    let states = inner.lock().unwrap().talking.clone();
+    assert!(states.contains(&(them, TalkingState::Talking)));
+    assert_eq!(states.last(), Some(&(them, TalkingState::Passive)));
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_clear("the original client hears Swimble");
+
+    // Text and an image, both ways.
+    client.send_chat_message(0, "<b>bold</b> from Swimble &amp; co".into());
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC";
+    client.send_chat_message(0, format!("<img src=\"data:image/png;base64,{png}\"/>"));
+    client.send_message_to(vec![], vec![], vec![them], "only for you".into());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let text = original::log("UTF8_STRING");
+    assert!(text.contains("bold from Swimble & co"), "{text}");
+    assert!(text.contains("only for you"), "{text}");
+    assert!(original::log("text/html").contains("<img"), "image shown");
+    original::run(
+        "xdotool mousemove 120 421 click 1 type 'typed <here> & sent'; xdotool key Return",
+    );
+    wait_for(|| {
+        let inner = inner.lock().unwrap();
+        let mut messages = inner.chat_messages.iter();
+        messages.any(|m| {
+            m.sender_session == them && m.html_body.contains("typed &lt;here&gt; &amp; sent")
+        })
+    })
+    .await;
+
+    // Mute, recording and priority speaker.
+    original::run("mumble rpc mute");
+    wait_for(|| user("Original").unwrap().is_self_muted).await;
+    original::run("mumble rpc unmute");
+    wait_for(|| !user("Original").unwrap().is_self_muted).await;
+    original::run("xdotool mousemove 159 43 click 1; sleep 1; xdotool mousemove 306 105 click 1");
+    wait_for(|| user("Original").unwrap().is_recording).await;
+    original::run("xdotool mousemove 493 105 click 1; sleep 0.5; xdotool key Escape");
+    wait_for(|| !user("Original").unwrap().is_recording).await;
+    client.set_recording_state(true);
+    admin.set_user_priority_speaker(them, true);
+    wait_for(|| user("Original").unwrap().is_priority_speaker).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    client.set_recording_state(false);
+    admin.set_user_priority_speaker(them, false);
+    let text = original::log("UTF8_STRING").to_lowercase();
+    assert!(text.contains("swimble started recording"), "{text}");
+    assert!(text.contains("priority speaker"), "{text}");
+
+    // From another channel nothing is heard, except by whisper, shout and listening.
+    admin.create_channel(0, "Side".into(), String::new(), 0, false);
+    let side = || {
+        let inner = inner.lock().unwrap();
+        let mut channels = inner.channels.iter();
+        channels.find(|c| c.name == "Side").map(|c| c.id)
+    };
+    wait_for(|| side().is_some()).await;
+    client.join_channel(side().unwrap());
+    wait_for(|| user("Swimble").unwrap().channel_id != 0).await;
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_silent("another channel is silent");
+    let target = |id, sessions, channel_id| mumble_core::VoiceTargetConfig {
+        id,
+        sessions,
+        channel_id,
+        group: None,
+        links: false,
+        children: false,
+    };
+    client.set_voice_target(target(1, vec![them], None));
+    client.set_voice_target(target(2, vec![], Some(0)));
+    let whisper = heard_by_original(&client, Some(1)).await;
+    whisper.assert_clear("whisper");
+    let shout = heard_by_original(&client, Some(2)).await;
+    shout.assert_clear("shout");
+    let heard = heard_by_swimble(&client).await;
+    heard.assert_silent("not listening");
+    client.set_channel_listening(0, true);
+    wait_for(|| user("Swimble").unwrap().listening_channels == [0]).await;
+    let heard = heard_by_swimble(&client).await;
+    heard.assert_clear("listening");
+    client.set_channel_listening(0, false);
+    client.join_channel(0);
+    wait_for(|| user("Swimble").unwrap().channel_id == 0).await;
+
+    // The original stands 4 m to the right, in the same game and then in another.
+    client.configure_spatial_audio(false, true, 10);
+    for (theirs, same) in [("arena", true), ("elsewhere", false)] {
+        let _game = Game::start("arena");
+        let mut game = original::start(&format!("perl /game.pl {theirs} 5 9"));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let heard = heard_by_swimble(&client).await;
+        heard.assert_clear("Swimble hears the other player");
+        let right = heard.balance();
+        let heard = heard_by_original(&client, None).await;
+        heard.assert_clear("the original hears the other player");
+        let left = heard.balance();
+        println!("{theirs}: right/left at Swimble {right}, at the original {left}");
+        if same {
+            assert!(right > 1.3, "they are on Swimble's right: {right}");
+            assert!(left < 0.75, "Swimble is on their left: {left}");
+        } else {
+            assert!((0.95..1.05).contains(&right), "no position: {right}");
+            assert!((0.95..1.05).contains(&left), "no position: {left}");
+        }
+        assert!(game.wait().unwrap().success());
+    }
+    client.disconnect();
+    admin.disconnect();
+}
+
+/// UDP stops at the server in the middle of a call and comes back later: voice
+/// goes on through TCP, then returns to UDP.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "run scripts/test_original_mumble.sh"]
+async fn voice_survives_a_udp_outage() {
+    let (client, inner) = login("127.0.0.1", 64739, "Swimble", None).await;
+    let has_original = || {
+        let inner = inner.lock().unwrap();
+        inner.users.iter().any(|u| u.name == "Original")
+    };
+    wait_for(has_original).await;
+    let firewall = |change: &str| {
+        let server = std::process::Command::new("docker")
+            .args(["inspect", "-f", "{{.HostConfig.NetworkMode}}"])
+            .arg("swimble-original")
+            .output()
+            .unwrap();
+        let network = String::from_utf8(server.stdout).unwrap();
+        let rule = ["INPUT", "-p", "udp", "--dport", "64738", "-j", "DROP"];
+        let status = std::process::Command::new("docker")
+            .args(["run", "--rm", "--user", "root", "--cap-add", "NET_ADMIN"])
+            .args(["--network", network.trim(), "swimble-original-mumble"])
+            .args(["iptables", change])
+            .args(rule)
+            .status();
+        assert!(status.unwrap().success());
+    };
+    let tunnel = |expected: bool| {
+        let client = Arc::clone(&client);
+        async move {
+            let start = std::time::Instant::now();
+            while client.get_server_connection_info().using_udp_tunnel != expected {
+                let waited = start.elapsed();
+                assert!(
+                    waited < Duration::from_secs(60),
+                    "tunnel stays {}",
+                    !expected
+                );
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            start.elapsed()
+        }
+    };
+    tunnel(false).await;
+    firewall("-A");
+    let waited = tunnel(true).await;
+    println!("UDP lost: on TCP after {waited:?}");
+    // At most 8 s of silence, and the state is refreshed every 5 s.
+    assert!(waited < Duration::from_secs(14), "{waited:?}");
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_clear("voice through TCP");
+    // Dropped, not refused: a refusal makes Docker's port forwarding choose a
+    // new port, and Murmur ignores a known user's datagrams from another port.
+    firewall("-D");
+    println!("UDP back: on UDP after {:?}", tunnel(false).await);
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_clear("voice through UDP again");
+    let states = inner.lock().unwrap().connection_statuses.clone();
+    let connects = states.iter().filter(|s| **s == ConnectionStatus::Connected);
+    assert_eq!(connects.count(), 1, "it never reconnected");
+    client.disconnect();
 }

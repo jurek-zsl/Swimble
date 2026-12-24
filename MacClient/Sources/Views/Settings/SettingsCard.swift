@@ -29,28 +29,34 @@ public struct SettingsCard<Content: View>: View {
 
 /// Standardized header for settings cards with title, SF Symbol, and optional subtitle.
 public struct SettingsSectionHeader: View {
-    let title: String
+    let title: Text
     let systemImage: String
-    let subtitle: String?
+    let subtitle: Text?
 
-    public init(_ title: String, systemImage: String, subtitle: String? = nil) {
+    /// For names and texts that aren't ours, such as a plugin's.
+    init(title: Text, systemImage: String, subtitle: Text? = nil) {
         self.title = title
         self.systemImage = systemImage
         self.subtitle = subtitle
     }
 
+    public init(_ title: LocalizedStringKey, systemImage: String, subtitle: LocalizedStringKey? = nil) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.subtitle = subtitle.map { Text($0) }
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Label {
-                Text(title)
-                    .font(.headline)
+                title.font(.headline)
             } icon: {
                 Image(systemName: systemImage)
                     .foregroundStyle(Color.accentColor)
             }
 
             if let subtitle {
-                Text(subtitle)
+                subtitle
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -61,20 +67,21 @@ public struct SettingsSectionHeader: View {
 
 /// Standardized label for settings rows with title and optional subtitle.
 public struct SettingsRowLabel: View {
-    let title: String
-    let subtitle: String?
+    let title: Text
+    let subtitle: Text?
 
-    public init(title: String, subtitle: String? = nil) {
-        self.title = title
-        self.subtitle = subtitle
+    init(title: Text, subtitle: Text? = nil) { self.title = title; self.subtitle = subtitle }
+
+    public init(title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil) {
+        self.title = Text(title)
+        self.subtitle = subtitle.map { Text($0) }
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.subheadline.bold())
+            title.font(.subheadline.bold())
             if let subtitle {
-                Text(subtitle)
+                subtitle
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,19 +100,14 @@ public struct SettingsToggleRow<LabelContent: View>: View {
         self.content = content()
     }
 
-    public init(_ title: String, subtitle: String? = nil, isOn: Binding<Bool>) where LabelContent == SettingsRowLabel {
+    public init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, isOn: Binding<Bool>) where LabelContent == SettingsRowLabel {
         self._isOn = isOn
         self.content = SettingsRowLabel(title: title, subtitle: subtitle)
     }
 
     public var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-        }
+        // The label belongs to the switch, for VoiceOver and for clicks on it.
+        Toggle(isOn: $isOn) { content.frame(maxWidth: .infinity, alignment: .leading) }
+            .toggleStyle(.switch)
     }
 }
-

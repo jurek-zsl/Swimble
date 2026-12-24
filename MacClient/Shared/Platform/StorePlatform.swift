@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything platform-specific `MumbleStore` needs: settings, audio engine,
-/// push-to-talk focus, badges, haptics, event notifications, sound cues and speech.
+/// push-to-talk focus, badges, haptics, event notifications and sound cues.
 @MainActor
 public protocol StorePlatform: AnyObject {
     var settings: any StoreSettings { get }
@@ -11,11 +11,13 @@ public protocol StorePlatform: AnyObject {
     func focusPTT(on store: MumbleStore?)
     func setUnreadBadge(_ count: Int?)
     func performHaptic()
-    func dispatchEvent(eventName: String, detail: String, store: MumbleStore,
-                       ttsOverride: String?, soundNameOverride: String?)
+    /// Notifications, speech and sounds for something that happened, each as the
+    /// user set it for that kind of event. The store writes the log line itself.
+    func dispatchEvent(_ notice: StoreNotice, store: MumbleStore)
     func playWhisperCue()
     func playPrioritySpeakerCue(isActive: Bool)
-    func speak(_ text: String)
+    /// Time since the last key, click or movement anywhere on this device; nil when unknown.
+    var secondsSinceUserInput: TimeInterval? { get }
 
     // Plugin host hooks. Plugins exist on macOS only; the defaults do nothing.
     /// The store connected, synchronized or disconnected.
@@ -29,11 +31,7 @@ public protocol StorePlatform: AnyObject {
 }
 
 extension StorePlatform {
-    /// Convenience for the common case with no TTS or sound override.
-    public func dispatchEvent(eventName: String, detail: String, store: MumbleStore) {
-        dispatchEvent(eventName: eventName, detail: detail, store: store, ttsOverride: nil, soundNameOverride: nil)
-    }
-
+    public var secondsSinceUserInput: TimeInterval? { nil }
     public func pluginConnectionChanged(store: MumbleStore) {}
     public func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool { false }
     public func pluginSelfStateChanged(store: MumbleStore) {}

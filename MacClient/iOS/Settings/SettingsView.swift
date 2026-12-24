@@ -34,13 +34,13 @@ struct SettingsView: View {
         Section {
             Picker("Transmit Mode", selection: settings.transmitMode) {
                 ForEach(TransmitMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(verbatim: mode.title).tag(mode)
                 }
             }
             if settings.wrappedValue.transmitMode == .pushToTalk {
                 Picker("Push-to-Talk Style", selection: settings.pttStyle) {
                     ForEach(PTTStyle.allCases) { style in
-                        Text(style.rawValue).tag(style)
+                        Text(verbatim: style.title).tag(style)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -139,7 +139,7 @@ struct SettingsView: View {
         Section("Appearance") {
             Picker("Theme", selection: settings.appearance) {
                 ForEach(AppearanceSetting.allCases) { option in
-                    Text(option.rawValue).tag(option)
+                    Text(verbatim: option.title).tag(option)
                 }
             }
             .pickerStyle(.segmented)
@@ -179,6 +179,17 @@ struct SettingsView: View {
             LabeledContent("Version", value: Self.versionString)
             NavigationLink("Mumble License") {
                 LicenseView()
+            }
+            NavigationLink("Acknowledgments") {
+                ScrollView {
+                    // Line by line: laid out as one text, hundreds of kilobytes would freeze the app.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(ThirdPartyNotices.lines.enumerated()), id: \.offset) { Text(verbatim: $0.element.isEmpty ? " " : $0.element) }
+                    }
+                    .font(.caption.monospaced())
+                    .padding()
+                }
+                .navigationTitle("Acknowledgments")
             }
         }
     }

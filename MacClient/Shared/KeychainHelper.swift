@@ -1,17 +1,26 @@
 import Foundation
-import Security
 
 /// Persistent secrets live only in Keychain. Legacy disk copies are removed
 /// only after a successful migration, so a locked Keychain cannot lose an identity.
 public enum KeychainHelper {
+    /// Replaced by tests before any store exists; never changed by the app.
+    nonisolated(unsafe) static var storage: any SecretStorage = SystemKeychain()
+    /// Parent of the folders that versions before the Keychain wrote to.
+    nonisolated(unsafe) static var legacyRoot = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    #if DEBUG
+    /// Tests never touch the user's Keychain or old files.
+    static func useMemoryForTests() {
+        storage = MemorySecretStorage()
+        legacyRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SwimbleTests-\(UUID().uuidString)", isDirectory: true)
+    }
+    #endif
     public static let serviceIdentity = "com.swimble.identity"
     public static let serviceServers = "com.swimble.servers"
     public static let legacyServiceIdentity = "com.mumbleglass.identity"
     public static let legacyServiceServers = "com.mumbleglass.servers"
     private struct StoredIdentity: Codable { let certPem: String; let keyPem: String }
     private static func legacyFiles(_ name: String) -> [URL] {
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return ["Swimble", "MumbleGlass"].map { root.appendingPathComponent($0).appendingPathComponent(name) }
+        ["Swimble", "MumbleGlass"].map { legacyRoot.appendingPathComponent($0).appendingPathComponent(name) }
     }
     @discardableResult
     public static func saveClientIdentity(_ identity: ClientIdentity) -> Bool {
@@ -28,7 +37,7 @@ public enum KeychainHelper {
     public struct CorruptIdentityError: LocalizedError {
         public let source: String
         public var errorDescription: String? {
-            "The stored client identity (\(source)) is damaged or incomplete. It was left untouched; restore it from a backup or import/generate a new identity in Certificate settings."
+            String(localized: "The stored client identity (\(source)) is damaged or incomplete. It was left untouched; restore it from a backup or import/generate a new identity in Certificate settings.")
         }
     }
     private static func validIdentity(certPem: String, keyPem: String) -> Bool {
@@ -39,7 +48,7 @@ public enum KeychainHelper {
         if let data = try checkedLoad(account: "identity", service: serviceIdentity) {
             guard let stored = try? JSONDecoder().decode(StoredIdentity.self, from: data),
                   validIdentity(certPem: stored.certPem, keyPem: stored.keyPem) else {
-                throw CorruptIdentityError(source: "Keychain item")
+                throw CorruptIdentityError(source: String(localized: "Keychain item"))
             }
             // Also retry cleanup left by an interrupted previous migration.
             for file in legacyFiles("identity.json") { try? FileManager.default.removeItem(at: file) }
@@ -50,7 +59,7 @@ public enum KeychainHelper {
             guard let data = try? Data(contentsOf: file) else { throw CocoaError(.fileReadNoPermission) }
             guard let value = try? JSONDecoder().decode(StoredIdentity.self, from: data),
                   validIdentity(certPem: value.certPem, keyPem: value.keyPem) else {
-                throw CorruptIdentityError(source: "legacy file \(file.lastPathComponent)")
+                throw CorruptIdentityError(source: String(localized: "legacy file \(file.lastPathComponent)"))
             }
             let identity = ClientIdentity(certPem: value.certPem, keyPem: value.keyPem)
             guard saveClientIdentity(identity) else { throw CocoaError(.fileWriteNoPermission) }
@@ -63,7 +72,7 @@ public enum KeychainHelper {
             guard let cert, let key,
                   let certPem = String(data: cert, encoding: .utf8), let keyPem = String(data: key, encoding: .utf8),
                   validIdentity(certPem: certPem, keyPem: keyPem) else {
-                throw CorruptIdentityError(source: "legacy Keychain items")
+                throw CorruptIdentityError(source: String(localized: "legacy Keychain items"))
             }
             let identity = ClientIdentity(certPem: certPem, keyPem: keyPem)
             guard saveClientIdentity(identity) else { throw CocoaError(.fileWriteNoPermission) }
@@ -103,10 +112,10 @@ public enum KeychainHelper {
     public static func migrateLegacyAccessTokens() {
         tokenLock.lock(); defer { tokenLock.unlock() }
         let key = "Swimble_AccessTokens"
-        guard let old = UserDefaults.standard.stringArray(forKey: key) else { return }
+        guard let old = AppDefaults.standard.stringArray(forKey: key) else { return }
         var merged = readTokens(account: legacyTokensAccount)
         for t in old where !merged.contains(t) { merged.append(t) }
-        if writeTokens(merged, account: legacyTokensAccount) { UserDefaults.standard.removeObject(forKey: key) }
+        if writeTokens(merged, account: legacyTokensAccount) { AppDefaults.standard.removeObject(forKey: key) }
     }
     public static func loadLegacyUnassignedTokens() -> [String] {
         tokenLock.lock(); defer { tokenLock.unlock() }
@@ -152,6 +161,15 @@ public enum KeychainHelper {
         let legacy = deleteFromKeychain(account: bookmarkId.uuidString, service: legacyServiceServers)
         return current && legacy
     }
+    // MARK: Proxy password
+    private static let serviceProxy = "com.swimble.proxy"
+    public static func loadProxyPassword() -> String? {
+        loadFromKeychain(account: "proxy", service: serviceProxy).flatMap { String(data: $0, encoding: .utf8) }
+    }
+    public static func saveProxyPassword(_ password: String) -> Bool {
+        password.isEmpty ? deleteFromKeychain(account: "proxy", service: serviceProxy)
+            : saveToKeychain(account: "proxy", service: serviceProxy, data: Data(password.utf8))
+    }
     // MARK: Plugin secrets (swimble.settings)
 
     /// Services plugins may use: `"Swimble Plugin <plugin_key>"` (set by the host).
@@ -175,26 +193,13 @@ public enum KeychainHelper {
         return saveToKeychain(account: account, service: keychainService, data: Data(value.utf8))
     }
     private static func saveToKeychain(account: String, service: String, data: Data) -> Bool {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
-        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if status == errSecSuccess { return true }
-        guard status == errSecItemNotFound else { return false }
-        var item = query; item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        storage.write(account: account, service: service, data: data)
     }
     private static func loadFromKeychain(account: String, service: String) -> Data? { try? checkedLoad(account: account, service: service) }
     private static func checkedLoad(account: String, service: String) throws -> Data? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-        return item as? Data
+        try storage.read(account: account, service: service)
     }
     private static func deleteFromKeychain(account: String, service: String) -> Bool {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
-        let status = SecItemDelete(query as CFDictionary)
-        return status == errSecSuccess || status == errSecItemNotFound
+        storage.delete(account: account, service: service)
     }
 }

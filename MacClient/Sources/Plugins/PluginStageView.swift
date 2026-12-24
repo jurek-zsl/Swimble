@@ -181,11 +181,11 @@ private struct PluginDockedStagePanel: View {
                             PluginStagePictureInPicture.enter(windowID)
                         }
                         .glassEffectID("pip", in: glassNamespace)
-                        PluginStageGlassButton(title: "Pop Out", systemImage: "macwindow") {
+                        PluginStageGlassButton(title: String(localized: "Pop Out"), systemImage: "macwindow") {
                             PluginCenter.shared.setStageMode(windowID, .window)
                         }
                         .glassEffectID("popout", in: glassNamespace)
-                        PluginStageGlassButton(title: "Close", systemImage: "xmark") {
+                        PluginStageGlassButton(title: String(localized: "Close"), systemImage: "xmark") {
                             PluginCenter.shared.userClosedWindow(windowID)
                         }
                         .glassEffectID("close", in: glassNamespace)
@@ -333,15 +333,15 @@ private struct PluginStagePiPPanel: View {
             Spacer(minLength: 6)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 6) {
-                    PluginStageGlassButton(title: "Expand", systemImage: "pip.exit") {
+                    PluginStageGlassButton(title: String(localized: "Expand"), systemImage: "pip.exit") {
                         PluginCenter.shared.setStageMode(windowID, .docked)
                     }
                     .glassEffectID("expand", in: glassNamespace)
-                    PluginStageGlassButton(title: "Pop Out", systemImage: "macwindow") {
+                    PluginStageGlassButton(title: String(localized: "Pop Out"), systemImage: "macwindow") {
                         PluginCenter.shared.setStageMode(windowID, .window)
                     }
                     .glassEffectID("popout", in: glassNamespace)
-                    PluginStageGlassButton(title: "Close", systemImage: "xmark") {
+                    PluginStageGlassButton(title: String(localized: "Close"), systemImage: "xmark") {
                         PluginCenter.shared.userClosedWindow(windowID)
                     }
                     .glassEffectID("close", in: glassNamespace)

@@ -1,508 +1,248 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
-/// User row in the channel tree displaying speaking orb, avatar, mute/deafen badges, and local volume controls.
+/// Someone in the channel tree: whether they talk, their avatar, name and state.
 public struct UserRowView: View {
-    @Bindable public var store: MumbleStore
-    public let user: UserInfo
-
-    @State private var showingPrivateMessageAlert = false
-    @State private var privateMessageInput = ""
-    @State private var showingKickAlert = false
-    @State private var kickReasonInput = ""
-    @State private var showingBanAlert = false
-    @State private var banReasonInput = ""
+    let store: MumbleStore
+    let user: UserInfo
+    @State private var dialog: UserDialog?
     @State private var isHovered = false
-    @State private var showCommentPopover = false
-    @State private var showAvatarPopover = false
-    @State private var showHoverVolume = false
+    @State private var showsComment = false
+    @State private var showsAvatar = false
+    @State private var showsVolume = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(store: MumbleStore, user: UserInfo) {
         self.store = store
         self.user = user
     }
 
-    private var isMe: Bool {
-        user.sessionId == store.mySessionId
-    }
+    private var isMe: Bool { user.sessionId == store.mySessionId }
+    private var isTalking: Bool { isMe ? store.audioEngine.isTransmitting : store.talking.person(user.sessionId).isTalking }
+    private var talkingState: TalkingState { isMe ? (store.isWhispering ? .whisper : .talking) : store.talking.person(user.sessionId).state ?? .passive }
+    private var name: String { store.displayName(user) }
 
-    private var userVolume: Float {
-        store.getUserVolume(sessionId: user.sessionId)
-    }
+    private struct Badge: Hashable { let icon: String, color: Color, text: String }
 
-    private var isLocallyMuted: Bool {
-        store.isUserLocallyMuted(sessionId: user.sessionId)
-    }
-
-    private var isTextIgnored: Bool {
-        store.isUserTextIgnored(sessionId: user.sessionId)
-    }
-
-    private var isTalking: Bool {
-        if isMe {
-            return store.audioEngine.isTransmitting
-        }
-        return user.isTalking
-    }
-
-    private var talkingState: TalkingState {
-        if isMe {
-            return store.isWhispering ? .whisper : .talking
-        }
-        return user.talkingState
-    }
-
-    /// Fetched on demand (the first read asks the server); the row updates when it arrives.
-    private var avatarImage: NSImage? {
-        guard let hash = user.textureHash, let data = store.avatarData(for: user) else { return nil }
-        return AvatarImageCache.image(hash: hash, data: data)
-    }
-
-    @ViewBuilder
-    private func avatarThumbnailView(avatar: NSImage) -> some View {
-        Button(action: { showAvatarPopover.toggle() }) {
-            Image(nsImage: avatar)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 16, height: 16)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5)
-                }
-        }
-        .buttonStyle(.plain)
-        .help("\(user.name)'s Avatar (click to view)")
-        .popover(isPresented: $showAvatarPopover) {
-            VStack(spacing: 8) {
-                Image(nsImage: avatar)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 220, maxHeight: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
-
-                Text("\(user.name)'s Avatar")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(12)
-        }
-    }
-
-    @ViewBuilder
-    private var commentPopoverContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                if let avatar = avatarImage {
-                    Image(nsImage: avatar)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: 20, height: 20)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                } else {
-                    Image(systemName: "person.crop.circle.fill")
-                        .foregroundStyle(store.accentTint)
-                }
-
-                Text(store.displayName(user))
-                    .font(.headline)
-                    .lineLimit(1)
-
-                if user.isPrioritySpeaker {
-                    Image(systemName: "star.fill")
-                        .font(.caption)
-                        .foregroundStyle(.yellow)
-                }
-
-                Spacer()
-
-                Button {
-                    showCommentPopover = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-
-            Divider()
-
-            ScrollView(.vertical, showsIndicators: true) {
-                LazyRichDescriptionView(rawHtml: store.comment(for: user), accentTint: store.accentTint,
-                                        retry: { _ = store.comment(for: user) })
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(14)
-        .frame(minWidth: 340, idealWidth: 400, maxWidth: 480)
-        .frame(minHeight: 120, maxHeight: 440)
-        .lineLimit(nil)
-    }
-
-    @ViewBuilder
-    private var commentButtonView: some View {
-        // Decided once the comment was fetched (opening the popover fetches it).
-        let hasImages = store.cachedComment(for: user).map(containsImages) ?? false
-        Button(action: { showCommentPopover.toggle() }) {
-            Image(systemName: hasImages ? "photo.badge.bubble.fill" : "text.bubble.fill")
-                .font(.caption2)
-                .foregroundStyle(hasImages ? store.accentTint : Color.blue.opacity(0.85))
-        }
-        .buttonStyle(.plain)
-        .help(hasImages ? "View Comment & Images" : "View Comment")
-        .onDemandPopover(isPresented: $showCommentPopover,
-                         text: showCommentPopover ? store.comment(for: user) : nil,
-                         arrowEdge: .trailing) {
-            commentPopoverContent
-        }
-    }
-
-    @ViewBuilder
-    private var statusBadgesView: some View {
-        if user.isPrioritySpeaker {
-            Image(systemName: "star.fill")
-                .font(.caption2)
-                .foregroundStyle(.yellow)
-                .help("Priority Speaker")
-        }
-
-        if isTextIgnored && !isMe {
-            Image(systemName: "message.badge.slash")
-                .font(.caption2)
-                .foregroundStyle(.purple)
-                .help("Text Messages Ignored")
-        }
-
-        if let uid = user.userId, uid > 0 {
-            Image(systemName: "checkmark.seal.fill")
-                .font(.caption2)
-                .foregroundStyle(.blue)
-                .help("Registered on server")
-        }
-
-        if user.isSelfMuted || user.isMuted || user.isSuppressed {
-            Image(systemName: "mic.slash.fill")
-                .font(.caption2)
-                .foregroundStyle(.red)
-        }
-
-        if user.isSelfDeafened || user.isDeafened {
-            Image(systemName: "headphones")
-                .font(.caption2)
-                .foregroundStyle(.orange)
-        }
-
-        if isLocallyMuted && !isMe {
-            Image(systemName: "speaker.slash.fill")
-                .font(.caption2)
-                .foregroundStyle(.yellow)
-        }
+    private var badges: [Badge] {
+        let setting = isMe ? LocalUserSetting() : store.localSetting(for: user)
+        var list: [Badge] = []
+        func add(_ condition: Bool, _ icon: String, _ color: Color, _ text: String) { if condition { list.append(Badge(icon: icon, color: color, text: text)) } }
+        add(ClientPreferences.shared.isFriend(user), "heart.fill", .pink, String(localized: "Friend"))
+        add((user.userId ?? 0) > 0, "checkmark.seal.fill", .blue, String(localized: "Registered on this server"))
+        add(user.isPrioritySpeaker, "star.fill", .yellow, String(localized: "Priority speaker"))
+        add(user.isRecording, "record.circle.fill", .red, String(localized: "Recording"))
+        add(user.isSuppressed, "mic.slash", .orange, String(localized: "May not speak in this channel"))
+        add(user.isMuted, "mic.slash.fill", .blue, String(localized: "Muted by the server"))
+        add(user.isSelfMuted, "mic.slash.fill", .red, String(localized: "Muted"))
+        add(user.isDeafened, "headphones.slash", .blue, String(localized: "Deafened by the server"))
+        add(user.isSelfDeafened, "headphones.slash", .red, String(localized: "Deafened"))
+        add(setting.isMuted, "speaker.slash.fill", .orange, String(localized: "Muted for you"))
+        add(setting.ignoresText, "text.badge.xmark", .purple, String(localized: "You ignore their messages"))
+        return list
     }
 
     public var body: some View {
         HStack(spacing: 8) {
             SpeakingOrbView(isTalking: isTalking, talkingState: talkingState, size: 10)
-
-            if let avatar = avatarImage {
-                avatarThumbnailView(avatar: avatar)
+            if user.textureHash != nil {
+                Button { showsAvatar.toggle() } label: { AvatarView(store: store, user: user, side: 18) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Avatar of \(name)")
+                    .popover(isPresented: $showsAvatar) { AvatarView(store: store, user: user, side: 240).padding(12) }
             }
-
-            Text(store.displayName(user))
-                .font(.system(size: 13, weight: isTalking ? .semibold : .medium))
-                .foregroundStyle(isTalking ? Color.primary : Color.secondary)
-
-            if ClientPreferences.shared.isFriend(user) { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).help("Friend") }
-            if isMe {
-                Text("(you)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+            Text(verbatim: name).fontWeight(isTalking ? .semibold : .regular).lineLimit(1)
+            if isMe { Text("(you)").font(.caption).foregroundStyle(.secondary) }
+            Spacer(minLength: 4)
+            if !isMe, SettingsState.shared.hoverUserShowsVolume, isHovered || showsVolume {
+                Button { showsVolume.toggle() } label: { Image(systemName: "speaker.wave.2.fill").font(.caption) }
+                    .buttonStyle(.borderless)
+                    .help("Volume for you")
+                    .accessibilityLabel("Volume of \(name)")
+                    .popover(isPresented: $showsVolume, arrowEdge: .trailing) { UserVolumeSlider(store: store, session: user.sessionId).padding(12) }
             }
-
-            if !isMe && isHovered && SettingsState.shared.hoverUserShowsVolume {
-                Button(action: { showHoverVolume.toggle() }) {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(store.accentTint)
-                }
-                .buttonStyle(.plain)
-                .help("Adjust volume (\(Int(userVolume * 100))%)")
-                .popover(isPresented: $showHoverVolume, arrowEdge: .trailing) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("\(user.name) Volume: \(Int(userVolume * 100))%")
-                            .font(.caption.bold())
-                        Slider(value: Binding(
-                            get: { Double(userVolume) },
-                            set: { store.setUserVolume(sessionId: user.sessionId, volume: Float($0)) }
-                        ), in: 0.0...2.0)
-                        .frame(width: 140)
-                    }
-                    .padding(10)
-                }
-            }
-
-            Spacer()
-
             if user.commentHash != nil {
-                commentButtonView
+                Button { showsComment.toggle() } label: { Image(systemName: "text.bubble").font(.caption) }
+                    .buttonStyle(.borderless)
+                    .help("Show comment")
+                    .accessibilityLabel("Comment of \(name)")
+                    .onDemandPopover(isPresented: $showsComment, text: showsComment ? store.comment(for: user) : nil, arrowEdge: .trailing) {
+                        RichTextCard(html: store.comment(for: user), retry: { _ = store.comment(for: user) }, close: { showsComment = false }) {
+                            if user.textureHash != nil { AvatarView(store: store, user: user, side: 22) }
+                            Text(verbatim: name)
+                        }
+                    }
             }
-
-            // Plugin badges/icons for this user (`user_decoration` slot).
             PluginDecorationsView(slot: "user_decoration", store: store, target: user.sessionId)
-
-            statusBadgesView
+            ForEach(badges, id: \.self) { badge in
+                Image(systemName: badge.icon).font(.caption).foregroundStyle(badge.color).help(badge.text).accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 3)
         .padding(.horizontal, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(
-                    isTalking
-                        ? Color.green.opacity(0.12)
-                        : (isHovered ? Color.secondary.opacity(0.12) : Color.clear)
-                )
-        )
-        .animation(.easeInOut(duration: 0.15), value: isTalking)
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .contentShape(Rectangle())
-        .selectionDisabled(true)
-        .draggable(String(user.sessionId))
-        .overlay(
-            UserContextMenuOverlay(
-                store: store,
-                user: user,
-                onPrivateMessage: {
-                    privateMessageInput = ""
-                    showingPrivateMessageAlert = true
-                },
-                onKick: {
-                    kickReasonInput = ""
-                    showingKickAlert = true
-                },
-                onBan: {
-                    banReasonInput = ""
-                    showingBanAlert = true
-                },
-                onComment: {
-                    showCommentPopover = true
-                },
-                onAvatar: {
-                    showAvatarPopover = true
-                },
-                onPickAvatar: {
-                    pickAndSetAvatar()
-                }
-            )
-        )
-        .contextMenu {
-            if !isMe {
-                Text(store.displayName(user))
-                    .font(.headline)
-                Divider()
-
-                Button("Information") {
-                    store.requestUserStats(sessionId: user.sessionId)
-                }
-
-                Divider()
-
-                if user.commentHash != nil {
-                    Button("View Comment & Images...") {
-                        showCommentPopover = true
-                    }
-                }
-
-                if avatarImage != nil {
-                    Button("View Full Avatar...") {
-                        showAvatarPopover = true
-                    }
-                }
-
-                if user.commentHash != nil || avatarImage != nil {
-                    Divider()
-                }
-
-                Button("Send Private Message...") {
-                    privateMessageInput = ""
-                    showingPrivateMessageAlert = true
-                }
-
-                Button("Whisper to User") {
-                    let config = VoiceTargetConfig(
-                        id: 1,
-                        sessions: [user.sessionId],
-                        channelId: nil,
-                        group: nil,
-                        links: false,
-                        children: false
-                    )
-                    store.setupVoiceTarget(config: config)
-                    store.setWhispering(true, targetId: 1)
-                }
-
-                Divider()
-
-                Toggle("Local Mute", isOn: Binding(
-                    get: { store.isUserLocallyMuted(sessionId: user.sessionId) },
-                    set: { store.setUserLocallyMuted(sessionId: user.sessionId, muted: $0) }
-                ))
-
-                Toggle("Ignore Text Messages", isOn: Binding(
-                    get: { store.isUserTextIgnored(sessionId: user.sessionId) },
-                    set: { _ in store.toggleIgnoreTextMessages(sessionId: user.sessionId) }
-                ))
-
-                Divider()
-
-                Slider(
-                    value: Binding(
-                        get: { Double(store.getUserVolume(sessionId: user.sessionId)) },
-                        set: { store.setUserVolume(sessionId: user.sessionId, volume: Float($0)) }
-                    ),
-                    in: 0.0...2.0,
-                    step: 0.05
-                ) {
-                    Text("Volume: \(Int(userVolume * 100))%")
-                }
-
-                Divider()
-
-                Menu("Admin Actions") {
-                    Button(user.isPrioritySpeaker ? "Revoke Priority Speaker" : "Grant Priority Speaker") {
-                        store.setUserPrioritySpeaker(sessionId: user.sessionId, priority: !user.isPrioritySpeaker)
-                    }.disabled(!store.hasPermission(0x10, in: user.channelId))
-
-                    Button(user.isMuted ? "Server Unmute" : "Server Mute") {
-                        store.setUserServerMuteDeaf(sessionId: user.sessionId, mute: !user.isMuted, deaf: user.isDeafened)
-                    }.disabled(!store.hasPermission(0x10, in: user.channelId))
-
-                    Button(user.isDeafened ? "Server Undeafen" : "Server Deafen") {
-                        store.setUserServerMuteDeaf(sessionId: user.sessionId, mute: user.isMuted, deaf: !user.isDeafened)
-                    }.disabled(!store.hasPermission(0x10, in: user.channelId))
-
-                    Divider()
-
-                    Button("Kick User...", role: .destructive) {
-                        kickReasonInput = ""
-                        showingKickAlert = true
-                    }.disabled(!store.hasPermission(0x10000, in: 0) && !store.hasPermission(0x20, in: user.channelId))
-
-                    Button("Ban User...", role: .destructive) {
-                        banReasonInput = ""
-                        showingBanAlert = true
-                    }.disabled(!store.hasPermission(0x20000, in: 0))
-                }
-            } else {
-                Text("\(user.name) (You)")
-                    .font(.headline)
-                Divider()
-
-                Button("Information") {
-                    store.requestUserStats(sessionId: user.sessionId)
-                }
-
-                Divider()
-
-                Button("Register on Server") {
-                    store.registerUser()
-                }
-
-                Button("Change Comment & Images...") {
-                    store.activeModal = .changeComment
-                }
-
-                Button("Set Avatar Image...") {
-                    pickAndSetAvatar()
-                }
-
-                if avatarImage != nil {
-                    Button("Remove Avatar", role: .destructive) {
-                        store.removeAvatar()
-                    }
-                }
-
-                Divider()
-
-                Button(store.isSelfMuted ? "Unmute Self" : "Mute Self") {
-                    store.toggleSelfMute()
-                }
-                Button(store.isSelfDeafened ? "Undeafen Self" : "Deafen Self") {
-                    store.toggleSelfDeaf()
-                }
-                Button(store.isMyPrioritySpeaker ? "Disable Priority Speaker" : "Enable Priority Speaker") {
-                    store.toggleSelfPrioritySpeaker()
-                }
-            }
-
-            // Plugin items (`user_menu` slot), shared with the AppKit menu in UserContextMenuView.
-            if let context = PluginMenuProvider.userContext(store: store, session: user.sessionId) {
-                PluginMenuSlotView(slot: "user_menu", context: context)
-            }
-        }
-        .alert("Send Private Message to \(user.name)", isPresented: $showingPrivateMessageAlert) {
-            TextField("Message", text: $privateMessageInput)
-            Button("Send") {
-                store.sendUserMessage(sessionId: user.sessionId, message: privateMessageInput)
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert("Kick \(user.name)", isPresented: $showingKickAlert) {
-            TextField("Reason (optional)", text: $kickReasonInput)
-            Button("Kick", role: .destructive) {
-                store.kickUser(sessionId: user.sessionId, reason: kickReasonInput.isEmpty ? nil : kickReasonInput)
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert("Ban \(user.name)", isPresented: $showingBanAlert) {
-            TextField("Reason (optional)", text: $banReasonInput)
-            Button("Ban", role: .destructive) {
-                store.banUser(sessionId: user.sessionId, reason: banReasonInput.isEmpty ? nil : banReasonInput)
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+        .background(isTalking ? Color.green.opacity(0.14) : isHovered ? Color.secondary.opacity(0.12) : .clear, in: .rect(cornerRadius: 6))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isTalking)
+        .onHover { isHovered = $0 }
+        .contentShape(.rect)
+        .selectionDisabled()
+        .draggable(store.dragItem(for: user)) { Label { Text(verbatim: name) } icon: { Image(systemName: "person.fill") }.padding(6) }
+        .overlay { RightClickMenu { NSMenu(entries: menuEntries) } }
+        .contextMenu { MenuEntriesView(entries: menuEntries) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
+        .accessibilityValue(spokenState(isTalking: isTalking, badges: badges.map(\.text)))
+        .sheet(item: $dialog) { UserDialogView(store: store, user: user, dialog: $0) }
     }
 
-    private func pickAndSetAvatar() {
-        guard let img = ChatImageHelper.pickImageFile() else { return }
-        let targetSize = NSSize(width: 128, height: 128)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: 128,
-            pixelsHigh: 128,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else { return }
-        rep.size = targetSize
+    private func spokenState(isTalking: Bool, badges: [String]) -> String {
+        let states: [String] = isTalking ? [String(localized: "Talking")] + badges : badges
+        return states.formatted(.list(type: .and))
+    }
 
-        NSGraphicsContext.saveGraphicsState()
-        let context = NSGraphicsContext(bitmapImageRep: rep)
-        NSGraphicsContext.current = context
-        img.draw(in: NSRect(origin: .zero, size: targetSize), from: NSRect(origin: .zero, size: img.size), operation: .copy, fraction: 1.0)
-        NSGraphicsContext.restoreGraphicsState()
+    private var menuEntries: [MenuEntry] {
+        UserMenu.entries(store: store, user: user,
+                         open: { if $0 == .message { store.compose(to: .users([user.sessionId])) } else { dialog = $0 } },
+                         showComment: { showsComment = true }, showAvatar: { showsAvatar = true },
+                         pickAvatar: { AvatarPicker.choose(for: store) })
+            + pluginEntries
+    }
 
-        if let pngData = rep.representation(using: .png, properties: [:]) {
-            store.setAvatar(data: pngData)
+    private var pluginEntries: [MenuEntry] {
+        guard let context = PluginMenuProvider.userContext(store: store, session: user.sessionId) else { return [] }
+        return PluginMenuProvider.entries(slot: "user_menu", context: context)
+    }
+}
+
+struct UserVolumeSlider: View {
+    let store: MumbleStore
+    let session: UInt32
+
+    var body: some View {
+        let volume = store.localSetting(sessionId: session).volume
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Volume for you: \(Double(volume).formatted(.percent.precision(.fractionLength(0))))").font(.callout.monospacedDigit())
+            Slider(value: Binding(get: { store.localSetting(sessionId: session).volume },
+                                  set: { new in store.changeLocalSetting(sessionId: session) { $0.volume = new } }), in: 0...2) { Text("Volume for you") }
+                .labelsHidden()
+                .frame(width: 180)
         }
     }
 }
 
-/// Decoded user avatars keyed by their texture hash, so row re-renders don't
-/// decode the image again.
-private enum AvatarImageCache {
-    nonisolated(unsafe) static let cache = NSCache<NSString, NSImage>()
+/// Someone's avatar, decoded small and off the main thread. Fetched from the
+/// server when it is first shown.
+struct AvatarView: View {
+    let store: MumbleStore
+    let user: UserInfo
+    let side: CGFloat
+    @State private var image: CGImage?
 
-    static func image(hash: String, data: Data) -> NSImage? {
-        let key = hash as NSString
-        if let cached = cache.object(forKey: key) { return cached }
-        guard let image = NSImage(data: data) else { return nil }
-        cache.setObject(image, forKey: key)
-        return image
+    var body: some View {
+        let data = store.avatarData(for: user)
+        Group {
+            if let image {
+                Image(decorative: image, scale: 2).resizable().scaledToFill()
+            } else {
+                Image(systemName: "person.crop.square.fill").resizable().foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: side / 5))
+        .task(id: data) {
+            guard let data else { image = nil; return }
+            image = await ChatImageCache.shared.result(for: data).image
+        }
+    }
+}
+
+@MainActor
+enum AvatarPicker {
+    static func choose(for store: MumbleStore) {
+        guard let source = ImagePicker.chooseFile() else { return }
+        let limit = Int(store.connectionInfo?.maxImageMessageLength ?? 0)
+        Task {
+            let avatar = await Task.detached { OutgoingImage.avatar(from: source, maxBytes: limit > 0 ? min(limit, 120_000) : 120_000) }.value
+            if let avatar { store.setAvatar(data: avatar) } else { store.logWarning(String(localized: "This image can't be used as an avatar.")) }
+        }
+    }
+}
+
+/// Kick, ban, nickname and the other questions a user's menu can ask.
+struct UserDialogView: View {
+    let store: MumbleStore
+    let user: UserInfo
+    let dialog: UserDialog
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var banCertificate = true
+    @State private var banAddress = true
+
+    private var name: String { store.displayName(user) }
+    private var maySelect: Bool { store.connectionInfo?.selectiveBans == true && user.certHash != nil }
+
+    var body: some View {
+        Form {
+            switch dialog {
+            case .kick:
+                question("Kick \(name)?", "They can connect again right away.")
+                TextField("Reason (optional)", text: $text)
+            case .ban:
+                question("Ban \(name)?", "They are disconnected and can't come back until the ban is removed.")
+                TextField("Reason (optional)", text: $text)
+                if maySelect {
+                    Toggle("Ban their certificate", isOn: $banCertificate)
+                    Toggle("Ban their address", isOn: $banAddress)
+                }
+            case .nickname:
+                question("Nickname for \(user.name)", "Only you see it, on every server where they use the same certificate. Leave it empty to use their own name.")
+                TextField("Nickname", text: $text)
+            case .resetComment:
+                question("Remove the comment of \(name)?", "This can't be undone.")
+            case .resetAvatar:
+                question("Remove the avatar of \(name)?", "This can't be undone.")
+            case .message:
+                EmptyView()
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: confirm) { Text(verbatim: action) }.disabled(dialog == .ban && !banCertificate && !banAddress)
+            }
+        }
+        .onAppear { if dialog == .nickname, let hash = user.certHash { text = ClientPreferences.shared.nicknames[hash] ?? "" } }
+    }
+
+    private func question(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private var action: String {
+        switch dialog {
+        case .kick: String(localized: "Kick")
+        case .ban: String(localized: "Ban")
+        case .nickname: String(localized: "Save")
+        case .resetComment, .resetAvatar: String(localized: "Remove")
+        case .message: ""
+        }
+    }
+
+    private func confirm() {
+        let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch dialog {
+        case .kick: store.kickUser(sessionId: user.sessionId, reason: reason.isEmpty ? nil : reason)
+        case .ban: store.banUser(sessionId: user.sessionId, reason: reason.isEmpty ? nil : reason, certificate: banCertificate, address: banAddress)
+        case .nickname: if let hash = user.certHash { ClientPreferences.shared.nicknames[hash] = reason.isEmpty ? nil : reason }
+        case .resetComment: store.resetUserComment(sessionId: user.sessionId)
+        case .resetAvatar: store.resetUserAvatar(sessionId: user.sessionId)
+        case .message: break
+        }
+        dismiss()
     }
 }

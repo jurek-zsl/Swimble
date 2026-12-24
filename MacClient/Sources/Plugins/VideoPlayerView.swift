@@ -90,7 +90,7 @@ struct SUIVideoPlayerView: View {
                 fullscreen?.close()
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(node.string("title") ?? "Video")
+            .accessibilityLabel(node.string("title") ?? String(localized: "Video"))
     }
 
     // MARK: Chrome
@@ -547,7 +547,7 @@ final class VideoPlayerFullscreen {
                                                  styleMask: [.borderless],
                                                  backing: .buffered,
                                                  defer: false)
-        window.title = node.string("title") ?? "Video"
+        window.title = node.string("title") ?? String(localized: "Video")
         window.isReleasedWhenClosed = false
         window.backgroundColor = .black
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
@@ -555,7 +555,7 @@ final class VideoPlayerFullscreen {
 
         // A fixed-size hosting view: the window never takes its size from
         // the SwiftUI content, and safe-area changes cannot resize it.
-        let hosting = NSHostingView(rootView: VideoPlayerFullscreenRoot(session: self))
+        let hosting = NSHostingView(rootView: VideoPlayerFullscreenRoot(session: self).respectsReduceMotion())
         hosting.sizingOptions = []
         hosting.safeAreaRegions = []
         hosting.frame = NSRect(origin: .zero, size: frame.size)

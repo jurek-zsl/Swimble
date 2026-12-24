@@ -25,19 +25,19 @@ final class IOSEventNotifierTests: XCTestCase {
 
     private func decide(_ event: String, _ detail: String = "alice: hello", active: Bool = false,
                         myName: String = "bob") -> NotifierDecision {
-        notifier.decide(eventName: event, detail: detail, isAppActive: active, settings: settings, myName: myName)
+        notifier.decide(StoreNotice(StoreEvent(rawValue: event)!, detail), isAppActive: active, settings: settings, myName: myName)
     }
 
     // MARK: Messages in the background
 
     func testChannelMessageBannerInBackground() {
         XCTAssertEqual(decide("Text message received"),
-                       .banner(title: "Text message received", body: "alice: hello"))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: hello"))
     }
 
     func testPrivateMessageBannerInBackground() {
         XCTAssertEqual(decide("Private text message received", "alice: psst"),
-                       .banner(title: "Private text message received", body: "alice: psst"))
+                       .banner(title: StoreEvent(rawValue: "Private text message received")!.title, body: "alice: psst"))
     }
 
     func testMessagesOffMeansNoBannerInBackground() {
@@ -54,7 +54,7 @@ final class IOSEventNotifierTests: XCTestCase {
     func testPrivateMessagesAlwaysNotifyUnderMentionsOnly() {
         settings.notifyMentionsOnly = true
         XCTAssertEqual(decide("Private text message received", "alice: lunch anyone?", myName: "bob"),
-                       .banner(title: "Private text message received", body: "alice: lunch anyone?"))
+                       .banner(title: StoreEvent(rawValue: "Private text message received")!.title, body: "alice: lunch anyone?"))
         XCTAssertEqual(decide("Private text message received", "alice: lunch anyone?", active: true, myName: "bob"),
                        .sound(IOSEventNotifier.messageSound))
         settings.notifyMessages = false
@@ -99,15 +99,15 @@ final class IOSEventNotifierTests: XCTestCase {
     func testMentionsOnlyNotifiesWhenNameAppears() {
         settings.notifyMentionsOnly = true
         XCTAssertEqual(decide("Text message received", "alice: hey bob, lunch?", myName: "bob"),
-                       .banner(title: "Text message received", body: "alice: hey bob, lunch?"))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: hey bob, lunch?"))
     }
 
     func testMentionMatchIsCaseInsensitive() {
         settings.notifyMentionsOnly = true
         XCTAssertEqual(decide("Text message received", "alice: HEY BOB", myName: "Bob"),
-                       .banner(title: "Text message received", body: "alice: HEY BOB"))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: HEY BOB"))
         XCTAssertEqual(decide("Text message received", "alice: hey bob", myName: "BOB"),
-                       .banner(title: "Text message received", body: "alice: hey bob"))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: hey bob"))
     }
 
     func testEmptyMyNameNeverCountsAsMention() {
@@ -118,7 +118,7 @@ final class IOSEventNotifierTests: XCTestCase {
 
     func testEmptyMyNameStillNotifiesWhenNotMentionsOnly() {
         XCTAssertEqual(decide("Text message received", "alice: hello", myName: ""),
-                       .banner(title: "Text message received", body: "alice: hello"))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: hello"))
     }
 
     func testLongBodyIsTruncated() {
@@ -134,7 +134,7 @@ final class IOSEventNotifierTests: XCTestCase {
     func testBodyAtLimitIsNotTruncated() {
         let exact = String(repeating: "y", count: IOSEventNotifier.maxBannerBodyLength)
         XCTAssertEqual(decide("Text message received", exact),
-                       .banner(title: "Text message received", body: exact))
+                       .banner(title: StoreEvent(rawValue: "Text message received")!.title, body: exact))
     }
 
     func testTruncationDoesNotSplitGraphemeClusters() {
@@ -149,7 +149,7 @@ final class IOSEventNotifierTests: XCTestCase {
     func testBurstOfMessagesProducesOneExpectedBannerEach() {
         let decisions = (0 ..< 500).map { decide("Text message received", "alice: message \($0)") }
         let expected = (0 ..< 500).map {
-            NotifierDecision.banner(title: "Text message received", body: "alice: message \($0)")
+            NotifierDecision.banner(title: StoreEvent(rawValue: "Text message received")!.title, body: "alice: message \($0)")
         }
         XCTAssertEqual(decisions, expected)
     }
@@ -158,14 +158,14 @@ final class IOSEventNotifierTests: XCTestCase {
 
     func testDisconnectedBannerInBackground() {
         XCTAssertEqual(decide("Disconnected", "Disconnected from Lounge"),
-                       .banner(title: "Disconnected", body: "Disconnected from Lounge"))
+                       .banner(title: StoreEvent(rawValue: "Disconnected")!.title, body: "Disconnected from Lounge"))
     }
 
     func testDisconnectedBannerIgnoresMessageSettings() {
         settings.notifyMessages = false
         settings.notifyMentionsOnly = true
         XCTAssertEqual(decide("Disconnected", "Disconnected from Lounge"),
-                       .banner(title: "Disconnected", body: "Disconnected from Lounge"))
+                       .banner(title: StoreEvent(rawValue: "Disconnected")!.title, body: "Disconnected from Lounge"))
     }
 
     func testDisconnectedInForegroundIsSilent() {
@@ -213,10 +213,10 @@ final class IOSEventNotifierTests: XCTestCase {
     }
 
     func testUnknownAndUnhandledEventsAreNone() {
-        for event in ["Something else", "", "Permission denied", "Recording state changed",
-                      "User moved (between other channels)", "You muted/deafened yourself", "You were kicked"] {
-            XCTAssertEqual(decide(event, active: true), .none, event)
-            XCTAssertEqual(decide(event, active: false), .none, event)
+        let handled: Set<StoreEvent> = [.textMessage, .privateMessage, .disconnected, .userJoinedChannel, .userLeftChannel]
+        for event in StoreEvent.allCases where !handled.contains(event) {
+            XCTAssertEqual(decide(event.rawValue, active: true), .none, event.rawValue)
+            XCTAssertEqual(decide(event.rawValue, active: false), .none, event.rawValue)
         }
     }
 

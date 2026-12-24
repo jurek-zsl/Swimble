@@ -73,9 +73,7 @@ final class VoiceBarTestPlatform: StorePlatform {
     func focusPTT(on store: MumbleStore?) {}
     func setUnreadBadge(_ count: Int?) {}
     func performHaptic() { hapticCount += 1 }
-    func dispatchEvent(eventName: String, detail: String, store: MumbleStore,
-                       ttsOverride: String?, soundNameOverride: String?) {}
+    func dispatchEvent(_ notice: StoreNotice, store: MumbleStore) {}
     func playWhisperCue() {}
     func playPrioritySpeakerCue(isActive: Bool) {}
-    func speak(_ text: String) {}
 }

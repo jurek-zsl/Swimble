@@ -1,134 +1,82 @@
-import Foundation
 import AppKit
+import Foundation
 
-/// Sound manager providing subtle audio cues for Mumble voice and chat events.
+/// The short sounds of the app.
 @MainActor
 public final class SoundManager {
     public static let shared = SoundManager()
 
-    // User settings persisted in UserDefaults
-    public var isAudioCuesEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "Swimble_AudioCuesEnabled") == nil {
-                return true // default enabled
-            }
-            return UserDefaults.standard.bool(forKey: "Swimble_AudioCuesEnabled")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "Swimble_AudioCuesEnabled")
-        }
+    /// Built-in sounds, by what they mean.
+    public enum Cue: String, CaseIterable, Sendable {
+        case on = "Pop"
+        case off = "Basso"
+        case deafened = "Funk"
+        case undeafened = "Hero"
+        case joined = "Tink"
+        case left = "Bottle"
+        case whisper = "Purr"
+        case message = "Ping"
+        case denied = "Sosumi"
+        case notable = "Glass"
     }
 
-    public var isMuteCueEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "Swimble_MuteCueEnabled") == nil {
-                return true
-            }
-            return UserDefaults.standard.bool(forKey: "Swimble_MuteCueEnabled")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "Swimble_MuteCueEnabled")
-        }
-    }
-
-    public var isUserActivityCueEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "Swimble_UserActivityCueEnabled") == nil {
-                return true
-            }
-            return UserDefaults.standard.bool(forKey: "Swimble_UserActivityCueEnabled")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "Swimble_UserActivityCueEnabled")
-        }
-    }
-
-    public var isWhisperCueEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "Swimble_WhisperCueEnabled") == nil {
-                return true
-            }
-            return UserDefaults.standard.bool(forKey: "Swimble_WhisperCueEnabled")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "Swimble_WhisperCueEnabled")
-        }
-    }
-
-    public var isMessageCueEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: "Swimble_MessageCueEnabled") == nil {
-                return true
-            }
-            return UserDefaults.standard.bool(forKey: "Swimble_MessageCueEnabled")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "Swimble_MessageCueEnabled")
-        }
-    }
+    /// Takes the sound instead of the speakers, in tests.
+    var output: ((String) -> Void)?
 
     private init() {}
 
-    // MARK: - Playback Methods
+    public func play(_ cue: Cue) { play(named: cue.rawValue) }
 
-    public func playMute(isMuted: Bool) {
-        guard isAudioCuesEnabled && isMuteCueEnabled else { return }
-        if isMuted {
-            NSSound(named: "Basso")?.play()
+    private func play(named name: String) {
+        if let output { output(name); return }
+        // A sound that is still playing doesn't start again: many people joining
+        // at once make one sound, not a wall of noise.
+        NSSound(named: name)?.play()
+    }
+
+    /// The sound for an event, unless the user turned that kind off.
+    public func play(for notice: StoreNotice, settings: SettingsState) {
+        guard settings.soundCuesEnabled else { return }
+        if notice.event == .youMuted {
+            guard settings.muteMicrophoneCue else { return }
+            if settings.muteCuePath.isEmpty { play(Self.cue(for: notice)) } else { playSound(filePath: settings.muteCuePath) }
+        } else if settings.soundfileMode == .customSound, !settings.customSoundFilePath.isEmpty {
+            playSound(filePath: settings.customSoundFilePath)
         } else {
-            NSSound(named: "Pop")?.play()
+            play(Self.cue(for: notice))
         }
     }
 
-    public func playDeafen(isDeafened: Bool) {
-        guard isAudioCuesEnabled && isMuteCueEnabled else { return }
-        if isDeafened {
-            NSSound(named: "Funk")?.play()
-        } else {
-            NSSound(named: "Hero")?.play()
+    static func cue(for notice: StoreNotice) -> Cue {
+        switch notice.event {
+        case .connected: .undeafened
+        case .disconnected, .warning: .off
+        case .youWereKicked, .userKicked, .permissionDenied: .denied
+        case .youWereMuted, .youMuted:
+            if notice.isDeafen { notice.isOn == false ? .undeafened : .deafened } else { notice.isOn == false ? .on : .off }
+        case .textMessage, .privateMessage: .message
+        case .userJoinedChannel, .userConnected: .joined
+        case .userLeftChannel, .userDisconnected: .left
+        case .recording: .notable
+        case .userMoved, .userStateChanged, .serverSuggestion, .information: .on
         }
-    }
-
-    public func playUserJoined() {
-        guard isAudioCuesEnabled && isUserActivityCueEnabled else { return }
-        NSSound(named: "Tink")?.play()
-    }
-
-    public func playUserLeft() {
-        guard isAudioCuesEnabled && isUserActivityCueEnabled else { return }
-        NSSound(named: "Bottle")?.play()
     }
 
     public func playWhisper() {
-        guard isAudioCuesEnabled && isWhisperCueEnabled else { return }
-        NSSound(named: "Purr")?.play()
-    }
-
-    public func playMessageReceived() {
-        guard isAudioCuesEnabled && isMessageCueEnabled else { return }
-        NSSound(named: "Ping")?.play()
+        let settings = SettingsState.shared
+        if settings.soundCuesEnabled, settings.whisperCueEnabled { play(.whisper) }
     }
 
     public func playPrioritySpeaker(isActive: Bool) {
-        guard isAudioCuesEnabled && isMuteCueEnabled else { return }
-        if isActive {
-            NSSound(named: "Glass")?.play()
-        } else {
-            NSSound(named: "Pop")?.play()
-        }
+        if SettingsState.shared.soundCuesEnabled { play(isActive ? .notable : .on) }
     }
 
     public func playPermissionDenied() {
-        guard isAudioCuesEnabled else { return }
-        NSSound(named: "Sosumi")?.play()
+        if SettingsState.shared.soundCuesEnabled { play(.denied) }
     }
 
-    public func playSelfMuted() {
-        playMute(isMuted: true)
-    }
-
-    /// Sounds started by plugins (Mumble API `playSample`), retained while they play.
-    private var pluginSamples: [NSSound] = []
+    /// Sounds started from files, retained while they play.
+    private var files: [NSSound] = []
 
     /// Plays a plugin sample at `volume` (0...1). Returns false if the file cannot be played.
     /// Plugin samples ignore the audio-cue switches: the plugin was enabled by the user.
@@ -136,16 +84,16 @@ public final class SoundManager {
     public func playSample(path: String, volume: Float) -> Bool {
         guard !path.isEmpty, let sound = NSSound(contentsOfFile: path, byReference: true) else { return false }
         sound.volume = max(0, min(1, volume))
-        pluginSamples.removeAll { !$0.isPlaying }
-        if pluginSamples.count >= 8 { pluginSamples.removeFirst().stop() }
-        pluginSamples.append(sound)
+        files.removeAll { !$0.isPlaying }
+        if files.count >= 8 { files.removeFirst().stop() }
+        files.append(sound)
         return sound.play()
     }
 
-    public func playSound(filePath: String?) {
-        guard let path = filePath, !path.isEmpty else { return }
-        if let sound = NSSound(contentsOfFile: path, byReference: true) {
-            sound.play()
-        }
+    @discardableResult
+    public func playSound(filePath: String?) -> Bool {
+        guard let filePath, !filePath.isEmpty else { return false }
+        if let output { output(filePath); return true }
+        return playSample(path: filePath, volume: 1)
     }
 }

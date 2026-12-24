@@ -50,7 +50,7 @@ public struct VideoSurfaceView: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(info?.label ?? "Plugin video")
+                .accessibilityLabel(info?.label ?? String(localized: "Plugin video"))
         } else {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.secondary.opacity(0.12))

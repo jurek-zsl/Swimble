@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Live glowing status orb indicating user voice transmission (Channel / Whisper / Shout).
+/// A dot that lights up, indicating user voice transmission (Channel / Whisper / Shout).
 public struct SpeakingOrbView: View {
     public let isTalking: Bool
     public var talkingState: TalkingState = .passive
@@ -31,15 +31,13 @@ public struct SpeakingOrbView: View {
                 Circle()
                     .stroke(isTalking ? activeColor.opacity(0.8) : Color.secondary.opacity(0.25), lineWidth: 1)
             )
-            .glassEffect(
-                .regular.tint(isTalking ? activeColor.opacity(0.3) : nil).interactive(),
-                in: .circle
-            )
             .shadow(
                 color: isTalking ? activeColor.opacity(0.9) : .clear,
                 radius: isTalking ? (size >= 10 ? 5 : 4) : 0
             )
             .scaleEffect(isTalking ? 1.15 : 1.0)
             .animation(.easeInOut(duration: 0.15), value: isTalking)
+            // Whoever shows it says so in words.
+            .accessibilityHidden(true)
     }
 }
