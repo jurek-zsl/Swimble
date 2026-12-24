@@ -34,6 +34,10 @@ jobs:
       # Live audio assertions share one Murmur fixture.
       - run: cargo test --manifest-path rust-core/Cargo.toml --locked -- --test-threads=1
       - run: ./scripts/test_acl.sh ${{ matrix.murmur }}
+      - name: Original Mumble client
+        run: ./scripts/test_original_mumble.sh ${{ matrix.murmur }}
+      - name: Original Mumble client, bad network
+        run: BAD_NETWORK="loss 8% delay 20ms 15ms" ./scripts/test_original_mumble.sh ${{ matrix.murmur }}
       - if: failure()
         run: ./scripts/murmur.sh logs ${{ matrix.murmur }}
   # Memory errors at the C boundaries (audio endpoints, plugins, Opus) and in

@@ -1541,18 +1541,22 @@ mod original {
     }
 }
 
-/// The share of the sound's energy at `frequency`, and its overall level.
+/// The share of the sound's energy at `frequency` (over 0.1 s pieces, so a
+/// skipped packet doesn't cancel the rest), and its overall level.
 fn tone(samples: &[f32], frequency: f32) -> (f32, f32) {
-    let (mut re, mut im, mut total) = (0.0f64, 0.0f64, 0.0f64);
-    for (i, &s) in samples.iter().enumerate() {
-        let angle = i as f64 * frequency as f64 * std::f64::consts::TAU / 48000.0;
-        re += s as f64 * angle.cos();
-        im += s as f64 * angle.sin();
-        total += (s as f64).powi(2);
+    let (mut matching, mut total) = (0.0f64, 0.0f64);
+    for piece in samples.chunks(4800) {
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for (i, &s) in piece.iter().enumerate() {
+            let angle = i as f64 * frequency as f64 * std::f64::consts::TAU / 48000.0;
+            re += s as f64 * angle.cos();
+            im += s as f64 * angle.sin();
+            total += (s as f64).powi(2);
+        }
+        matching += 2.0 * (re * re + im * im) / piece.len() as f64;
     }
-    let n = samples.len().max(1) as f64;
-    let share = 2.0 * (re * re + im * im) / n / total.max(1e-12);
-    (share as f32, (total / n).sqrt() as f32)
+    let level = (total / samples.len().max(1) as f64).sqrt();
+    ((matching / total.max(1e-12)) as f32, level as f32)
 }
 
 /// Swimble speaks a 600 Hz tone for a second; what the original client plays.
@@ -1618,18 +1622,15 @@ async fn original_mumble_client_interoperates() {
     let clear = |(share, level): (f32, f32)| share > 0.8 && level > 0.02;
     let silent = |(_, level): (f32, f32)| level < 0.005;
 
-    let (client, inner) = login(
-        "127.0.0.1",
-        64739,
-        "SuperUser",
-        Some("swimble-local-acl-fixture"),
-    )
-    .await;
+    // Murmur never forwards SuperUser's voice, so somebody else speaks.
+    let password = Some("swimble-local-acl-fixture");
+    let (admin, _) = login("127.0.0.1", 64739, "SuperUser", password).await;
+    let (client, inner) = login("127.0.0.1", 64739, "Swimble", None).await;
     let user = |name: &str| {
         let inner = inner.lock().unwrap();
         inner.users.iter().find(|u| u.name == name).cloned()
     };
-    wait_for(|| user("Original").is_some() && user("SuperUser").is_some()).await;
+    wait_for(|| user("Original").is_some() && user("Swimble").is_some()).await;
     let them = user("Original").unwrap().session_id;
 
     // Voice in the same channel, and that speech is seen to end.
@@ -1673,18 +1674,25 @@ async fn original_mumble_client_interoperates() {
     original::run("xdotool mousemove 493 105 click 1; sleep 0.5; xdotool key Escape");
     wait_for(|| !user("Original").unwrap().is_recording).await;
     client.set_recording_state(true);
-    client.set_user_priority_speaker(them, true);
+    admin.set_user_priority_speaker(them, true);
     wait_for(|| user("Original").unwrap().is_priority_speaker).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     client.set_recording_state(false);
-    client.set_user_priority_speaker(them, false);
+    admin.set_user_priority_speaker(them, false);
     let text = original::log("UTF8_STRING").to_lowercase();
-    assert!(text.contains("superuser started recording"), "{text}");
+    assert!(text.contains("swimble started recording"), "{text}");
     assert!(text.contains("priority speaker"), "{text}");
 
     // From another channel nothing is heard, except by whisper, shout and listening.
-    client.create_channel(0, "Side".into(), String::new(), 0, true);
-    wait_for(|| user("SuperUser").unwrap().channel_id != 0).await;
+    admin.create_channel(0, "Side".into(), String::new(), 0, false);
+    let side = || {
+        let inner = inner.lock().unwrap();
+        let mut channels = inner.channels.iter();
+        channels.find(|c| c.name == "Side").map(|c| c.id)
+    };
+    wait_for(|| side().is_some()).await;
+    client.join_channel(side().unwrap());
+    wait_for(|| user("Swimble").unwrap().channel_id != 0).await;
     let heard = heard_by_original(&client, None).await;
     assert!(silent(heard), "another channel is silent: {heard:?}");
     let target = |id, sessions, channel_id| mumble_core::VoiceTargetConfig {
@@ -1704,8 +1712,9 @@ async fn original_mumble_client_interoperates() {
     let heard = heard_by_swimble(&client).await;
     assert!(silent(heard), "not listening: {heard:?}");
     client.set_channel_listening(0, true);
-    wait_for(|| user("SuperUser").unwrap().listening_channels == [0]).await;
+    wait_for(|| user("Swimble").unwrap().listening_channels == [0]).await;
     let heard = heard_by_swimble(&client).await;
     assert!(clear(heard), "listening: {heard:?}");
     client.disconnect();
+    admin.disconnect();
 }
