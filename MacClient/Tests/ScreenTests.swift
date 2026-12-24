@@ -158,4 +158,18 @@ final class ScreenTests: StoreTestCase {
         XCTAssertLessThan(talking, .milliseconds(500))
         XCTAssertLessThan(users, .milliseconds(1_000))
     }
+
+    func testUpdateWindowAndCaptions() async throws {
+        let page = URL(string: "https://github.com/jurek-zsl/Swimble/releases/tag/v99.0")!
+        let notes = "## New\n- **Live captions** for everyone\n- A [link](https://example.com)\n\n### Fixed\nEverything else."
+        let release = UpdateRelease(version: "99.0", page: page, notes: notes, image: page, sha256: "", size: 1)
+        UpdateChecker.shared.found((version: "99.0", page: page, release: release))
+        try await show("update", UpdateView())
+        try await show("update", UpdateView(), dark: true)
+        fillStore()
+        LiveCaptions.shared.wrote("Can everybody hear me? I think my microphone was off.", isFinal: true, by: 2, name: "Ann", in: ObjectIdentifier(store))
+        LiveCaptions.shared.wrote("Yes, loud and", isFinal: false, by: 3, name: "Bob", in: ObjectIdentifier(store))
+        let captions = try await show("captions", ChatAndActivityView(store: store), size: CGSize(width: 640, height: 420))
+        XCTAssertNotNil(captions)
+    }
 }

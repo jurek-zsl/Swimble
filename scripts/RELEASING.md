@@ -15,8 +15,11 @@ packager signs it after embedding Opus. It creates
 universal (`arm64` + `x86_64`), so one DMG runs on Apple Silicon and Intel Macs,
 and are ad hoc signed, without Apple notarization.
 
-The packager refuses to produce a DMG unless the app executable, the bundled
-`swimble-rpc` CLI, and the embedded Opus dylib all contain both architectures.
+The packager refuses to produce a DMG unless the app executable, the widgets, the
+bundled `swimble-rpc` CLI, and the embedded Opus dylib all contain both architectures.
+
+The script also writes the version and checksum into `Casks/swimble.rb`. Commit
+that once the release is published; until then `brew install` would find no file.
 
 The packaging script copies the app into a fresh temporary staging directory outside the
 workspace, embeds
@@ -67,6 +70,15 @@ The app entitlement permits loading user-selected native plugins signed by
 other developers. Swimble hosts the Mumble plugin API and its own extension API
 (see PLUGINS.md). Review this policy when changing plugin support.
 
+The widgets (`SwimbleWidgets.appex`) are sandboxed and talk to the app through an
+app group named after the developer's team. The packager reads the team from the
+signature and adds the group; macOS needs no provisioning profile for such a
+name. Ad hoc builds have no team, so their widgets always say "Not connected".
+
+Swimble updates itself from the DMG of the latest GitHub release. Its name must
+stay `Swimble-<version>.dmg`, and the app must be notarized and signed by the
+same team as before, or installed copies refuse it.
+
 ## Release verification
 
 CI must be green on the commit. It covers versions, notices, lints, Murmur 1.5
@@ -101,6 +113,8 @@ On a Mac that never had Swimble or developer tools, Intel and Apple Silicon:
 4. A global shortcut works after allowing Accessibility.
 5. A plugin loads after it was trusted.
 6. `swimble-rpc mute` mutes the running app.
+7. The Control Center button and the widget mute the running app.
+8. The previous version offers this one, installs it and opens again.
 
 # iOS and iPadOS releases
 
