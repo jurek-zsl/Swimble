@@ -3,6 +3,16 @@
   "strings" : {
     "" : {},
     "%@" : {},
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ %lld" : {
       "localizations" : {
         "en" : {
@@ -2939,6 +2949,142 @@
                       "value" : "%arg користувача"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld others here" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld other here"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld others here"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld andere Person hier"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld andere hier"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld persona más aquí"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personas más aquí"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autre personne ici"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autres personnes ici"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inna osoba"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inne osoby"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld innych osób"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld innej osoby"
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ще %lld людина"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ще %lld людини"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ще %lld людей"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ще %lld людини"
                 }
               }
             }
@@ -8288,6 +8434,40 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatique"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматично"
+          }
+        }
+      }
+    },
     "Avatar of %@" : {
       "localizations" : {
         "de" : {
@@ -8897,6 +9077,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Між тишею й мовленням"
+          }
+        }
+      }
+    },
+    "Between your Macs, through the folder “Swimble” in iCloud Drive. Passwords and certificates stay on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischen deinen Macs, über den Ordner „Swimble“ in iCloud Drive. Passwörter und Zertifikate bleiben auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre tus Mac, mediante la carpeta «Swimble» de iCloud Drive. Las contraseñas y los certificados se quedan en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre vos Mac, par le dossier « Swimble » dans iCloud Drive. Les mots de passe et les certificats restent sur ce Mac."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Między twoimi Macami, przez folder „Swimble” w iCloud Drive. Hasła i certyfikaty zostają na tym Macu."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Між вашими Mac через папку «Swimble» в iCloud Drive. Паролі й сертифікати залишаються на цьому Mac."
           }
         }
       }
@@ -9581,6 +9795,40 @@
         }
       }
     },
+    "Captions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Субтитри"
+          }
+        }
+      }
+    },
     "Capture overruns" : {
       "localizations" : {
         "de" : {
@@ -9921,6 +10169,40 @@
         }
       }
     },
+    "Change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changement"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmiana"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зміна"
+          }
+        }
+      }
+    },
     "Change Comment and Avatar…" : {
       "localizations" : {
         "de" : {
@@ -9985,6 +10267,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Змінити коментар…"
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Змінити…"
           }
         }
       }
@@ -10529,6 +10845,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перевірити оновлення плагінів…"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher les mises à jour…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź uaktualnienia…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевірити оновлення…"
           }
         }
       }
@@ -11107,6 +11457,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Очищати чат після відключення"
+          }
+        }
+      }
+    },
+    "Click to open Swimble." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke, um Swimble zu öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para abrir Swimble."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour ouvrir Swimble."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknij, aby otworzyć Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Клацніть, щоб відкрити Swimble."
           }
         }
       }
@@ -12131,6 +12515,40 @@
         }
       }
     },
+    "Connects Swimble to one of your saved servers." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindet Swimble mit einem deiner gesicherten Server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta Swimble a uno de tus servidores guardados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecte Swimble à l’un de vos serveurs enregistrés."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Łączy Swimble z jednym z zapisanych serwerów."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підключає Swimble до одного зі збережених серверів."
+          }
+        }
+      }
+    },
     "Connects to this server" : {
       "localizations" : {
         "de" : {
@@ -12433,6 +12851,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Канал керування"
+          }
+        }
+      }
+    },
+    "Controller %@" : {
+      "comment" : "A button of a game controller, such as A or L1",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controller %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manette %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pad %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контролер %@"
           }
         }
       }
@@ -13368,6 +13821,40 @@
         }
       }
     },
+    "Deafen Me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mich taub schalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensordecerme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me rendre sourd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz mój dźwięk"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути мені звук"
+          }
+        }
+      }
+    },
     "Deafen Myself" : {
       "localizations" : {
         "de" : {
@@ -13436,6 +13923,40 @@
         }
       }
     },
+    "Deafen in Swimble" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Swimble taub schalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensordecer en Swimble"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sourd dans Swimble"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz dźwięk w Swimble"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути звук у Swimble"
+          }
+        }
+      }
+    },
     "Deafen myself" : {
       "localizations" : {
         "de" : {
@@ -13466,6 +13987,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вимкнути мій звук"
+          }
+        }
+      }
+    },
+    "Deafen or Undeafen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taub schalten oder aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensordecer o volver a oír"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendre sourd ou rétablir le son"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz lub włącz dźwięk"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути або ввімкнути звук"
           }
         }
       }
@@ -13776,6 +14331,40 @@
         }
       }
     },
+    "Deafens you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet dich taub"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te ensordece"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rend sourd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącza ci dźwięk"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимикає вам звук"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "de" : {
@@ -13840,6 +14429,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Видалити %@?"
+          }
+        }
+      }
+    },
+    "Delete All…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle löschen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar todo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout supprimer…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń wszystkie…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити все…"
+          }
+        }
+      }
+    },
+    "Delete all saved messages?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle gesicherten Nachrichten löschen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar todos los mensajes guardados?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer tous les messages enregistrés ?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usunąć wszystkie zapisane wiadomości?"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити всі збережені повідомлення?"
           }
         }
       }
@@ -15068,6 +15725,40 @@
         }
       }
     },
+    "Downloading the update" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update wird geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando la actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de la mise à jour"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobieranie uaktualnienia"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантаження оновлення"
+          }
+        }
+      }
+    },
     "Downloading…" : {
       "localizations" : {
         "de" : {
@@ -15268,6 +15959,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дублювати"
+          }
+        }
+      }
+    },
+    "Earlier messages end here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier enden frühere Nachrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí terminan los mensajes anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin des messages précédents"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu kończą się wcześniejsze wiadomości"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тут закінчуються попередні повідомлення"
           }
         }
       }
@@ -19604,6 +20329,40 @@
         }
       }
     },
+    "Install and Relaunch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installieren und neu starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar y reabrir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer et relancer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstaluj i otwórz ponownie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встановити й перезапустити"
+          }
+        }
+      }
+    },
     "Install plugin updates automatically" : {
       "localizations" : {
         "de" : {
@@ -20110,6 +20869,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Звуки входу й виходу"
+          }
+        }
+      }
+    },
+    "Join a Channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einem Kanal beitreten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar en un canal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre un canal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dołącz do kanału"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Увійти в канал"
           }
         }
       }
@@ -20795,6 +21588,40 @@
         }
       }
     },
+    "Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Język"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мова"
+          }
+        }
+      }
+    },
     "Last %@" : {
       "localizations" : {
         "de" : {
@@ -21035,6 +21862,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Залишити й підключитися"
+          }
+        }
+      }
+    },
+    "Leaves the server in Swimble." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlässt den Server in Swimble."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sale del servidor en Swimble."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitte le serveur dans Swimble."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opuszcza serwer w Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Залишає сервер у Swimble."
           }
         }
       }
@@ -21790,6 +22651,40 @@
         }
       }
     },
+    "Lists the people in the channel you are in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nennt die Personen in deinem Kanal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra quién está en tu canal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donne la liste des personnes dans votre canal."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podaje, kto jest na twoim kanale."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показує, хто є у вашому каналі."
+          }
+        }
+      }
+    },
     "Live" : {
       "localizations" : {
         "de" : {
@@ -21820,6 +22715,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Наживо"
+          }
+        }
+      }
+    },
+    "Live Captions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Untertitel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos en directo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres en direct"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy na żywo"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живі субтитри"
+          }
+        }
+      }
+    },
+    "Live captions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Untertitel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos en directo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres en direct"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy na żywo"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живі субтитри"
           }
         }
       }
@@ -23458,6 +24421,40 @@
         }
       }
     },
+    "Microphone mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonmodus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de micrófono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode micro"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryb mikrofonu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим мікрофона"
+          }
+        }
+      }
+    },
     "Microphone unavailable; listening only." : {
       "localizations" : {
         "de" : {
@@ -23969,6 +24966,40 @@
         }
       }
     },
+    "Moves you to another channel of the server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringt dich in einen anderen Kanal des Servers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te lleva a otro canal del servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous déplace dans un autre canal du serveur."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenosi cię na inny kanał serwera."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переносить вас в інший канал сервера."
+          }
+        }
+      }
+    },
     "Mumble API" : {
       "localizations" : {
         "de" : {
@@ -24135,6 +25166,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вимкнути мікрофон"
+          }
+        }
+      }
+    },
+    "Mute Me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mich stummschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciarme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me rendre muet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz mnie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути мій мікрофон"
           }
         }
       }
@@ -24309,6 +25374,40 @@
         }
       }
     },
+    "Mute in Swimble" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Swimble stummschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar en Swimble"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muet dans Swimble"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz w Swimble"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути мікрофон у Swimble"
+          }
+        }
+      }
+    },
     "Mute microphone" : {
       "localizations" : {
         "de" : {
@@ -24373,6 +25472,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вимкнути мій мікрофон"
+          }
+        }
+      }
+    },
+    "Mute or Unmute" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschalten oder aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar o quitar el silencio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper ou rétablir le micro"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz lub cofnij wyciszenie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути або ввімкнути мікрофон"
           }
         }
       }
@@ -25144,6 +26277,108 @@
         }
       }
     },
+    "Mutes or unmutes your microphone in Swimble." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet dein Mikrofon in Swimble stumm oder wieder ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silencia o activa tu micrófono en Swimble."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupe ou rétablit votre micro dans Swimble."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisza lub włącza twój mikrofon w Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимикає або вмикає ваш мікрофон у Swimble."
+          }
+        }
+      }
+    },
+    "Mutes you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet dich stumm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te silencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rend muet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisza cię"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимикає ваш мікрофон"
+          }
+        }
+      }
+    },
+    "Mutes you or keeps Swimble quiet during a Focus. When the Focus ends you stay muted until you unmute, so your microphone never opens by itself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet dich stumm oder hält Swimble während eines Fokus still. Danach bleibst du stumm, bis du es selbst aufhebst, damit dein Mikrofon nie von allein angeht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te silencia o mantiene Swimble callado durante un modo de concentración. Al terminar sigues silenciado hasta que lo quites, para que tu micrófono nunca se abra solo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rend muet ou garde Swimble silencieux pendant une concentration. À la fin, vous restez muet jusqu’à ce que vous rétablissiez votre micro : il ne s’ouvre jamais tout seul."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisza cię lub ucisza Swimble w trybie skupienia. Po jego zakończeniu pozostajesz wyciszony, dopóki sam tego nie cofniesz, więc mikrofon nigdy nie włączy się sam."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимикає ваш мікрофон або робить Swimble тихим під час фокусування. Після його завершення мікрофон лишається вимкненим, доки ви самі його не ввімкнете."
+          }
+        }
+      }
+    },
     "My Servers" : {
       "localizations" : {
         "de" : {
@@ -25790,6 +27025,40 @@
         }
       }
     },
+    "No Notifications, Sounds or Speech" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mitteilungen, Töne oder Sprachausgabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin notificaciones, sonidos ni voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ni notifications, ni sons, ni voix"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez powiadomień, dźwięków i mowy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без сповіщень, звуків і мовлення"
+          }
+        }
+      }
+    },
     "No Server Window" : {
       "localizations" : {
         "de" : {
@@ -26024,6 +27293,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Немає історії цього сервера."
+          }
+        }
+      }
+    },
+    "No notifications, sounds or speech" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mitteilungen, Töne oder Sprachausgabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin notificaciones, sonidos ni voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ni notifications, ni sons, ni voix"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez powiadomień, dźwięków i mowy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без сповіщень, звуків і мовлення"
           }
         }
       }
@@ -26300,6 +27603,74 @@
         }
       }
     },
+    "Nobody else is here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niemand sonst ist hier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nadie más aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne d’autre ici"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie ma tu nikogo innego"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тут більше нікого немає"
+          }
+        }
+      }
+    },
+    "Nobody else is in your channel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niemand sonst ist in deinem Kanal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nadie más en tu canal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne d’autre n’est dans votre canal."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na twoim kanale nie ma nikogo innego."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вашому каналі більше нікого немає."
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "de" : {
@@ -26432,6 +27803,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не підключено"
+          }
+        }
+      }
+    },
+    "Not Deafened" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht taub"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ensordecido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas sourd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dźwięk włączony"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звук увімкнено"
+          }
+        }
+      }
+    },
+    "Not Muted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht stumm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No silenciado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro ouvert"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niewyciszony"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мікрофон увімкнено"
           }
         }
       }
@@ -28272,6 +29711,40 @@
         }
       }
     },
+    "Open at login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Anmeldung öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir al iniciar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir à la connexion"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwieraj podczas logowania"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкривати під час входу"
+          }
+        }
+      }
+    },
     "Open in Browser" : {
       "localizations" : {
         "de" : {
@@ -28336,40 +29809,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкривати посилання у вашому браузері"
-          }
-        }
-      }
-    },
-    "Open the release page to download the update." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne die Release-Seite, um das Update zu laden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir la page de la version pour télécharger la mise à jour."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre la página de la versión para descargar la actualización."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otwórz stronę wydania, aby pobrać uaktualnienie."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Відкрийте сторінку випуску, щоб завантажити оновлення."
           }
         }
       }
@@ -31230,6 +32669,40 @@
         }
       }
     },
+    "Preparing captions…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel werden vorbereitet …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando los subtítulos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation des sous-titres…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przygotowywanie napisów…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підготовка субтитрів…"
+          }
+        }
+      }
+    },
     "Presets" : {
       "localizations" : {
         "de" : {
@@ -31366,36 +32839,36 @@
         }
       }
     },
-    "Press, then press the key or mouse button to use." : {
+    "Press, then press the key, mouse button or controller button to use." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke und drücke dann die gewünschte Taste oder Maustaste."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez, puis appuyez sur la touche ou le bouton de souris à utiliser."
+            "value" : "Klicke und drücke dann die gewünschte Taste, Maustaste oder Controller-Taste."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic y pulsa la tecla o el botón del ratón que quieras usar."
+            "value" : "Haz clic y pulsa la tecla, el botón del ratón o el botón del mando que quieras usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez, puis appuyez sur la touche, le bouton de souris ou de manette à utiliser."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kliknij, a potem naciśnij żądany klawisz lub przycisk myszy."
+            "value" : "Kliknij, a potem naciśnij żądany klawisz, przycisk myszy lub pada."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Клацніть, а потім натисніть потрібну клавішу або кнопку миші."
+            "value" : "Клацніть, а потім натисніть потрібну клавішу, кнопку миші або контролера."
           }
         }
       }
@@ -33882,6 +35355,40 @@
         }
       }
     },
+    "Relaunch Now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt neu starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reabrir ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relancer maintenant"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz ponownie teraz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезапустити зараз"
+          }
+        }
+      }
+    },
     "Reload" : {
       "localizations" : {
         "de" : {
@@ -34864,6 +36371,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Замінити ваш сертифікат новим?"
+          }
+        }
+      }
+    },
+    "Reply" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antworten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répondre"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpowiedz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відповісти"
           }
         }
       }
@@ -36297,6 +37838,40 @@
         }
       }
     },
+    "Save messages on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachrichten auf diesem Mac sichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar los mensajes en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les messages sur ce Mac"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisuj wiadomości na tym Macu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зберігати повідомлення на цьому Mac"
+          }
+        }
+      }
+    },
     "Save the changes to “%@”?" : {
       "localizations" : {
         "de" : {
@@ -36497,6 +38072,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Збережено у в’язці"
+          }
+        }
+      }
+    },
+    "Saved messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Nachrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensajes guardados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages enregistrés"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisane wiadomości"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Збережені повідомлення"
           }
         }
       }
@@ -37221,6 +38830,40 @@
         }
       }
     },
+    "Send a Message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Nachricht senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un mensaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un message"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyślij wiadomość"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надіслати повідомлення"
+          }
+        }
+      }
+    },
     "Send a text to your channel" : {
       "localizations" : {
         "de" : {
@@ -37387,6 +39030,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Надсилати голос через TCP"
+          }
+        }
+      }
+    },
+    "Sends a text to the channel you are in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet einen Text an deinen Kanal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía un texto a tu canal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie un texte à votre canal."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysyła tekst na twój kanał."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надсилає текст у ваш канал."
           }
         }
       }
@@ -38071,6 +39748,40 @@
         }
       }
     },
+    "Set What Swimble Does" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festlegen, was Swimble tut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definir qué hace Swimble"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir ce que fait Swimble"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustaw, co robi Swimble"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Визначити, що робить Swimble"
+          }
+        }
+      }
+    },
     "Set the position by hand" : {
       "localizations" : {
         "de" : {
@@ -38445,36 +40156,36 @@
         }
       }
     },
-    "Shortcuts control the server window you used last." : {
+    "Shortcuts control the server window you used last. They can be keys, mouse buttons or buttons of a game controller." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kurzbefehle steuern das Serverfenster, das du zuletzt benutzt hast."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les raccourcis contrôlent la dernière fenêtre de serveur utilisée."
+            "value" : "Kurzbefehle steuern das Serverfenster, das du zuletzt benutzt hast. Möglich sind Tasten, Maustasten und Tasten eines Gamecontrollers."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los atajos controlan la última ventana de servidor que usaste."
+            "value" : "Los atajos controlan la última ventana de servidor que usaste. Pueden ser teclas, botones del ratón o de un mando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis contrôlent la dernière fenêtre de serveur utilisée. Ce peuvent être des touches, des boutons de souris ou de manette."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skróty sterują ostatnio używanym oknem serwera."
+            "value" : "Skróty sterują ostatnio używanym oknem serwera. Mogą to być klawisze, przyciski myszy lub pada."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Скорочення керують вікном сервера, яке ви використовували останнім."
+            "value" : "Скорочення керують вікном сервера, яке ви використовували останнім. Це можуть бути клавіші, кнопки миші або ігрового контролера."
           }
         }
       }
@@ -39567,6 +41278,40 @@
         }
       }
     },
+    "Shows them again the next time you connect, private ones too. They aren't encrypted, and pictures are left out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt sie beim nächsten Verbinden wieder an, auch private. Sie sind nicht verschlüsselt, und Bilder fehlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los muestra de nuevo la próxima vez que te conectes, también los privados. No están cifrados y no incluyen imágenes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les affiche à nouveau à la prochaine connexion, même les messages privés. Ils ne sont pas chiffrés et les images sont omises."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuje je ponownie przy następnym połączeniu, także prywatne. Nie są szyfrowane, a obrazy są pomijane."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показує їх знову під час наступного підключення, зокрема приватні. Вони не зашифровані, а зображення не зберігаються."
+          }
+        }
+      }
+    },
     "Shows who is talking while you play or work." : {
       "localizations" : {
         "de" : {
@@ -39597,6 +41342,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показує, хто говорить, поки ви граєте або працюєте."
+          }
+        }
+      }
+    },
+    "Show…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати…"
           }
         }
       }
@@ -39971,6 +41750,40 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Software Update" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softwareupdate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización de software"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour de logiciels"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uaktualnienia"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлення програми"
           }
         }
       }
@@ -40826,6 +42639,40 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardowy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартний"
+          }
+        }
+      }
+    },
     "Start Recording" : {
       "localizations" : {
         "de" : {
@@ -41478,6 +43325,40 @@
         }
       }
     },
+    "Stops you from hearing others in Swimble, and mutes you." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hörst andere in Swimble nicht mehr und wirst stummgeschaltet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejas de oír a los demás en Swimble y te silencia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’entendez plus les autres dans Swimble et votre micro est coupé."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie słyszysz innych w Swimble, a twój mikrofon jest wyciszony."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ви не чуєте інших у Swimble, а ваш мікрофон вимкнено."
+          }
+        }
+      }
+    },
     "Store data" : {
       "localizations" : {
         "de" : {
@@ -41920,6 +43801,40 @@
         }
       }
     },
+    "Swimble isn't connected to a server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble ist mit keinem Server verbunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble no está conectado a ningún servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble n’est connecté à aucun serveur."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble nie jest połączony z serwerem."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble не підключено до сервера."
+          }
+        }
+      }
+    },
     "Swimble loads Mumble plugins and its own extensions. %@" : {
       "localizations" : {
         "de" : {
@@ -42154,6 +44069,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перемикатися на вікно сервера, яке ви використовуєте. Вимкнено: залишатися у вибраному вікні."
+          }
+        }
+      }
+    },
+    "Sync servers, friends and nicknames" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server, Freunde und Spitznamen synchronisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar servidores, amigos y apodos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniser les serveurs, amis et surnoms"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizuj serwery, znajomych i pseudonimy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронізувати сервери, друзів і псевдоніми"
           }
         }
       }
@@ -43384,6 +45333,40 @@
         }
       }
     },
+    "The download contains a different version than announced, so it wasn't installed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download enthält eine andere Version als angekündigt und wurde deshalb nicht installiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga contiene una versión distinta de la anunciada, así que no se ha instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement contient une autre version que celle annoncée ; il n’a pas été installé."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobrany plik zawiera inną wersję niż zapowiedziana, więc nie został zainstalowany."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажений файл містить іншу версію, ніж оголошено, тому його не встановлено."
+          }
+        }
+      }
+    },
     "The download is empty." : {
       "localizations" : {
         "de" : {
@@ -43452,6 +45435,40 @@
         }
       }
     },
+    "The download was damaged. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download war beschädigt. Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga estaba dañada. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement était endommagé. Réessayez."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobrany plik był uszkodzony. Spróbuj ponownie."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажений файл пошкоджено. Спробуйте ще раз."
+          }
+        }
+      }
+    },
     "The download was redirected away from https://." : {
       "localizations" : {
         "de" : {
@@ -43482,6 +45499,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завантаження переспрямовано з https://."
+          }
+        }
+      }
+    },
+    "The downloaded file couldn't be opened." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die geladene Datei konnte nicht geöffnet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido abrir el archivo descargado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir le fichier téléchargé."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się otworzyć pobranego pliku."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося відкрити завантажений файл."
           }
         }
       }
@@ -43652,6 +45703,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося прочитати файл. Спершу скопіюйте його на цей пристрій і спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "The file in iCloud Drive can't be read. A newer Swimble may have written it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei in iCloud Drive kann nicht gelesen werden. Vielleicht stammt sie von einem neueren Swimble."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el archivo de iCloud Drive. Puede que lo haya escrito un Swimble más reciente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le fichier dans iCloud Drive. Un Swimble plus récent l’a peut-être écrit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można odczytać pliku w iCloud Drive. Mogła go zapisać nowsza wersja Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдається прочитати файл в iCloud Drive. Можливо, його записала новіша версія Swimble."
           }
         }
       }
@@ -44004,6 +46089,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мікрофон повідомив непридатний формат звуку (%@)."
+          }
+        }
+      }
+    },
+    "The network changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Netzwerk hat gewechselt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La red ha cambiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le réseau a changé"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieć się zmieniła"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мережа змінилася"
+          }
+        }
+      }
+    },
+    "The network is back. Reconnecting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Netzwerk ist wieder da. Neu verbinden …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha vuelto la red. Reconectando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le réseau est revenu. Reconnexion…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieć wróciła. Ponowne łączenie…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мережа знову доступна. Перепідключення…"
           }
         }
       }
@@ -45470,6 +47623,142 @@
         }
       }
     },
+    "The update couldn't be downloaded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update konnte nicht geladen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido descargar la actualización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de télécharger la mise à jour."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się pobrać uaktualnienia."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити оновлення."
+          }
+        }
+      }
+    },
+    "The update couldn't be installed: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update konnte nicht installiert werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido instalar la actualización: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’installer la mise à jour : %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zainstalować uaktualnienia: %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося встановити оновлення: %@"
+          }
+        }
+      }
+    },
+    "The update is installed when you quit Swimble." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update wird installiert, wenn du Swimble beendest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización se instalará cuando salgas de Swimble."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise à jour sera installée quand vous quitterez Swimble."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uaktualnienie zostanie zainstalowane po zamknięciu Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлення буде встановлено, коли ви закриєте Swimble."
+          }
+        }
+      }
+    },
+    "The update isn't signed by the developer of this copy, so it wasn't installed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Update ist nicht vom Entwickler dieser Kopie signiert und wurde deshalb nicht installiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización no está firmada por el desarrollador de esta copia, así que no se ha instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise à jour n’est pas signée par le développeur de cette copie ; elle n’a pas été installée."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uaktualnienie nie jest podpisane przez dewelopera tej kopii, więc nie zostało zainstalowane."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлення не підписане розробником цієї копії, тому його не встановлено."
+          }
+        }
+      }
+    },
     "Their name becomes free, and they lose every right that was given to their account. This can't be undone." : {
       "localizations" : {
         "de" : {
@@ -45534,6 +47823,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тема"
+          }
+        }
+      }
+    },
+    "There is no channel with this name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keinen Kanal mit diesem Namen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún canal con este nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun canal ne porte ce nom."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie ma kanału o tej nazwie."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каналу з такою назвою немає."
           }
         }
       }
@@ -45636,6 +47959,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Людина може одразу підключитися знову."
+          }
+        }
+      }
+    },
+    "This Mac can't write captions; it needs Apple silicon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann keine Untertitel schreiben; dafür ist ein Apple-Chip nötig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede escribir subtítulos; hace falta un chip de Apple."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas écrire de sous-titres ; il faut une puce Apple."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten Mac nie może tworzyć napisów; potrzebny jest układ Apple."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей Mac не може створювати субтитри: потрібен чип Apple."
           }
         }
       }
@@ -45976,6 +48333,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цього каналу більше немає."
+          }
+        }
+      }
+    },
+    "This copy of Swimble can't replace itself. Download the update from the release page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Kopie von Swimble kann sich nicht selbst ersetzen. Lade das Update von der Release-Seite."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de Swimble no puede reemplazarse a sí misma. Descarga la actualización desde la página de la versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette copie de Swimble ne peut pas se remplacer elle-même. Téléchargez la mise à jour depuis la page de la version."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta kopia Swimble nie może sama się zastąpić. Pobierz uaktualnienie ze strony wydania."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ця копія Swimble не може замінити сама себе. Завантажте оновлення зі сторінки випуску."
           }
         }
       }
@@ -46736,6 +49127,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цей сервер є у вашому списку."
+          }
+        }
+      }
+    },
+    "This server is no longer saved in Swimble." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server ist nicht mehr in Swimble gesichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor ya no está guardado en Swimble."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur n’est plus enregistré dans Swimble."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten serwer nie jest już zapisany w Swimble."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей сервер більше не збережено у Swimble."
           }
         }
       }
@@ -47962,6 +50387,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Спробувати ще раз"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactiver"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Włącz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Увімкнути"
           }
         }
       }
@@ -49972,36 +52465,36 @@
         }
       }
     },
-    "Uses the Mac's own microphone while Bluetooth headphones play, because using theirs turns stereo sound into telephone quality." : {
+    "Uses the Mac's own microphone while Bluetooth headphones play, because using theirs turns stereo sound into telephone quality. Turn this off to mute by pressing the stem of your AirPods." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nutzt das Mikrofon des Mac, während Bluetooth-Kopfhörer spielen, denn mit deren Mikrofon klingt Stereoton wie ein Telefon."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilise le micro du Mac pendant qu’un casque Bluetooth joue, car utiliser le sien réduit le son stéréo à une qualité téléphonique."
+            "value" : "Nutzt das Mikrofon des Mac, während Bluetooth-Kopfhörer spielen, denn mit deren Mikrofon klingt Stereoton wie ein Telefon. Schalte dies aus, um dich mit einem Druck auf den Stiel deiner AirPods stummzuschalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa el micrófono del Mac mientras suenan unos auriculares Bluetooth, porque usar el suyo reduce el estéreo a calidad telefónica."
+            "value" : "Usa el micrófono del Mac mientras suenan unos auriculares Bluetooth, porque usar el suyo reduce el estéreo a calidad telefónica. Desactívalo para silenciarte pulsando el vástago de tus AirPods."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise le micro du Mac pendant qu’un casque Bluetooth joue, car utiliser le sien réduit le son stéréo à une qualité téléphonique. Désactivez ceci pour couper votre micro en appuyant sur la tige de vos AirPods."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Używa mikrofonu Maca, gdy grają słuchawki Bluetooth, bo użycie ich mikrofonu zmienia dźwięk stereo w jakość telefoniczną."
+            "value" : "Używa mikrofonu Maca, gdy grają słuchawki Bluetooth, bo użycie ich mikrofonu zmienia dźwięk stereo w jakość telefoniczną. Wyłącz to, aby wyciszać się naciśnięciem trzonka AirPodsów."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Використовує мікрофон Mac, поки грають навушники Bluetooth, бо з їхнім мікрофоном стереозвук стає телефонної якості."
+            "value" : "Використовує мікрофон Mac, поки грають навушники Bluetooth, бо з їхнім мікрофоном стереозвук стає телефонної якості. Вимкніть це, щоб вимикати мікрофон натисканням на ніжку AirPods."
           }
         }
       }
@@ -50682,6 +53175,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поріг активації голосом"
+          }
+        }
+      }
+    },
+    "Voice Isolation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmisolation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aislamiento de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isolement de la voix"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izolacja głosu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ізоляція голосу"
+          }
+        }
+      }
+    },
+    "Voice Isolation removes noise around you. It can be changed while you are in a call." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmisolation entfernt Geräusche um dich herum. Du kannst sie während eines Gesprächs ändern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El aislamiento de voz elimina el ruido a tu alrededor. Se puede cambiar durante una llamada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’isolement de la voix supprime le bruit autour de vous. Il se règle pendant un appel."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izolacja głosu usuwa hałas wokół ciebie. Można ją zmienić podczas rozmowy."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ізоляція голосу прибирає шум навколо вас. Її можна змінити під час розмови."
           }
         }
       }
@@ -51945,6 +54506,40 @@
         }
       }
     },
+    "Who Is in My Channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer ist in meinem Kanal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién está en mi canal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui est dans mon canal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kto jest na moim kanale"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хто в моєму каналі"
+          }
+        }
+      }
+    },
     "Who can't connect to %@" : {
       "localizations" : {
         "de" : {
@@ -52009,6 +54604,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Накладка мовців"
+          }
+        }
+      }
+    },
+    "Wide Spectrum" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breites Spektrum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amplio espectro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large spectre"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szerokie spektrum"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Широкий спектр"
           }
         }
       }
@@ -52252,6 +54881,40 @@
         }
       }
     },
+    "Writes what others say under the chat. This happens on your Mac and nothing is kept. macOS downloads the language the first time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibt unter den Chat, was andere sagen. Das geschieht auf deinem Mac, und nichts wird aufbewahrt. macOS lädt die Sprache beim ersten Mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe debajo del chat lo que dicen los demás. Ocurre en tu Mac y no se guarda nada. macOS descarga el idioma la primera vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrit sous le chat ce que disent les autres. Tout se passe sur votre Mac et rien n’est conservé. macOS télécharge la langue la première fois."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisuje pod czatem, co mówią inni. Dzieje się to na twoim Macu i nic nie jest zachowywane. macOS pobiera język za pierwszym razem."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пише під чатом, що кажуть інші. Це відбувається на вашому Mac, і нічого не зберігається. Першого разу macOS завантажує мову."
+          }
+        }
+      }
+    },
     "X" : {},
     "Y" : {},
     "You" : {
@@ -52386,6 +55049,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ви більше не пріоритетний мовець."
+          }
+        }
+      }
+    },
+    "You are no longer connected to that server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist nicht mehr mit diesem Server verbunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no estás conectado a ese servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’êtes plus connecté à ce serveur."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie masz już połączenia z tym serwerem."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ви більше не підключені до цього сервера."
           }
         }
       }
@@ -53038,6 +55735,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ви не маєте дозволу «%@»."
+          }
+        }
+      }
+    },
+    "You have %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes la %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez la %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masz wersję %@."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вас версія %@."
           }
         }
       }
@@ -53830,6 +56561,40 @@
         }
       }
     },
+    "Your channel, who is in it, and buttons to mute and deafen yourself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kanal, wer darin ist, und Tasten zum Stumm- und Taubschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu canal, quién está en él y botones para silenciarte y ensordecerte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre canal, qui s’y trouve, et des boutons pour vous rendre muet ou sourd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twój kanał, kto na nim jest, oraz przyciski do wyciszenia się i wyłączenia dźwięku."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш канал, хто в ньому, і кнопки для вимкнення мікрофона та звуку."
+          }
+        }
+      }
+    },
     "Your client certificate couldn't be loaded from the Keychain: %@" : {
       "localizations" : {
         "de" : {
@@ -53996,6 +56761,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рівень вашого мікрофона. Клацніть, щоб відкрити параметри звуку, або клацніть правою кнопкою, щоб змінити спосіб передавання."
+          }
+        }
+      }
+    },
+    "Your reply wasn't sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Antwort wurde nicht gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu respuesta no se ha enviado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre réponse n’a pas été envoyée"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoja odpowiedź nie została wysłana"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вашу відповідь не надіслано"
           }
         }
       }
@@ -54511,6 +57310,40 @@
         }
       }
     },
+    "iCloud Drive isn't turned on for this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive ist auf diesem Mac nicht eingeschaltet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive no está activado en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive n’est pas activé sur ce Mac."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive nie jest włączony na tym Macu."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive не ввімкнено на цьому Mac."
+          }
+        }
+      }
+    },
     "inherited" : {
       "localizations" : {
         "de" : {
@@ -54851,6 +57684,108 @@
         }
       }
     },
+    "macOS can't write captions in this language. Choose another one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS kann in dieser Sprache keine Untertitel schreiben. Wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no puede escribir subtítulos en este idioma. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ne peut pas écrire de sous-titres dans cette langue. Choisissez-en une autre."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS nie może tworzyć napisów w tym języku. Wybierz inny."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS не може створювати субтитри цією мовою. Виберіть іншу."
+          }
+        }
+      }
+    },
+    "macOS didn't change this: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat das nicht geändert: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no lo ha cambiado: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS n’a pas fait ce changement : %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS tego nie zmienił: %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS не змінила це: %@"
+          }
+        }
+      }
+    },
+    "macOS has to allow this first, under Login Items." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS muss das erst unter „Anmeldeobjekte“ erlauben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero hay que permitirlo en macOS, en Ítems de inicio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS doit d’abord l’autoriser, dans Ouverture."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS musi najpierw na to pozwolić w sekcji Rzeczy otwierane podczas logowania."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спершу це потрібно дозволити в macOS у розділі «Елементи входу»."
+          }
+        }
+      }
+    },
     "macOS only lets Swimble see keys in other apps with your permission." : {
       "localizations" : {
         "de" : {
@@ -55085,6 +58020,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "із %lld"
+          }
+        }
+      }
+    },
+    "picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "image"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "obraz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зображення"
           }
         }
       }
@@ -55663,6 +58632,181 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Через сервер» потребує з’єднання; більше ніхто цього не чує. Перевірка закінчиться, коли ви залишите цю сторінку."
+          }
+        }
+      }
+    },
+    "Connect to ${server}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit ${server} verbinden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar a ${server}"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à ${server}"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz z ${server}"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підключитися до ${server}"
+          }
+        }
+      }
+    },
+    "Join ${channel}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${channel} beitreten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar en ${channel}"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre ${channel}"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dołącz do ${channel}"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Увійти в ${channel}"
+          }
+        }
+      }
+    },
+    "Mute yourself: ${change}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dich stummschalten: ${change}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciarte: ${change}"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rendre muet : ${change}"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisz się: ${change}"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути свій мікрофон: ${change}"
+          }
+        }
+      }
+    },
+    "Deafen yourself: ${change}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dich taub schalten: ${change}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensordecerte: ${change}"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rendre sourd : ${change}"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłącz swój dźwięk: ${change}"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнути собі звук: ${change}"
+          }
+        }
+      }
+    },
+    "Send ${text} to my channel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${text} an meinen Kanal senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar ${text} a mi canal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer ${text} à mon canal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyślij ${text} na mój kanał"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надіслати ${text} у мій канал"
           }
         }
       }

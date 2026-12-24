@@ -46,6 +46,8 @@ final class FakePlatform: StorePlatform {
     func performHaptic() {}
     var events: [StoreNotice] = []
     func dispatchEvent(_ notice: StoreNotice, store: MumbleStore) { events.append(notice) }
+    var earlier: [SavedChatMessage] = []
+    func earlierMessages(of server: ServerBookmark) -> [SavedChatMessage] { earlier }
     func playWhisperCue() {}
     func playPrioritySpeakerCue(isActive: Bool) {}
 }

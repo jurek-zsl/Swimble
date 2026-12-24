@@ -38,6 +38,14 @@ final class MacStorePlatform: StorePlatform {
         EventNotificationManager.shared.speakOwnMessage(body)
     }
 
+    func keepMessage(_ message: SavedChatMessage, of server: ServerBookmark) {
+        if SettingsState.shared.savesChatHistory { ChatHistory.shared.add(message, of: server) }
+    }
+
+    func earlierMessages(of server: ServerBookmark) -> [SavedChatMessage] {
+        SettingsState.shared.savesChatHistory ? ChatHistory.shared.recent(of: server) : []
+    }
+
     func playWhisperCue() {
         SoundManager.shared.playWhisper()
     }
@@ -49,6 +57,7 @@ final class MacStorePlatform: StorePlatform {
     func pluginConnectionChanged(store: MumbleStore) {
         PluginCenter.shared.connectionChanged(store: store)
         HeadphoneMute.shared.sync()
+        LiveCaptions.shared.update()
     }
 
     func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool {

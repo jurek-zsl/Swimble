@@ -160,8 +160,11 @@ public final class ClientPreferences {
 
     private static let key = "Swimble_AdvancedPreferences"
 
-    private init() {
-        guard let data = AppDefaults.standard.data(forKey: Self.key) else { return }
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = AppDefaults.standard) {
+        self.defaults = defaults
+        guard let data = defaults.data(forKey: Self.key) else { return }
         if let people = try? JSONDecoder().decode(People.self, from: data) {
             friends = people.friends ?? []
             nicknames = people.nicknames ?? [:]
@@ -180,7 +183,7 @@ public final class ClientPreferences {
 
     private func save() {
         if let data = try? JSONEncoder().encode(Saved(values: values, people: People(friends: friends, nicknames: nicknames))) {
-            AppDefaults.standard.set(data, forKey: Self.key)
+            defaults.set(data, forKey: Self.key)
         }
         for store in MumbleStore.activeStores { apply(to: store) }
     }

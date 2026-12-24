@@ -52,12 +52,24 @@ struct UserInterfaceSettingsTab: View {
             }
             Section("Servers and Windows") {
                 LoginItemSwitch()
+                CloudSyncSwitch()
                 SettingSwitch("Minimal window", "Only the channels and the voice controls, without the chat.", isOn: $state.usesMinimalWindow)
                 if state.usesMinimalWindow { SettingSwitch("Keep the minimal window in front of other apps", isOn: $state.keepsMinimalWindowInFront) }
                 SettingSwitch("List favorite servers first", isOn: $state.highlightFavoriteEntriesOnTop)
                 SettingSwitch("Ask before quitting while connected", isOn: $state.displayQuitConfirmation)
             }
         }
+    }
+}
+
+/// Starts at once, like opening at login.
+private struct CloudSyncSwitch: View {
+    private let sync = CloudSync.shared
+
+    var body: some View {
+        SettingSwitch("Sync servers, friends and nicknames", "Between your Macs, through the folder “Swimble” in iCloud Drive. Passwords and certificates stay on this Mac.",
+                      isOn: Binding(get: { sync.isOn }, set: { sync.set($0) }))
+        if let problem = sync.problem { ProblemLabel(problem) }
     }
 }
 

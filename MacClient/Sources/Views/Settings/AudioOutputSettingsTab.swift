@@ -36,6 +36,7 @@ struct AudioOutputSettingsTab: View {
             Section {
                 SettingSwitch("Play whispers only from friends", "You still hear everyone in your channel.", isOn: $preferences.whispersOnlyFromFriends)
             } header: { Text("Whispers") }
+            CaptionSettings()
             Section("Recordings") {
                 Picker("Format", selection: $state.recordingFormat) { ForEach(RecordingFileFormat.allCases) { Text(verbatim: $0.title).tag($0) } }
                 SettingSwitch("One file for each speaker", "Otherwise one file, with you on the left and everyone else on the right.", isOn: $state.recordsSpeakersSeparately)

@@ -269,8 +269,26 @@ public final class MumbleStore: @unchecked Sendable {
     @ObservationIgnored private var lastInstantReconnect = Date.distantPast
 
     func appendMessage(_ message: ChatMessage) {
-        if !message.fromServer { chatDestinations[nextChatId &+ 1] = destinationText(of: message) }
+        let place = message.fromServer ? nil : destinationText(of: message)
+        chatDestinations[nextChatId &+ 1] = place
         chatMessages.append(message)
+        guard !message.fromServer, let activeBookmark else { return }
+        Self.platform.keepMessage(SavedChatMessage(time: message.timestamp, sender: message.senderName, place: place, isPrivate: message.isPrivate, html: message.htmlBody), of: activeBookmark)
+    }
+
+    /// Servers whose earlier messages this window already shows.
+    @ObservationIgnored private var serversWithHistory: Set<String> = []
+
+    /// Once for each server in a window: reconnecting must not repeat them.
+    func showEarlierMessages(of server: ServerBookmark) {
+        guard serversWithHistory.insert("\(server.username)@\(server.host.lowercased()):\(server.port)").inserted else { return }
+        let earlier = Self.platform.earlierMessages(of: server)
+        guard !earlier.isEmpty else { return }
+        for saved in earlier {
+            chatDestinations[nextChatId &+ 1] = saved.place
+            chatMessages.append(saved.message)
+        }
+        appendNotice(StoreNotice(.information, String(localized: "Earlier messages end here"), icon: "clock.arrow.circlepath"))
     }
 
     /// Adds a line of our own to the activity log.
@@ -542,6 +560,7 @@ public final class MumbleStore: @unchecked Sendable {
         reconnectTimer = nil
         finishRecordingBeforeSessionEnds()
         activeBookmark = bookmark
+        showEarlierMessages(of: bookmark)
         connectionStatus = .connecting
         connectionFailure = nil
 

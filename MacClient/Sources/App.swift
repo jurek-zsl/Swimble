@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NetworkWatcher.shared.start()
         FocusFilterState.shared.start()
         CallPublisher.shared.start()
+        CloudSync.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
         SettingsState.shared.applyTheme()
         if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }

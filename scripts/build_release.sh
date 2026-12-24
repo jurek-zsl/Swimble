@@ -28,3 +28,7 @@ RELEASE_VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' 
 "$DMG_PYTHON" scripts/package_dmg.py \
   --app build/release-derived-data/Build/Products/Release/Swimble.app \
   --output "build/Swimble-${RELEASE_VERSION}.dmg"
+
+# The Homebrew cask installs this DMG. Commit the change once it is published.
+CHECKSUM=$(cut -d' ' -f1 "build/Swimble-${RELEASE_VERSION}.dmg.sha256")
+sed -i '' -e "s/^  version \".*\"/  version \"${RELEASE_VERSION}\"/" -e "s/^  sha256 \".*\"/  sha256 \"${CHECKSUM}\"/" Casks/swimble.rb

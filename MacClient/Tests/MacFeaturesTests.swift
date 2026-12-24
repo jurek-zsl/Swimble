@@ -1,3 +1,5 @@
+import AVFoundation
+import Speech
 import XCTest
 @testable import Swimble
 
@@ -259,5 +261,149 @@ final class CallLinkTests: StoreTestCase {
         XCTAssertNil(link.takeRequest(), "done once")
         publisher.quitting()
         XCTAssertNil(link.state())
+    }
+}
+
+@MainActor
+final class ChatHistoryTests: StoreTestCase {
+    private let server = ServerBookmark(name: "Home", host: "Example.org", username: "a/b")
+    private func saved(_ number: Int, _ html: String = "hi") -> SavedChatMessage {
+        SavedChatMessage(time: UInt64(number), sender: "Ann", place: "Lobby", isPrivate: false, html: html)
+    }
+
+    func testMessagesAreKeptWithoutPicturesForTheirServerOnly() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let history = ChatHistory(folder: folder, limit: 4_000)
+        XCTAssertTrue(history.isEmpty)
+        history.add(saved(1, "<b>look</b> <IMG src=\"data:image/png;base64,AAAA\"/>"), of: server)
+        XCTAssertEqual(history.recent(of: server).map(\.html), ["<b>look</b> [picture]"])
+        XCTAssertEqual(history.recent(of: ServerBookmark(name: "", host: "other.org", username: "a/b")), [])
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: folder.path).first)
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: folder.appending(path: file).path)[.posixPermissions] as? Int, 0o600)
+        // Only the newest stay when the file gets long, and none is cut in half.
+        for number in 2...200 { history.add(saved(number), of: server) }
+        let times = history.recent(of: server).map(\.time)
+        XCTAssertEqual(times.last, 200)
+        XCTAssertEqual(times, Array(times[0]...200))
+        XCTAssertTrue((10...80).contains(times.count), "\(times.count)")
+        XCTAssertEqual(history.recent(of: server, count: 2).map(\.time), [199, 200])
+        try history.deleteAll()
+        XCTAssertTrue(history.isEmpty)
+    }
+
+    func testEarlierMessagesAreShownOnceForEachServer() {
+        platform.earlier = [saved(1, "one"), saved(2, "two")]
+        store.showEarlierMessages(of: server)
+        XCTAssertEqual(store.chatMessages.map(\.htmlBody).prefix(2), ["one", "two"])
+        XCTAssertEqual(store.chatEntries.first?.destination, "Lobby")
+        XCTAssertNotNil(store.chatEntries.last?.notice)
+        XCTAssertNil(store.replyTarget(for: store.chatMessages[0]), "nobody to answer")
+        store.showEarlierMessages(of: server)
+        XCTAssertEqual(store.chatMessages.count, 3)
+    }
+}
+
+@MainActor
+final class CloudSyncTests: XCTestCase {
+    func testChangesOfBothMacsComeTogether() {
+        let base = ["a": "1", "b": "1", "c": "1", "d": "1"], now = Date(timeIntervalSince1970: 1_000_000)
+        // Here: a changed, b deleted, e new. There: c changed, d deleted, f new.
+        let merged = SyncedItems.merge(base: base, local: ["a": "2", "c": "1", "d": "1", "e": "1"],
+                                       remote: SyncedItems(items: ["a": "1", "b": "1", "c": "3", "f": "1"], deleted: ["d": now]), now: now)
+        XCTAssertEqual(merged.items, ["a": "2", "c": "3", "e": "1", "f": "1"])
+        XCTAssertEqual(merged.deleted, ["b": now, "d": now])
+        // Only missing, not deleted: another Mac wrote at the same time.
+        XCTAssertEqual(SyncedItems.merge(base: ["a": "1"], local: ["a": "1"], remote: SyncedItems()).items, ["a": "1"])
+        // Added again after it was deleted.
+        let again = SyncedItems.merge(base: [:], local: ["a": "1"], remote: SyncedItems(deleted: ["a": now]), now: now)
+        XCTAssertEqual(again, SyncedItems(items: ["a": "1"]))
+    }
+
+    private struct Mac {
+        let defaults: UserDefaults, bookmarks: BookmarkStore, preferences: ClientPreferences, sync: CloudSync
+        @MainActor init(drive: URL) {
+            defaults = UserDefaults(suiteName: "swimble.sync.\(UUID().uuidString)")!
+            defaults.set(true, forKey: "Swimble_CloudSync")
+            bookmarks = BookmarkStore(defaults: defaults)
+            preferences = ClientPreferences(defaults: defaults)
+            sync = CloudSync(drive: drive, defaults: defaults, bookmarks: bookmarks, preferences: preferences)
+        }
+    }
+
+    func testTwoMacsShareServersFriendsAndNicknames() async throws {
+        let drive = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: drive) }
+        let one = Mac(drive: drive), two = Mac(drive: drive)
+        await one.sync.sync()
+        XCTAssertNotNil(one.sync.problem, "no iCloud Drive")
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try one.bookmarks.add(ServerBookmark(name: "Home", host: "home.example", username: "me"))
+        one.preferences.friends = ["cert"]
+        one.preferences.nicknames = ["cert": "Annie"]
+        try two.bookmarks.add(ServerBookmark(name: "Work", host: "work.example", username: "me"))
+        for mac in [one, two, one] { await mac.sync.sync(); XCTAssertNil(mac.sync.problem) }
+        XCTAssertEqual(Set(one.bookmarks.bookmarks.map(\.name)), ["Home", "Work"])
+        XCTAssertEqual(Set(two.bookmarks.bookmarks.map(\.name)), ["Home", "Work"])
+        XCTAssertEqual(two.preferences.friends, ["cert"])
+        XCTAssertEqual(two.preferences.nicknames, ["cert": "Annie"])
+
+        try two.bookmarks.setFavorite(XCTUnwrap(two.bookmarks.bookmarks.first { $0.name == "Home" }).id, true)
+        try two.bookmarks.delete(XCTUnwrap(two.bookmarks.bookmarks.first { $0.name == "Work" }).id)
+        two.preferences.friends = []
+        for mac in [two, one] { await mac.sync.sync() }
+        XCTAssertEqual(one.bookmarks.bookmarks.map(\.name), ["Home"])
+        XCTAssertTrue(one.bookmarks.bookmarks[0].isFavorite)
+        XCTAssertTrue(one.preferences.friends.isEmpty)
+
+        // A file that went missing or can't be read never deletes anything.
+        let file = drive.appending(path: "Swimble/Servers.json")
+        try FileManager.default.removeItem(at: file)
+        await one.sync.sync()
+        XCTAssertEqual(one.bookmarks.bookmarks.count, 1)
+        try Data("nonsense".utf8).write(to: file)
+        await one.sync.sync()
+        XCTAssertNotNil(one.sync.problem)
+        XCTAssertEqual(one.bookmarks.bookmarks.count, 1)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "nonsense")
+    }
+}
+
+@MainActor
+final class LiveCaptionTests: StoreTestCase {
+    func testLinesGrowSettleAndStayShort() {
+        let captions = LiveCaptions(), window = ObjectIdentifier(store)
+        captions.wrote("hel", isFinal: false, by: 1, name: "Ann", in: window)
+        captions.wrote("hello there", isFinal: false, by: 1, name: "Ann", in: window)
+        captions.wrote("yes", isFinal: false, by: 2, name: "Ben", in: window)
+        captions.wrote("Hello there.", isFinal: true, by: 1, name: "Ann", in: window)
+        captions.wrote(". How", isFinal: false, by: 1, name: "Ann", in: window)
+        XCTAssertEqual(captions.lines(of: store).map(\.text), ["Hello there. How", "yes"])
+        for person in 3...9 { captions.wrote("x", isFinal: true, by: UInt32(person), name: "P", in: window) }
+        XCTAssertEqual(captions.lines(of: store).count, 4)
+        captions.wrote("", isFinal: true, by: 20, name: "P", in: window)
+        XCTAssertFalse(captions.lines(of: store).contains { $0.session == 20 })
+    }
+
+    /// With real speech: SWIMBLE_SPEECH_FILE is a 48 kHz mono recording of the words “please mute your microphone”.
+    func testRealSpeechBecomesText() async throws {
+        guard let path = ProcessInfo.processInfo.environment["SWIMBLE_SPEECH_FILE"], !path.isEmpty else { throw XCTSkip("No recording given") }
+        // Never downloads anything.
+        guard await SpeechTranscriber.installedLocales.contains(where: { $0.identifier == "en_US" }) else { throw XCTSkip("English isn't installed") }
+        let locale = try await CaptionWriter.prepare(Locale(identifier: "en_US"))
+        let file = try AVAudioFile(forReading: URL(fileURLWithPath: path), commonFormat: .pcmFormatInt16, interleaved: true)
+        let sound = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: sound)
+        let samples = Array(UnsafeBufferPointer(start: sound.int16ChannelData![0], count: Int(sound.frameLength)))
+        var said = "", isFinal = false
+        let writer = CaptionWriter(locale: locale) { session, text, final in
+            XCTAssertEqual(session, 7)
+            if final { said += text; isFinal = true }
+        }
+        for start in stride(from: 0, to: samples.count, by: 4_800) { writer.onSpeech(sessionId: 7, samples: Array(samples[start..<min(start + 4_800, samples.count)]), ended: false) }
+        writer.onSpeech(sessionId: 7, samples: [], ended: true)
+        for _ in 0..<150 where !isFinal { try await Task.sleep(for: .milliseconds(100)) }
+        writer.stop()
+        XCTAssertTrue(said.lowercased().contains("microphone"), said)
     }
 }
