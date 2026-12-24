@@ -41,14 +41,15 @@ See [scripts/RELEASING.md](scripts/RELEASING.md) for the release steps and [docs
 | --- | --- |
 | Voice | 48 kHz Opus capture, stereo playback, push-to-talk, voice activation, continuous transmission, mute/deafen, priority speakers, per-user volume, and whispers. |
 | Voice quality | Configurable 6–128 kbit/s encoder target, 10/20/40/60 ms packets, server bandwidth budgeting, optional Opus FEC, sequence-aware reordering, loss concealment, and adaptive receive buffering. |
-| Channels | Hierarchical navigation, listening without joining, channel links, creation/removal, names, hierarchy, ordering, user limits, descriptions, and ACL/group editing subject to server permissions. |
+| Channels | Hierarchical navigation, filtering with pinned and hidden channels, listening without joining, channel links, creation/removal, names, hierarchy, ordering, user limits, descriptions, and ACL/group editing subject to server permissions. |
 | Messaging | Channel/private messages, formatted descriptions and comments, inline images, per-user text ignore, TTS, notifications, bounded in-memory history, and unread indicators. |
 | Audio hardware | App-scoped device routing by stable device UID, offline microphone preview, an output test tone, local/server loopback, VoiceProcessingIO echo cancellation, speech-driven system ducking, and Bluetooth input protection. |
 | Positioning | Native Mumble Link, stereo virtual seating, manual world coordinates, distance/volume controls, native positional-plugin loading, and source diagnostics. |
-| Recording | Synchronized 48 kHz stereo WAV: microphone on the left only while transmitting, received mix on the right. Each server window owns its recording. |
-| Connections | Bookmarks, public directory, DNS SRV, IPv4/IPv6 endpoints, `mumble://` links, automatic TCP fallback, forced TCP mode, and reconnect backoff. |
+| Recording | Synchronized 48 kHz WAV or FLAC: one stereo file (microphone on the left only while transmitting, received mix on the right) or one file per speaker. Each server window owns its recording. |
+| Connections | Bookmarks, public directory, DNS SRV, IPv4/IPv6 endpoints, `mumble://` links, automatic TCP fallback, forced TCP mode, voice priority (QoS), and reconnect backoff. |
 | Identities | Client certificate generation and PKCS#12 import/export, certificate-based friends/local nicknames, system TLS trust, and explicit private-server fingerprint approval. |
-| macOS | Liquid Glass interface, menu bar controls, trackpad haptics, speaker overlay, global keyboard/mouse shortcuts, named whisper presets, and local command-line control. |
+| macOS | Liquid Glass interface, menu bar controls, trackpad haptics, speaker overlay, a minimal window with only channels and voice controls, global keyboard/mouse shortcuts, named whisper presets, a developer console, and local command-line control. |
+| Languages | English, German, French, Spanish, Polish and Ukrainian, following the language of your Mac. The translations are machine-made; [corrections](#translations) are welcome. |
 | Plugins | Stock Mumble plugins (legacy positional, plugin API 1.0/1.2, `.mumble_plugin` bundles) with Mumble 1.5-compatible behavior, plus the optional Swimble Extension ABI for native settings pages, windows, menus, HUD items, chat commands, audio sources, and video surfaces. See the [plugin author guide](PLUGINS.md). |
 
 New installations have no default server. Startup connection is opt-in and uses the last successfully connected saved server. Existing bookmarks are preserved. Empty channels do not display a zero participant count.
@@ -96,7 +97,7 @@ The [plugin author guide](PLUGINS.md) covers the compatibility notes, the extens
 
 ## Shortcuts and local control
 
-Global shortcuts target the last focused Swimble server window. Closing that window releases held transmission state and selects another connected session. Keyboard and side-mouse bindings support PTT, mute/deafen, overlay visibility, push-to-mute, transmission latching, channel joins/listening, and named whisper presets. Channel actions and whisper presets are scoped to their server.
+Global shortcuts target the last focused Swimble server window. Closing that window releases held transmission state and selects another connected session. Keyboard and side-mouse bindings support PTT, mute/deafen, overlay visibility, push-to-mute, transmission latching, transmission mode, volume, sending a text or the copied text, joining, listening to and linking channels, opening windows, and named whisper presets. Channel actions and whisper presets are scoped to their server.
 
 The app bundles a local CLI:
 
@@ -124,8 +125,7 @@ Left out on purpose:
 | --- | --- |
 | Overlay injected into games | A floating overlay window; macOS doesn't let apps draw inside others |
 | CELT and Speex | Opus only, which every supported server uses |
-| FLAC, Ogg, MP3 and per-speaker recordings | One stereo WAV: you left, everybody else right |
-| Minimal window mode | Menu bar controls and the overlay |
+| Ogg and MP3 recordings | WAV and FLAC |
 | Windows and Wine plugins | Native Mac plugins |
 | Screen sharing, webcams, server extensions | Not part of Mumble |
 
@@ -265,6 +265,10 @@ GitHub Actions runs these tests on Linux and macOS 26, without the three options
 ```sh
 ./scripts/build_release.sh
 ```
+
+### Translations
+
+The texts are in `MacClient/Shared/Localizable.xcstrings` (permission prompts: `InfoPlist.xcstrings`). Open the file in Xcode to correct a text or add a language; a text without a translation appears in English. To see the windows in another language, save pictures with the option above and add `-testLanguage de` to `xcodebuild`.
 
 ## Architecture
 

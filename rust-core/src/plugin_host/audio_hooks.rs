@@ -151,7 +151,7 @@ static OUTPUT_LOCK: Mutex<()> = Mutex::new(());
 
 fn report_bypass(plugin: PluginId) {
     // Rare (once per plugin); off the per-frame path.
-    eprintln!(
+    crate::log!(
         "[plugins] audio hooks of plugin {plugin:?} bypassed after {OVERRUN_LIMIT} consecutive frames over {BUDGET_PER_FRAME:?}"
     );
 }
@@ -351,7 +351,7 @@ pub fn quiesce(plugin: PluginId) -> bool {
         }
     }
     if !drained {
-        eprintln!(
+        crate::log!(
             "[plugins] audio hook of plugin {plugin:?} still running after {QUIESCE_WAIT:?}; shutting it down anyway"
         );
     }

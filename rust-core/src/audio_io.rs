@@ -171,10 +171,13 @@ impl AudioPort {
     pub fn start_recording(
         &self,
         path: &str,
+        options: &crate::RecordingOptions,
+        own_name: &str,
+        names: crate::recorder::Names,
         finished: Box<dyn FnOnce(crate::RecordingResult) + Send>,
     ) -> Result<(), String> {
         self.stop_recording();
-        let recorder = crate::recorder::Recorder::start(path, finished)?;
+        let recorder = crate::recorder::Recorder::start(path, options, own_name, names, finished)?;
         *self.recorder.lock() = Some(recorder);
         // Recording keeps the worker rendering and capturing.
         self.wake();
@@ -405,7 +408,7 @@ pub fn start_worker(client: Weak<crate::MumbleClient>) {
         .name("swimble-audio-worker".into())
         .spawn(move || worker_loop(client));
     if let Err(e) = spawned {
-        eprintln!("[audio] worker thread failed to start: {e}");
+        crate::log!("[audio] worker thread failed to start: {e}");
     }
 }
 
@@ -630,8 +633,22 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 if port.output.lock().unwrap().slots() < PLAYBACK_RING - LOW_WATER {
                     break;
                 }
-                client.render_into(480, &mut speaker);
+                let mut speakers = Vec::new();
+                if port.recorder.wants_speakers() {
+                    client.render_into(
+                        480,
+                        &mut speaker,
+                        Some(&mut |user| speakers.push((user.session, user.recorded()))),
+                    );
+                } else {
+                    client.render_into(480, &mut speaker, None);
+                }
                 let mut recorder = port.recorder.lock();
+                if let Some(file) = recorder.as_mut() {
+                    for (session, samples) in speakers {
+                        file.push_speaker(session, samples);
+                    }
+                }
                 for frame in speaker.as_chunks_mut::<2>().0 {
                     let [local, recorded] = mic.pop_front().unwrap_or([0.0; 2]);
                     if let Some(file) = recorder.as_mut() {
@@ -1064,8 +1081,18 @@ mod tests {
             }
         }
         let dir = tempfile::tempdir().unwrap();
-        port.start_recording(dir.path().join("r.wav").to_str().unwrap(), Box::new(|_| {}))
-            .unwrap();
+        let options = crate::RecordingOptions {
+            format: crate::RecordingFormat::Wav,
+            separate_speakers: false,
+        };
+        port.start_recording(
+            dir.path().join("r.wav").to_str().unwrap(),
+            &options,
+            "",
+            Box::new(|_| None),
+            Box::new(|_| {}),
+        )
+        .unwrap();
         assert!(wait_until(Duration::from_secs(2), || {
             port.capture_wanted.load(Ordering::Acquire)
                 && port.output.lock().unwrap().slots() < PLAYBACK_RING

@@ -503,7 +503,7 @@ impl PluginManagerFfi {
                 })?;
                 for key in enabled {
                     if let Err(e) = enable_and_note(&key) {
-                        eprintln!("[plugins] auto-load of {key} failed: {e}");
+                        crate::log!("[plugins] auto-load of {key} failed: {e}");
                     }
                 }
             }
@@ -575,7 +575,7 @@ impl PluginManagerFfi {
         })
         .await
         .unwrap_or_else(|e| {
-            eprintln!("[plugins] update check failed: {e}");
+            crate::log!("[plugins] update check failed: {e}");
             Vec::new()
         })
     }
@@ -1023,7 +1023,7 @@ fn install_update_into(
     let target = previous_record(&staged, plugins_dir)?;
     if target.as_ref().map(|r| r.key.as_str()) != Some(key) {
         let name = current.name.clone().unwrap_or_else(|| key.to_string());
-        eprintln!(
+        crate::log!(
             "[plugins] rejected update for {key}: {} would install as {}",
             source.display(),
             target.map_or_else(|| "a new plugin".to_string(), |r| r.key)
@@ -1102,7 +1102,7 @@ fn install_staged(
             .is_some_and(|(o, n)| o != n)
         {
             if let Err(e) = bundle::remove_installed(old, plugins_dir) {
-                eprintln!("[plugins] could not delete the previous version of {key}: {e}");
+                crate::log!("[plugins] could not delete the previous version of {key}: {e}");
             }
         }
     }
@@ -1209,7 +1209,7 @@ fn check_updates_with(candidates: Vec<UpdateCandidate>, deadline: Duration) -> V
         // One check per plugin at a time: a plugin still blocked in an
         // earlier check is not called again (and costs no new thread).
         let Some(guard) = crate::plugin_host::claim_update_check(&c.key) else {
-            eprintln!("[plugins] {}: previous update check still running", c.key);
+            crate::log!("[plugins] {}: previous update check still running", c.key);
             answers[i] = Some(None);
             continue;
         };
@@ -1228,7 +1228,7 @@ fn check_updates_with(candidates: Vec<UpdateCandidate>, deadline: Duration) -> V
         match spawned {
             Ok(_) => pending += 1,
             Err(e) => {
-                eprintln!("[plugins] cannot check {} for updates: {e}", c.key);
+                crate::log!("[plugins] cannot check {} for updates: {e}", c.key);
                 answers[i] = Some(None);
             }
         }
@@ -1248,7 +1248,7 @@ fn check_updates_with(candidates: Vec<UpdateCandidate>, deadline: Duration) -> V
     for (c, answer) in candidates.into_iter().zip(answers) {
         let url = match answer {
             None => {
-                eprintln!(
+                crate::log!(
                     "[plugins] {} did not answer the update check in time",
                     c.key
                 );
@@ -1264,7 +1264,7 @@ fn check_updates_with(candidates: Vec<UpdateCandidate>, deadline: Duration) -> V
                 current_version: c.current_version,
                 download_url: url,
             }),
-            Err(why) => eprintln!(
+            Err(why) => crate::log!(
                 "[plugins] ignoring update URL of {}: {why} ({:?})",
                 c.key,
                 url.chars().take(200).collect::<String>()
@@ -1393,7 +1393,7 @@ fn remove_from(key: &str, plugins_dir: Option<&std::path::Path>) -> Result<(), P
     SIGNING.lock().remove(key);
     if let Some(dir) = plugins_dir {
         if let Err(e) = bundle::remove_installed(&rec, dir) {
-            eprintln!("[plugins] could not delete the files of {key}: {e}");
+            crate::log!("[plugins] could not delete the files of {key}: {e}");
         }
     }
     m.notify_plugins_changed();

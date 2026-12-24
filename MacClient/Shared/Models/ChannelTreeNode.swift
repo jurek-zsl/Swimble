@@ -1,5 +1,30 @@
 import Foundation
 
+/// What the user chose for a channel while the channel list is filtered.
+public enum ChannelFilterRule: String, Codable, Sendable { case pinned, hidden }
+
+@Observable @MainActor
+final class ChannelFilterPreferences {
+    static let shared = ChannelFilterPreferences()
+    private static let key = "Swimble_ChannelFilterRules"
+    /// Server -> channel -> rule.
+    private(set) var byServer: [String: [UInt32: ChannelFilterRule]] = [:]
+
+    private init() {
+        if let data = AppDefaults.standard.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode([String: [UInt32: ChannelFilterRule]].self, from: data) { byServer = saved }
+    }
+
+    func rules(server: String) -> [UInt32: ChannelFilterRule] { byServer[server] ?? [:] }
+
+    func set(_ rule: ChannelFilterRule?, channel: UInt32, server: String) {
+        guard !server.isEmpty else { return }
+        byServer[server, default: [:]][channel] = rule
+        if byServer[server]?.isEmpty == true { byServer[server] = nil }
+        if let data = try? JSONEncoder().encode(byServer) { AppDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
+
 /// Hierarchical channel node containing subchannels and active users.
 public struct ChannelTreeNode: Identifiable, Hashable, Equatable, Sendable {
     public var id: UInt32 { channel.id }
@@ -18,14 +43,19 @@ public struct ChannelTreeNode: Identifiable, Hashable, Equatable, Sendable {
         users.count + children.reduce(0) { $0 + $1.totalUserCount }
     }
 
+    private func contains(_ id: UInt32?) -> Bool { self.id == id || children.contains { $0.contains(id) } }
+
     /// Builds the tree from the flat lists the server sends. A channel whose parent is
     /// missing, or that is part of a loop, becomes a top-level channel: nothing the
-    /// server sends can hide a channel or make this run forever.
+    /// server sends can hide a channel or make this run forever. `rules` count only
+    /// while filtering, and never hide the user's own channel.
     public static func buildTree(
         channels: [ChannelInfo],
         users: [UserInfo],
         userSort: UserSortMode = .alphabetically,
-        filterHidesEmpty: Bool = false
+        filterHidesEmpty: Bool = false,
+        rules: [UInt32: ChannelFilterRule] = [:],
+        ownChannel: UInt32? = nil
     ) -> [ChannelTreeNode] {
         let users = users.sorted {
             if userSort != .byId {
@@ -49,8 +79,13 @@ public struct ChannelTreeNode: Identifiable, Hashable, Equatable, Sendable {
             guard placed.insert(channel.id).inserted else { return nil }
             let below = (children[channel.id] ?? []).compactMap(node)
             let present = usersByChannel[channel.id] ?? []
-            if filterHidesEmpty && present.isEmpty && below.isEmpty && channel.parentId != nil { return nil }
-            return ChannelTreeNode(channel: channel, children: below, users: present)
+            let node = ChannelTreeNode(channel: channel, children: below, users: present)
+            guard filterHidesEmpty, channel.parentId != nil else { return node }
+            switch rules[channel.id] {
+            case .pinned: return node
+            case .hidden: return node.contains(ownChannel) ? node : nil
+            case nil: return present.isEmpty && below.isEmpty ? nil : node
+            }
         }
 
         let tree = channels.filter { !hasParent($0) }.compactMap(node)

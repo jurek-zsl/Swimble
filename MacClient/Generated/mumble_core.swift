@@ -689,6 +689,12 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 public protocol MumbleClientProtocol: AnyObject, Sendable {
 
+    /**
+     * Play whispers only from people with these certificates; `None`: from
+     * everyone. Shouts to a channel are always played.
+     */
+    func acceptWhispersOnlyFrom(certificates: [String]?)
+
     func audioBitrate()  -> UInt32
 
     func audioMetrics()  -> AudioMetrics
@@ -724,7 +730,11 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
 
     func configureAudioQuality(bitrate: UInt32, packetMs: UInt32, fec: Bool)
 
-    func configureNetwork(forceTcp: Bool, hideOs: Bool, osVersion: String)
+    /**
+     * `prioritize_voice` asks the network to deliver our packets before
+     * others, from the next connection on.
+     */
+    func configureNetwork(forceTcp: Bool, hideOs: Bool, osVersion: String, prioritizeVoice: Bool)
 
     func configurePositioning(minimumDistance: Float, maximumDistance: Float, farVolume: Float, bloom: Float, manual: Bool, x: Float, y: Float, z: Float, heading: Float, context: String)
 
@@ -915,9 +925,10 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
     func setVoiceTarget(config: VoiceTargetConfig)
 
     /**
-     * Record to a WAV file. `on_recording_finished` reports the result.
+     * Record to `path`: a new file, or a new folder for separate speakers.
+     * `on_recording_finished` reports the result.
      */
-    func startRecording(path: String) throws
+    func startRecording(path: String, options: RecordingOptions) throws
 
     /**
      * Complete the recording in progress.
@@ -934,6 +945,11 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
      * can't take such rules. `set_channel_acl` refuses while there are any.
      */
     func undefinedAclGroups(acl: ChannelAcl)  -> [String]
+
+    /**
+     * Remove every link of a channel.
+     */
+    func unlinkChannel(channelId: UInt32)  -> UInt64
 
     func unloadPositionalPlugin()
 
@@ -1022,6 +1038,19 @@ public convenience init(handler: MumbleEventHandler) {
 
 
 
+
+    /**
+     * Play whispers only from people with these certificates; `None`: from
+     * everyone. Shouts to a channel are always played.
+     */
+open func acceptWhispersOnlyFrom(certificates: [String]?)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_accept_whispers_only_from(
+            self.uniffiCloneHandle(),
+        FfiConverterOptionSequenceString.lower(certificates),uniffiCallStatus
+    )
+}
+}
 
 open func audioBitrate() -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
@@ -1128,13 +1157,18 @@ open func configureAudioQuality(bitrate: UInt32, packetMs: UInt32, fec: Bool)  {
 }
 }
 
-open func configureNetwork(forceTcp: Bool, hideOs: Bool, osVersion: String)  {try! rustCall() {
+    /**
+     * `prioritize_voice` asks the network to deliver our packets before
+     * others, from the next connection on.
+     */
+open func configureNetwork(forceTcp: Bool, hideOs: Bool, osVersion: String, prioritizeVoice: Bool)  {try! rustCall() {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_configure_network(
             self.uniffiCloneHandle(),
         FfiConverterBool.lower(forceTcp),
         FfiConverterBool.lower(hideOs),
-        FfiConverterString.lower(osVersion),uniffiCallStatus
+        FfiConverterString.lower(osVersion),
+        FfiConverterBool.lower(prioritizeVoice),uniffiCallStatus
     )
 }
 }
@@ -1868,13 +1902,15 @@ open func setVoiceTarget(config: VoiceTargetConfig)  {try! rustCall() {
 }
 
     /**
-     * Record to a WAV file. `on_recording_finished` reports the result.
+     * Record to `path`: a new file, or a new folder for separate speakers.
+     * `on_recording_finished` reports the result.
      */
-open func startRecording(path: String)throws   {try rustCallWithError(FfiConverterTypeMumbleError_lift) {
+open func startRecording(path: String, options: RecordingOptions)throws   {try rustCallWithError(FfiConverterTypeMumbleError_lift) {
         uniffiCallStatus in
     uniffi_mumble_core_fn_method_mumbleclient_start_recording(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(path),uniffiCallStatus
+        FfiConverterString.lower(path),
+        FfiConverterTypeRecordingOptions_lower(options),uniffiCallStatus
     )
 }
 }
@@ -1915,6 +1951,19 @@ open func undefinedAclGroups(acl: ChannelAcl) -> [String]  {
     uniffi_mumble_core_fn_method_mumbleclient_undefined_acl_groups(
             self.uniffiCloneHandle(),
         FfiConverterTypeChannelAcl_lower(acl),uniffiCallStatus
+    )
+})
+}
+
+    /**
+     * Remove every link of a channel.
+     */
+open func unlinkChannel(channelId: UInt32) -> UInt64  {
+    return try!  FfiConverterUInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_unlink_channel(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt32.lower(channelId),uniffiCallStatus
     )
 })
 }
@@ -5537,6 +5586,76 @@ public func FfiConverterTypeListenerVolume_lower(_ value: ListenerVolume) -> Rus
 }
 
 
+public struct LogLine: Equatable, Hashable {
+    /**
+     * Counts up; ask for what follows the last one you know.
+     */
+    public var id: UInt64
+    /**
+     * Milliseconds since 1970.
+     */
+    public var timestamp: UInt64
+    public var text: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Counts up; ask for what follows the last one you know.
+         */id: UInt64,
+        /**
+         * Milliseconds since 1970.
+         */timestamp: UInt64, text: String) {
+        self.id = id
+        self.timestamp = timestamp
+        self.text = text
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension LogLine: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLogLine: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LogLine {
+        return
+            try LogLine(
+                id: FfiConverterUInt64.read(from: &buf),
+                timestamp: FfiConverterUInt64.read(from: &buf),
+                text: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LogLine, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.id, into: &buf)
+        FfiConverterUInt64.write(value.timestamp, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLogLine_lift(_ buf: RustBuffer) throws -> LogLine {
+    return try FfiConverterTypeLogLine.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLogLine_lower(_ value: LogLine) -> RustBuffer {
+    return FfiConverterTypeLogLine.lower(value)
+}
+
+
 /**
  * Outcome of a request that returned an operation id.
  */
@@ -6014,11 +6133,77 @@ public func FfiConverterTypeProxyConfig_lower(_ value: ProxyConfig) -> RustBuffe
 }
 
 
+public struct RecordingOptions: Equatable, Hashable {
+    public var format: RecordingFormat
+    /**
+     * One file per speaker, all starting together and equally long, in a
+     * folder. Otherwise one file: we are on the left, the others on the right.
+     */
+    public var separateSpeakers: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(format: RecordingFormat,
+        /**
+         * One file per speaker, all starting together and equally long, in a
+         * folder. Otherwise one file: we are on the left, the others on the right.
+         */separateSpeakers: Bool) {
+        self.format = format
+        self.separateSpeakers = separateSpeakers
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension RecordingOptions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRecordingOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecordingOptions {
+        return
+            try RecordingOptions(
+                format: FfiConverterTypeRecordingFormat.read(from: &buf),
+                separateSpeakers: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RecordingOptions, into buf: inout [UInt8]) {
+        FfiConverterTypeRecordingFormat.write(value.format, into: &buf)
+        FfiConverterBool.write(value.separateSpeakers, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingOptions_lift(_ buf: RustBuffer) throws -> RecordingOptions {
+    return try FfiConverterTypeRecordingOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingOptions_lower(_ value: RecordingOptions) -> RustBuffer {
+    return FfiConverterTypeRecordingOptions.lower(value)
+}
+
+
 /**
  * How a recording ended.
  */
 public struct RecordingResult: Equatable, Hashable {
+    /**
+     * The file, or the folder of a recording with separate speakers.
+     */
     public var path: String
+    public var files: UInt32
     /**
      * Recorded length in 48 kHz frames.
      */
@@ -6034,7 +6219,10 @@ public struct RecordingResult: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(path: String,
+    public init(
+        /**
+         * The file, or the folder of a recording with separate speakers.
+         */path: String, files: UInt32,
         /**
          * Recorded length in 48 kHz frames.
          */frames: UInt64,
@@ -6045,6 +6233,7 @@ public struct RecordingResult: Equatable, Hashable {
          * Why the recording ended early; the file holds what was written.
          */error: String?) {
         self.path = path
+        self.files = files
         self.frames = frames
         self.droppedFrames = droppedFrames
         self.error = error
@@ -6067,6 +6256,7 @@ public struct FfiConverterTypeRecordingResult: FfiConverterRustBuffer {
         return
             try RecordingResult(
                 path: FfiConverterString.read(from: &buf),
+                files: FfiConverterUInt32.read(from: &buf),
                 frames: FfiConverterUInt64.read(from: &buf),
                 droppedFrames: FfiConverterUInt64.read(from: &buf),
                 error: FfiConverterOptionString.read(from: &buf)
@@ -6075,6 +6265,7 @@ public struct FfiConverterTypeRecordingResult: FfiConverterRustBuffer {
 
     public static func write(_ value: RecordingResult, into buf: inout [UInt8]) {
         FfiConverterString.write(value.path, into: &buf)
+        FfiConverterUInt32.write(value.files, into: &buf)
         FfiConverterUInt64.write(value.frames, into: &buf)
         FfiConverterUInt64.write(value.droppedFrames, into: &buf)
         FfiConverterOptionString.write(value.error, into: &buf)
@@ -8456,6 +8647,75 @@ public func FfiConverterTypeProxyKind_lower(_ value: ProxyKind) -> RustBuffer {
 
 
 
+
+public enum RecordingFormat: Equatable, Hashable {
+
+    case wav
+    /**
+     * Lossless, about half the size.
+     */
+    case flac
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension RecordingFormat: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRecordingFormat: FfiConverterRustBuffer {
+    typealias SwiftType = RecordingFormat
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecordingFormat {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .wav
+
+        case 2: return .flac
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: RecordingFormat, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .wav:
+            writeInt(&buf, Int32(1))
+
+
+        case .flac:
+            writeInt(&buf, Int32(2))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingFormat_lift(_ buf: RustBuffer) throws -> RecordingFormat {
+    return try FfiConverterTypeRecordingFormat.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecordingFormat_lower(_ value: RecordingFormat) -> RustBuffer {
+    return FfiConverterTypeRecordingFormat.lower(value)
+}
+
+
+
 /**
  * What happened. Fields of [`ServerEvent`] that do not apply stay empty.
  */
@@ -10031,6 +10291,30 @@ fileprivate struct FfiConverterOptionTypeRollingStats: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [String]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceString.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
     typealias SwiftType = [UInt32]
 
@@ -10298,6 +10582,31 @@ fileprivate struct FfiConverterSequenceTypeListenerVolume: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeListenerVolume.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeLogLine: FfiConverterRustBuffer {
+    typealias SwiftType = [LogLine]
+
+    public static func write(_ value: [LogLine], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLogLine.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LogLine] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LogLine]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLogLine.read(from: &buf))
         }
         return seq
     }
@@ -10582,6 +10891,27 @@ public func resolveMumbleSrv(host: String, port: UInt16)async  -> ResolvedEndpoi
 
         )
 }
+/**
+ * Lines after the one with the id `after`, oldest first.
+ */
+public func developerLog(after: UInt64) -> [LogLine]  {
+    return try!  FfiConverterSequenceTypeLogLine.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_func_developer_log(
+        FfiConverterUInt64.lower(after),uniffiCallStatus
+    )
+})
+}
+/**
+ * Also note every message to and from the server.
+ */
+public func setProtocolLog(enabled: Bool)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_func_set_protocol_log(
+        FfiConverterBool.lower(enabled),uniffiCallStatus
+    )
+}
+}
 public func pingMumbleServer(host: String, port: UInt16, timeoutMs: UInt64)async throws  -> ServerPingInfo  {
     return
         try  await uniffiRustCallAsync(
@@ -10660,6 +10990,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_func_resolve_mumble_srv() != 42716) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_func_developer_log() != 63220) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_func_set_protocol_log() != 23728) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_func_ping_mumble_server() != 61090) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -10670,6 +11006,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_func_take_local_commands() != 58729) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_accept_whispers_only_from() != 16217) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_audio_bitrate() != 30480) {
@@ -10699,7 +11038,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_configure_audio_quality() != 7967) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_configure_network() != 17495) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_configure_network() != 55746) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_configure_positioning() != 33102) {
@@ -10906,7 +11245,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_voice_target() != 5564) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_method_mumbleclient_start_recording() != 5172) {
+    if (uniffi_mumble_core_checksum_method_mumbleclient_start_recording() != 19604) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_stop_recording() != 1156) {
@@ -10916,6 +11255,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_undefined_acl_groups() != 36634) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_unlink_channel() != 30532) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_unload_positional_plugin() != 1374) {

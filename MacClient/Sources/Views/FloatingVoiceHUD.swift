@@ -253,7 +253,7 @@ public struct FloatingVoiceHUD: View {
                             Image(systemName: audioEngine.isTransmitting ? "mic.fill" : "hand.tap.fill")
                                 .font(.system(size: 14))
                             Text(audioEngine.isTransmitting ? "TRANSMITTING" : "PTT: \(GlobalPTT.shared.currentKeybind.displayString)")
-                                .font(.caption.bold())
+                                .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
@@ -285,7 +285,7 @@ public struct FloatingVoiceHUD: View {
 
                             // Compact live level bar (isolated from parent HUD invalidations)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(transmitMode == .continuous ? "ALWAYS ON" : "VOICE")
+                                Text(transmitMode == .continuous ? "ALWAYS ON" : "VOICE").fixedSize()
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(.secondary)
 
@@ -393,7 +393,7 @@ public struct FloatingVoiceHUD: View {
                 }
 
                 // 4. Audio Settings Gear Button
-                Button(action: {
+                if !SettingsState.shared.usesMinimalWindow { Button(action: {
                     openSettings(.userInterface)
                 }) {
                     Image(systemName: "gearshape.fill")
@@ -408,7 +408,7 @@ public struct FloatingVoiceHUD: View {
                 )
                 .glassEffectID("settingsButton", in: glassNamespace)
                 .accessibilityLabel("Settings")
-                .help("Settings (⌘,)")
+                .help("Settings (⌘,)") }
 
                 // 5. Disconnect Button
                 if store.connectionStatus == .connected || store.connectionStatus == .connecting {

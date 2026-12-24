@@ -103,6 +103,9 @@ struct SwimbleApp: App {
                     FloatingOverlayManager.shared.toggle()
                 }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+                Toggle("Minimal Window", isOn: Binding(get: { SettingsState.shared.usesMinimalWindow }, set: { SettingsState.shared.set(\.usesMinimalWindow, to: $0) }))
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+                Toggle("Filter Channels", isOn: SettingsState.shared.saving(\.filterHidesEmptyChannels))
             }
 
             CommandMenu("Plugins") {
@@ -163,6 +166,8 @@ struct SwimbleApp: App {
             CommandGroup(replacing: .help) {
                 Link("Swimble Help", destination: URL(string: "https://github.com/jurek-zsl/Swimble#readme")!)
                 Button("Acknowledgments") { Acknowledgments.show() }
+                Divider()
+                DeveloperConsoleButton()
             }
         }
 
@@ -175,6 +180,11 @@ struct SwimbleApp: App {
                     .frame(width: 420, height: 240)
             }
         }
+
+        Window("Developer Console", id: DeveloperConsole.sceneID) { DeveloperConsole() }
+            .defaultSize(width: 760, height: 420)
+            .restorationBehavior(.disabled)
+            .commandsRemoved()
 
         // Plugin windows (`ui->open_window`, slot `window:<id>`)
         PluginWindowScene()
@@ -194,6 +204,7 @@ struct SwimbleApp: App {
 struct TrayIconLabel: View {
     let store: MumbleStore?
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     private var trayIcon: String {
         if SettingsState.shared.showTalkingStatusInTray && (store?.audioEngine?.isTransmitting == true || store?.talking.sessions.isEmpty == false) {
@@ -209,7 +220,10 @@ struct TrayIconLabel: View {
 
     var body: some View {
         Label("Swimble", systemImage: trayIcon)
-            .onAppear { SessionWindows.openNew = { NSApp.activate(); openWindow(id: ServerWindowView.sceneID) } }
+            .onAppear {
+                SessionWindows.openNew = { NSApp.activate(); openWindow(id: ServerWindowView.sceneID) }
+                SessionWindows.openSettings = { openSettings() }
+            }
     }
 }
 
@@ -271,11 +285,18 @@ struct ServerWindowView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var store = MumbleStore()
     @State private var didPromptInitialConnect = false
+    private var settings: SettingsState { .shared }
+    private var minimumSize: CGSize { settings.usesMinimalWindow ? SessionWindows.minimalSize : SessionWindows.fullSize }
 
     var body: some View {
         ServerSplitView(store: store)
             .background(SessionFocusObserver(store: store).frame(width: 0, height: 0))
-            .frame(minWidth: 820, minHeight: 540)
+            .frame(minWidth: minimumSize.width, minHeight: minimumSize.height)
+            .onChange(of: settings.usesMinimalWindow) {
+                // After the new minimum size took effect.
+                Task { SessionWindows.adapt(store, resizing: true) }
+            }
+            .onChange(of: settings.keepsMinimalWindowInFront) { SessionWindows.adapt(store, resizing: false) }
             .navigationTitle(Text(verbatim: store.sessionTitle))
             .onOpenURL { url in
                 MumbleURLHandler.shared.handle(url: url)

@@ -78,6 +78,7 @@
 		40EBC9274412CD7B0A2E05D5 /* ChannelPrivilegesModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CFB46A82E1345922097FDC /* ChannelPrivilegesModal.swift */; };
 		4103676430085A52E80DC81A /* PluginLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF821DA04C580985596DE264 /* PluginLogicTests.swift */; };
 		4259EBA8F0D35C0E948602DE /* ChatImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9133086D995B4CE61C6557F6 /* ChatImages.swift */; };
+		42E83945B76F5EA8839B4625 /* DeveloperConsole.swift in Sources */ = {isa = PBXBuildFile; fileRef = 396F36EA95D5A25BB0B76D05 /* DeveloperConsole.swift */; };
 		43D6D2FCFB1D25D267528119 /* AppDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EF4F48694CDD75F2B6DAE8 /* AppDefaults.swift */; };
 		443030054A0E1A1E28B1CDB0 /* DialogFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7C6DC264A94FD2D2A660C7F /* DialogFrame.swift */; };
 		46978D072F098F39F5A56BBC /* MumbleStore+Chat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 890A19C26B85ADD3F9D2DB20 /* MumbleStore+Chat.swift */; };
@@ -125,6 +126,7 @@
 		7459BEF006ECE1CDB5C4E4C3 /* RegisteredUsersModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1ACB1CCCD91B54D8D3E60B /* RegisteredUsersModal.swift */; };
 		74D491D2ED404AC77077C5B9 /* ServerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A039AB94624D6EB43AD851 /* ServerListView.swift */; };
 		75BD4E368DFAE99F14E3E4B0 /* IOSEventNotifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4AA5F12792EB05B33CB3205 /* IOSEventNotifierTests.swift */; };
+		760CD763A80B2894F5A2A7F9 /* ActionShortcut+Perform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8C80712E75A6246858AC1C /* ActionShortcut+Perform.swift */; };
 		7773D39538B07059CB6DF1A8 /* ThirdPartyNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */; };
 		77C6932179B6BE697DB0C1D7 /* MessageDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B825C70B347F173DB3696F8 /* MessageDestination.swift */; };
 		7938B0F9F2BFDE930527F431 /* CredentialRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2FA3C68438A71AF67D93CC /* CredentialRepository.swift */; };
@@ -211,6 +213,7 @@
 		C1A5C7CF088AD7C189C5AA31 /* StoreNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 585BF73D4064B54BBB3B64F5 /* StoreNotice.swift */; };
 		C2646157AAB733C32275EEFB /* PluginSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91932130DE46AEA17384FB61 /* PluginSettingsPane.swift */; };
 		C3015566C62991871ED1327C /* ChatAndActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4465EC52752E78B45234A582 /* ChatAndActivityView.swift */; };
+		C3CB1F7227B66A4567840ACE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */; };
 		C3F71E0026ECF73B8D59EC6E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7E4BB298077680C9B6786F /* SettingsView.swift */; };
 		C4FD306E7949F2E158221476 /* SettingsEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E1F9A557B0A4FC91FD0F34 /* SettingsEnums.swift */; };
 		C5D7A4DF7E97FF00D4DF7E95 /* MumistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE00006220B9D0F49681E03 /* MumistService.swift */; };
@@ -266,6 +269,7 @@
 		EC373E80CC6AB3A65B889942 /* RichDescriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4EBD274AC49EEF39C1F3A9 /* RichDescriptionView.swift */; };
 		EC472180EC9200669833DA8E /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */; };
 		ECAD3B77F8CBA00DE8DB3C4C /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535978C76FF2E0E87571F0D1 /* ChatView.swift */; };
+		ED5696E12810532E69076F58 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */; };
 		ED6EED773722DFD8D6391581 /* CertificateActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F9FEF7CEB6F62FB61E4E3D /* CertificateActions.swift */; };
 		EDAA12E1B38C77B2C3BD72D6 /* ServersAndIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E733B1B936B2B570C55296F2 /* ServersAndIdentityTests.swift */; };
 		EDFBB4F253C9DB85D0B2F23F /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 317F3C961880EAB7231C585E /* UserNotifications.framework */; };
@@ -359,15 +363,18 @@
 		317F3C961880EAB7231C585E /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
 		35DDD9D58F645F395667E5EC /* SUIDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SUIDecodingTests.swift; sourceTree = "<group>"; };
 		35DFA0C810CDD5CE954023A7 /* TransmissionArbiter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransmissionArbiter.swift; sourceTree = "<group>"; };
+		36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		364477A37CC66B45585E7110 /* MumistServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumistServer.swift; sourceTree = "<group>"; };
 		369F84EDD59871366BA04796 /* HostMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMirror.swift; sourceTree = "<group>"; };
 		378BA91778BA553951EFADDF /* Acknowledgments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Acknowledgments.swift; sourceTree = "<group>"; };
+		396F36EA95D5A25BB0B76D05 /* DeveloperConsole.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperConsole.swift; sourceTree = "<group>"; };
 		39FA8B281791FF6E3892FCD1 /* RoutePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutePickerView.swift; sourceTree = "<group>"; };
 		3B0A8D41F76D33C06E633C01 /* AVKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVKit.framework; path = System/Library/Frameworks/AVKit.framework; sourceTree = SDKROOT; };
 		3ECCE4CE0E12E9D18C13E95D /* SettingsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCard.swift; sourceTree = "<group>"; };
 		40D099DDA5E7C44829E41DD4 /* SessionCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCommands.swift; sourceTree = "<group>"; };
 		42526C1F80D3ADA0B4BB4411 /* AudioStatisticsModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioStatisticsModal.swift; sourceTree = "<group>"; };
 		42BC59AFFF8859A7B42BDBFE /* MumbleStore+Idle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MumbleStore+Idle.swift"; sourceTree = "<group>"; };
+		43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		4465EC52752E78B45234A582 /* ChatAndActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAndActivityView.swift; sourceTree = "<group>"; };
 		459818153D700271D5A10270 /* PasswordPromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordPromptSheet.swift; sourceTree = "<group>"; };
 		46946ED407473559860E434A /* ChatRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRows.swift; sourceTree = "<group>"; };
@@ -390,6 +397,7 @@
 		585BF73D4064B54BBB3B64F5 /* StoreNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreNotice.swift; sourceTree = "<group>"; };
 		58A6C88200BB4AC8F728CC0B /* AdvancedShortcutsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedShortcutsSettings.swift; sourceTree = "<group>"; };
 		5972F7CE3D29A5F46E44348B /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
+		5C8C80712E75A6246858AC1C /* ActionShortcut+Perform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ActionShortcut+Perform.swift"; sourceTree = "<group>"; };
 		5F416F2F98FB55738E749671 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		5F5C8A531AE6CD38B01338B9 /* ChatText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatText.swift; sourceTree = "<group>"; };
 		5F5D1EF226F777A93F1A61C2 /* Swimble.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Swimble.icon; sourceTree = "<group>"; };
@@ -626,6 +634,7 @@
 				378BA91778BA553951EFADDF /* Acknowledgments.swift */,
 				8D75388A3A0B276E8E23E2A3 /* ChannelTreeSidebar.swift */,
 				4465EC52752E78B45234A582 /* ChatAndActivityView.swift */,
+				396F36EA95D5A25BB0B76D05 /* DeveloperConsole.swift */,
 				056BE1AC86EFA30EC46854F4 /* FloatingVoiceHUD.swift */,
 				B8CEBED7256168DC1BF79496 /* PublicServersView.swift */,
 				CE6E22E77DE84EE1F67ED920 /* ServerConnectSheet.swift */,
@@ -860,6 +869,7 @@
 			isa = PBXGroup;
 			children = (
 				E59905F0FCB7C06730E655E7 /* Info.plist */,
+				36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */,
 				56B4E666247FEEDA6BA810EF /* RootView.swift */,
 				D588A235C3A09560575EDF85 /* SwimbleMobileApp.swift */,
 				EB5B336F6227EEB8D30EC0AC /* Audio */,
@@ -1029,6 +1039,7 @@
 			isa = PBXGroup;
 			children = (
 				5F416F2F98FB55738E749671 /* App.swift */,
+				43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */,
 				F7232C5698B25E924EA30025 /* Audio */,
 				52E35E339DE706EBEAC870CB /* Platform */,
 				E6351446A20FD2EF89385DA0 /* Plugins */,
@@ -1053,6 +1064,7 @@
 		F7232C5698B25E924EA30025 /* Audio */ = {
 			isa = PBXGroup;
 			children = (
+				5C8C80712E75A6246858AC1C /* ActionShortcut+Perform.swift */,
 				B57B5BE9226854864653B2EA /* AirPodsAudioLock.swift */,
 				66A754C8FD22CE1139E24E47 /* AudioSpectrumAnalyzer.swift */,
 				D44B6F056A925DEEA15EE380 /* CoreAudioDeviceManager.swift */,
@@ -1173,7 +1185,12 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				de,
 				en,
+				es,
+				fr,
+				pl,
+				uk,
 			);
 			mainGroup = B816698A53FCA23FB8EAFFF7;
 			minimizedProjectReferenceProxies = 1;
@@ -1195,6 +1212,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ED5696E12810532E69076F58 /* InfoPlist.xcstrings in Resources */,
 				315E7DA09E9010E575D4DCC8 /* LICENSE.mumble in Resources */,
 				2CCE6B31DB9BF326D7BEC412 /* Localizable.xcstrings in Resources */,
 				117B512686EF48D473CF6522 /* Swimble.icon in Resources */,
@@ -1206,6 +1224,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C3CB1F7227B66A4567840ACE /* InfoPlist.xcstrings in Resources */,
 				D17CBD0EB974B76E39154893 /* LICENSE.mumble in Resources */,
 				1BAFCB2AD4E39FDCAC4E78BF /* Localizable.xcstrings in Resources */,
 				33709A77ADA99645D26CB514 /* Swimble.icns in Resources */,
@@ -1376,6 +1395,7 @@
 				9677DFEAFBA7F7660E690406 /* AccessTokenEditor.swift in Sources */,
 				0B99E1898DE3A3E9BF2A9881 /* AccessTokensModal.swift in Sources */,
 				AA28CCB5E05B04F5AB6307A5 /* Acknowledgments.swift in Sources */,
+				760CD763A80B2894F5A2A7F9 /* ActionShortcut+Perform.swift in Sources */,
 				AE1077FDC8694FB680A0621C /* AdvancedAudioSettings.swift in Sources */,
 				99E89D618675CD7F5495FA2C /* AdvancedShortcutsSettings.swift in Sources */,
 				B7FEBD69DA5F9D581B6BA403 /* AirPodsAudioLock.swift in Sources */,
@@ -1416,6 +1436,7 @@
 				B35589F3B14B7E430F636E31 /* ConnectionFailure.swift in Sources */,
 				872EE86E1C64DACC265696FC /* CoreAudioDeviceManager.swift in Sources */,
 				7938B0F9F2BFDE930527F431 /* CredentialRepository.swift in Sources */,
+				42E83945B76F5EA8839B4625 /* DeveloperConsole.swift in Sources */,
 				443030054A0E1A1E28B1CDB0 /* DialogFrame.swift in Sources */,
 				66B17EAAC879B4EE36E040C0 /* EditChannelModal.swift in Sources */,
 				6ED7163362404FFBB09BAA1B /* EventNotificationManager.swift in Sources */,

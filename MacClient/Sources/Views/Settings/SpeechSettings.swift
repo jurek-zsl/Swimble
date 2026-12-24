@@ -15,6 +15,9 @@ struct SpeechSettings: View {
             if state.ttsEnabled {
                 SettingSwitch("Messages", isOn: bindings[\.ttsReadsMessages])
                 if state.ttsReadsMessages {
+                    SettingSwitch("Say who wrote", isOn: bindings[\.ttsSaysWhoWrote])
+                    SettingSwitch("Say when a message is private", isOn: bindings[\.ttsSaysWhenPrivate])
+                    SettingSwitch("Read my own messages too", isOn: bindings[\.ttsReadsOwnMessages])
                     SettingSwitch("Read the text of messages", "Otherwise only who wrote.", isOn: bindings[\.ttsReadMessageText])
                     Stepper(value: bindings[\.ttsLengthThreshold], in: 50...500, step: 25) { Text("Skip messages longer than \(state.ttsLengthThreshold) characters") }
                 }

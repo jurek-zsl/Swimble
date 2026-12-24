@@ -311,9 +311,10 @@ unsafe extern "C" fn host_log(host: HostPtr, level: i32, message: SwimbleStr) {
             SWIMBLE_LOG_INFO => "info",
             _ => "debug",
         };
-        eprintln!(
+        crate::log!(
             "[plugin {} {}] {tag}: {text}",
-            inst.plugin_key, inst.plugin_id
+            inst.plugin_key,
+            inst.plugin_id
         );
         SWIMBLE_OK
     });

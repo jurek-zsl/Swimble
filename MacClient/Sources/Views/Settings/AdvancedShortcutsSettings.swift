@@ -12,12 +12,15 @@ struct AdvancedShortcutsSettings: View {
             ForEach($preferences.shortcuts) { $item in
                 HStack {
                     Picker("Action", selection: $item.command) { ForEach(ShortcutCommand.allCases) { Text(verbatim: $0.title).tag($0) } }.labelsHidden()
-                    if item.command == .joinChannel || item.command == .toggleListening {
+                    if item.command.needsChannel {
                         Picker("Channel", selection: $item.channelId) {
                             ForEach(store.channels, id: \.id) { Text(verbatim: $0.name).tag($0.id) }
                             if !store.channels.contains(where: { $0.id == item.channelId }) { Text("Channel \(Int(item.channelId))").tag(item.channelId) }
                         }
                         .labelsHidden()
+                    }
+                    if item.command == .sendText {
+                        TextField("Text", text: Binding(get: { item.text ?? "" }, set: { item.text = $0 }), prompt: Text("Text to send")).labelsHidden()
                     }
                     ShortcutCaptureButton(shortcut: $item.shortcut)
                     Button { preferences.shortcuts.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }

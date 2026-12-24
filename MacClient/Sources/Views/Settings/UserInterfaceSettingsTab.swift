@@ -40,7 +40,8 @@ struct UserInterfaceSettingsTab: View {
                 Picker("Sort users", selection: $state.userSort) { ForEach(UserSortMode.allCases) { Text(verbatim: $0.title).tag($0) } }
                     .pickerStyle(.radioGroup)
                 SettingSwitch("Show how many people are in a channel", isOn: $state.alwaysShowChannelUserCount)
-                SettingSwitch("Hide empty channels", isOn: $state.filterHidesEmptyChannels)
+                SettingSwitch("Filter channels", "Hides empty channels and those you chose to hide. Pinned channels stay.", isOn: $state.filterHidesEmptyChannels)
+                SettingSwitch("Show only the nickname of people you gave one", "Otherwise their name on the server follows it.", isOn: $state.showsNicknamesOnly)
                 SettingSwitch("Show a volume slider when pointing at a user", isOn: $state.hoverUserShowsVolume)
                 SettingSwitch("Trackpad feedback", "A light tap when you join a channel, mute or deafen.", isOn: $state.hapticFeedbackEnabled)
             }
@@ -50,6 +51,8 @@ struct UserInterfaceSettingsTab: View {
                 SettingSwitch("Show the number of unread messages in the Dock", isOn: $state.includeUnreadCountInTaskbar)
             }
             Section("Servers and Windows") {
+                SettingSwitch("Minimal window", "Only the channels and the voice controls, without the chat.", isOn: $state.usesMinimalWindow)
+                if state.usesMinimalWindow { SettingSwitch("Keep the minimal window in front of other apps", isOn: $state.keepsMinimalWindowInFront) }
                 SettingSwitch("List favorite servers first", isOn: $state.highlightFavoriteEntriesOnTop)
                 SettingSwitch("Ask before quitting while connected", isOn: $state.displayQuitConfirmation)
             }

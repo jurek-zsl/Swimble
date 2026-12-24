@@ -29,6 +29,40 @@ pub const TYPE_SUGGEST_CONFIG: u16 = 25;
 /// `PluginDataTransmission` (Mumble 1.4+).
 pub const TYPE_PLUGIN_DATA: u16 = 26;
 
+/// The name of a message type in Mumble's protocol.
+pub fn message_name(kind: u16) -> &'static str {
+    match kind {
+        TYPE_VERSION => "Version",
+        TYPE_UDP_TUNNEL => "UDPTunnel",
+        TYPE_AUTHENTICATE => "Authenticate",
+        TYPE_PING => "Ping",
+        TYPE_REJECT => "Reject",
+        TYPE_SERVER_SYNC => "ServerSync",
+        TYPE_CHANNEL_REMOVE => "ChannelRemove",
+        TYPE_CHANNEL_STATE => "ChannelState",
+        TYPE_USER_REMOVE => "UserRemove",
+        TYPE_USER_STATE => "UserState",
+        TYPE_BAN_LIST => "BanList",
+        TYPE_TEXT_MESSAGE => "TextMessage",
+        TYPE_PERMISSION_DENIED => "PermissionDenied",
+        TYPE_ACL => "ACL",
+        TYPE_QUERY_USERS => "QueryUsers",
+        TYPE_CRYPT_SETUP => "CryptSetup",
+        TYPE_CONTEXT_ACTION_MODIFY => "ContextActionModify",
+        TYPE_CONTEXT_ACTION => "ContextAction",
+        TYPE_USER_LIST => "UserList",
+        TYPE_VOICE_TARGET => "VoiceTarget",
+        TYPE_PERMISSION_QUERY => "PermissionQuery",
+        TYPE_CODEC_VERSION => "CodecVersion",
+        TYPE_USER_STATS => "UserStats",
+        TYPE_REQUEST_BLOB => "RequestBlob",
+        TYPE_SERVER_CONFIG => "ServerConfig",
+        TYPE_SUGGEST_CONFIG => "SuggestConfig",
+        TYPE_PLUGIN_DATA => "PluginData",
+        _ => "unknown message",
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawPacket {
     pub type_id: u16,

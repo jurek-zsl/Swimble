@@ -178,11 +178,11 @@ pub fn unload() {
             if let Some(p) = manager().plugin(id) {
                 match manager().deactivate(p.id) {
                     Ok(report) if !report.is_empty() => {
-                        eprintln!("[plugins] {key} leaked memory: {report:?}")
+                        crate::log!("[plugins] {key} leaked memory: {report:?}")
                     }
                     Ok(_) => {}
                     Err(HostError::InvalidPluginId) => {}
-                    Err(e) => eprintln!("[plugins] unloading {key} failed: {e}"),
+                    Err(e) => crate::log!("[plugins] unloading {key} failed: {e}"),
                 }
             }
         }

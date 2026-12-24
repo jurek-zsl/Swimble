@@ -645,18 +645,12 @@ public final class GlobalPTT: @unchecked Sendable {
         guard let store = activeStore else { return }
         let preferences = ClientPreferences.shared
         for item in preferences.shortcuts {
-            if (item.command == .joinChannel || item.command == .toggleListening) && item.serverKey != store.serverPreferenceKey { continue }
+            if item.command.needsChannel && item.serverKey != store.serverPreferenceKey { continue }
             guard let key = item.shortcut, key.keyCode == keyCode,
                   !down || key.matches(keyCode: keyCode, modifierFlags: flags) else { continue }
-            switch item.command {
-            case .pushToMute: store.audioEngine.setTemporaryMute(down)
-            case .toggleTransmission:
-                if firstPress {
-                    if store.isTransmissionHeld(.toggle) { store.releaseTransmission(.toggle) } else { store.holdTransmission(.toggle) }
-                }
-            case .joinChannel: if firstPress { store.joinChannel(channelId: item.channelId) }
-            case .toggleListening: if firstPress { store.setListening(channelId: item.channelId, !store.isListening(to: item.channelId)) }
-            }
+            if item.command == .pushToMute { store.audioEngine.setTemporaryMute(down) }
+            // A held volume key keeps changing the volume.
+            else if firstPress || down && (item.command == .volumeUp || item.command == .volumeDown) { item.perform(in: store) }
         }
         for (index, preset) in preferences.whisperPresets.prefix(28).enumerated() {
             if down && !firstPress { continue }

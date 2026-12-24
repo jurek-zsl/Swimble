@@ -696,7 +696,7 @@ fn stage_inner(source: &Path, plugins_dir: &Path, update: bool) -> Result<Staged
                 if block.abi == SWIMBLE_MANIFEST_ABI {
                     verify_components(block, staging.path(), os, arch)?;
                 } else {
-                    eprintln!(
+                    crate::log!(
                         "[plugins] ignoring <swimble abi=\"{}\"> block (this host speaks abi {SWIMBLE_MANIFEST_ABI})",
                         block.abi
                     );

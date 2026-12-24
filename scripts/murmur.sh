@@ -43,7 +43,11 @@ case "$command" in
     docker stop "$name" >/dev/null
     echo "Murmur ${release} did not become ready" >&2
     exit 1 ;;
-  stop) docker stop "$name" >/dev/null && echo "Stopped ${name}" ;;
+  stop)
+    docker stop "$name" >/dev/null
+    # Docker removes it a moment later; until then its name can't be used again.
+    for _ in {1..50}; do docker container inspect "$name" >/dev/null 2>&1 || break; sleep 0.1; done
+    echo "Stopped ${name}" ;;
   logs) docker logs "$name" ;;
   *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

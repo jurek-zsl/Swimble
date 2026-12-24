@@ -1,0 +1,211 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble nimmt den Systemton nur auf, wenn ein von dir aktiviertes Plugin deinen Ton teilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble captures system audio only when a plugin you enabled shares your audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble captura el audio del sistema solo cuando un plugin que has activado comparte tu audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble capture le son du système uniquement quand un module que vous avez activé partage votre son."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble przechwytuje dźwięk systemu tylko wtedy, gdy udostępnia go włączona przez Ciebie wtyczka."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble захоплює звук системи лише тоді, коли ним ділиться ввімкнений вами плагін."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble nutzt die Kamera nur, wenn ein von dir aktiviertes Plugin deine Kamera teilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble uses the camera only when a plugin you enabled shares your camera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble usa la cámara solo cuando un plugin que has activado la comparte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble utilise la caméra uniquement quand un module que vous avez activé la partage."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble używa kamery tylko wtedy, gdy udostępnia ją włączona przez Ciebie wtyczka."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble використовує камеру лише тоді, коли нею ділиться ввімкнений вами плагін."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble findet Mumble-Server in deinem lokalen Netzwerk und verbindet sich mit ihnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble finds and connects to Mumble servers on your local network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble busca servidores Mumble en tu red local y se conecta a ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble trouve les serveurs Mumble de votre réseau local et s’y connecte."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble znajduje serwery Mumble w Twojej sieci lokalnej i łączy się z nimi."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble знаходить сервери Mumble у вашій локальній мережі й підключається до них."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble braucht das Mikrofon für den Sprachchat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble requires microphone access for voice chat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble necesita el micrófono para el chat de voz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble a besoin du micro pour la discussion vocale."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble potrzebuje mikrofonu do rozmów głosowych."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble потребує мікрофона для голосового чату."
+          }
+        }
+      }
+    },
+    "NSScreenCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble nimmt den Bildschirm nur auf, wenn ein von dir aktiviertes Plugin deinen Bildschirm teilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble records the screen only when a plugin you enabled shares your screen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble graba la pantalla solo cuando un plugin que has activado la comparte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble enregistre l’écran uniquement quand un module que vous avez activé le partage."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble nagrywa ekran tylko wtedy, gdy udostępnia go włączona przez Ciebie wtyczka."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swimble записує екран лише тоді, коли ним ділиться ввімкнений вами плагін."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

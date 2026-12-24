@@ -144,7 +144,7 @@ extension MumbleStore {
                 }
                 return
             }
-            guard !isMine else { return }
+            guard !isMine else { Self.platform.ownMessageSent(plainChatText(fromHTML: message.htmlBody)); return }
             if self.isChatBeingRead { self.unreadMessageCount = 0 } else { self.unreadMessageCount += 1 }
             self.updateDockBadge()
             let name = self.users.first { $0.sessionId == message.senderSession }.map(self.displayName) ?? message.senderName

@@ -20,18 +20,26 @@ public final class SoundManager {
         case notable = "Glass"
     }
 
+    /// What a sound is about; each kind has its own volume.
+    public enum Kind: Sendable { case ownAction, event }
+
     /// Takes the sound instead of the speakers, in tests.
-    var output: ((String) -> Void)?
+    var output: ((_ name: String, _ volume: Float) -> Void)?
 
     private init() {}
 
-    public func play(_ cue: Cue) { play(named: cue.rawValue) }
+    private func volume(of kind: Kind) -> Float {
+        let settings = SettingsState.shared
+        return Float(min(1, max(0, (kind == .event ? settings.eventVolumePercent : settings.cueVolumePercent) / 100)))
+    }
 
-    private func play(named name: String) {
-        if let output { output(name); return }
+    public func play(_ cue: Cue, as kind: Kind = .ownAction) {
+        if let output { output(cue.rawValue, volume(of: kind)); return }
         // A sound that is still playing doesn't start again: many people joining
         // at once make one sound, not a wall of noise.
-        NSSound(named: name)?.play()
+        guard let sound = NSSound(named: cue.rawValue) else { return }
+        sound.volume = volume(of: kind)
+        sound.play()
     }
 
     /// The sound for an event, unless the user turned that kind off.
@@ -41,9 +49,9 @@ public final class SoundManager {
             guard settings.muteMicrophoneCue else { return }
             if settings.muteCuePath.isEmpty { play(Self.cue(for: notice)) } else { playSound(filePath: settings.muteCuePath) }
         } else if settings.soundfileMode == .customSound, !settings.customSoundFilePath.isEmpty {
-            playSound(filePath: settings.customSoundFilePath)
+            playSound(filePath: settings.customSoundFilePath, as: .event)
         } else {
-            play(Self.cue(for: notice))
+            play(Self.cue(for: notice), as: .event)
         }
     }
 
@@ -64,7 +72,7 @@ public final class SoundManager {
 
     public func playWhisper() {
         let settings = SettingsState.shared
-        if settings.soundCuesEnabled, settings.whisperCueEnabled { play(.whisper) }
+        if settings.soundCuesEnabled, settings.whisperCueEnabled { play(.whisper, as: .event) }
     }
 
     public func playPrioritySpeaker(isActive: Bool) {
@@ -72,7 +80,7 @@ public final class SoundManager {
     }
 
     public func playPermissionDenied() {
-        if SettingsState.shared.soundCuesEnabled { play(.denied) }
+        if SettingsState.shared.soundCuesEnabled { play(.denied, as: .event) }
     }
 
     /// Sounds started from files, retained while they play.
@@ -91,9 +99,9 @@ public final class SoundManager {
     }
 
     @discardableResult
-    public func playSound(filePath: String?) -> Bool {
+    public func playSound(filePath: String?, as kind: Kind = .ownAction) -> Bool {
         guard let filePath, !filePath.isEmpty else { return false }
-        if let output { output(filePath); return true }
-        return playSample(path: filePath, volume: 1)
+        if let output { output(filePath, volume(of: kind)); return true }
+        return playSample(path: filePath, volume: volume(of: kind))
     }
 }

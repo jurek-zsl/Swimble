@@ -42,6 +42,19 @@ public enum SoundfileMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum RecordingFileFormat: String, CaseIterable, Identifiable, Sendable {
+    case wav, flac
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .wav: String(localized: "WAV")
+        case .flac: String(localized: "FLAC (same quality, smaller)")
+        }
+    }
+}
+
 public enum ProxyChoice: String, CaseIterable, Identifiable, Sendable {
     case none, http, socks5
 
@@ -172,6 +185,8 @@ public final class SettingsState: StoreSettings {
     public var mumbleLinkEnabled: Bool = false
     /// Empty: the Swimble folder in Music.
     public var recordingFolderPath: String = ""
+    public var recordingFormat: RecordingFileFormat = .wav
+    public var recordsSpeakersSeparately: Bool = false
     public var loopbackMode: LoopbackMode = .none
 
     // 3. User Interface
@@ -185,6 +200,9 @@ public final class SettingsState: StoreSettings {
     public var hoverUserShowsVolume: Bool = true
     public var alwaysShowChannelUserCount: Bool = true
     public var filterHidesEmptyChannels: Bool = false
+    public var showsNicknamesOnly: Bool = true
+    public var usesMinimalWindow: Bool = false
+    public var keepsMinimalWindowInFront: Bool = true
     public var showTalkingStatusInTray: Bool = true
     public var showUserNameWhenTalking: Bool = false
     public var highlightFavoriteEntriesOnTop: Bool = true
@@ -201,6 +219,7 @@ public final class SettingsState: StoreSettings {
     public var clearUserCommentsOnExit: Bool = false
     public var clearChatWindowOnExit: Bool = false
     public var hideOsInfoFromServers: Bool = false
+    public var prioritizesVoice: Bool = true
     public var checkForUpdatesOnStartup: Bool = true
 
     public var proxyKind: ProxyChoice = .none
@@ -215,6 +234,9 @@ public final class SettingsState: StoreSettings {
     public var eventsMatrix: [EventNotificationItem] = StoreEvent.allCases.map(EventNotificationItem.standard)
     public var soundCuesEnabled: Bool = true
     public var whisperCueEnabled: Bool = true
+    /// Sounds for what the user does, and for what happens on the server.
+    public var cueVolumePercent: Double = 100.0
+    public var eventVolumePercent: Double = 100.0
     public var soundfileMode: SoundfileMode = .defaultSound
     public var customSoundFilePath: String = ""
     public var ttsEnabled: Bool = false
@@ -226,6 +248,9 @@ public final class SettingsState: StoreSettings {
     public var ttsVolumePercent: Double = 85.0
     public var ttsLengthThreshold: Int = 150
     public var ttsReadMessageText: Bool = true
+    public var ttsSaysWhoWrote: Bool = true
+    public var ttsSaysWhenPrivate: Bool = false
+    public var ttsReadsOwnMessages: Bool = false
     public var maxChatBlockCount: Int = 5000
 
     // 7. Overlay
@@ -291,6 +316,8 @@ public final class SettingsState: StoreSettings {
         field(.audioOutput, "Swimble_OutputVolume", \.outputVolumePercent),
         field(.audioOutput, "Swimble_AudioDucking", \.audioDuckingEnabled),
         field(.audioOutput, "Swimble_RecordingFolder", \.recordingFolderPath),
+        field(.audioOutput, "Swimble_RecordingFormat", \.recordingFormat),
+        field(.audioOutput, "Swimble_RecordSpeakersSeparately", \.recordsSpeakersSeparately),
         field(.userInterface, "Swimble_HapticFeedback", \.hapticFeedbackEnabled),
         field(.audioOutput, "Swimble_SpatialAudio", \.spatialAudioEnabled),
         field(.audioOutput, "Swimble_MumbleLink", \.mumbleLinkEnabled),
@@ -302,6 +329,9 @@ public final class SettingsState: StoreSettings {
         field(.userInterface, "Swimble_HoverUserVol", \.hoverUserShowsVolume),
         field(.userInterface, "Swimble_ShowChannelCount", \.alwaysShowChannelUserCount),
         field(.userInterface, "Swimble_FilterHideEmpty", \.filterHidesEmptyChannels),
+        field(.userInterface, "Swimble_NicknamesOnly", \.showsNicknamesOnly),
+        field(.userInterface, "Swimble_MinimalWindow", \.usesMinimalWindow),
+        field(.userInterface, "Swimble_MinimalInFront", \.keepsMinimalWindowInFront),
         field(.userInterface, "Swimble_TrayTalkingStatus", \.showTalkingStatusInTray),
         field(.userInterface, "Swimble_TrayUserName", \.showUserNameWhenTalking),
         field(.userInterface, "Swimble_HighlightFavorites", \.highlightFavoriteEntriesOnTop),
@@ -315,6 +345,7 @@ public final class SettingsState: StoreSettings {
         field(.network, "Swimble_ClearCommentsExit", \.clearUserCommentsOnExit),
         field(.network, "Swimble_ClearChatExit", \.clearChatWindowOnExit),
         field(.network, "Swimble_HideOsInfo", \.hideOsInfoFromServers),
+        field(.network, "Swimble_PrioritizeVoice", \.prioritizesVoice),
         field(.network, "Swimble_CheckUpdates", \.checkForUpdatesOnStartup),
         field(.network, "Swimble_ProxyKind", \.proxyKind),
         field(.network, "Swimble_ProxyHost", \.proxyHost),
@@ -322,6 +353,8 @@ public final class SettingsState: StoreSettings {
         field(.network, "Swimble_ProxyUsername", \.proxyUsername),
         field(.messages, "Swimble_AudioCuesEnabled", \.soundCuesEnabled),
         field(.messages, "Swimble_WhisperCueEnabled", \.whisperCueEnabled),
+        field(.messages, "Swimble_CueVolume", \.cueVolumePercent),
+        field(.messages, "Swimble_EventVolume", \.eventVolumePercent),
         field(.messages, "Swimble_SoundfileMode", \.soundfileMode),
         field(.messages, "Swimble_CustomSoundFile", \.customSoundFilePath),
         field(.messages, "Swimble_TTS_Enabled", \.ttsEnabled),
@@ -332,6 +365,9 @@ public final class SettingsState: StoreSettings {
         field(.messages, "Swimble_TtsVolume", \.ttsVolumePercent),
         field(.messages, "Swimble_TtsThreshold", \.ttsLengthThreshold),
         field(.messages, "Swimble_TtsReadMessage", \.ttsReadMessageText),
+        field(.messages, "Swimble_TtsAuthor", \.ttsSaysWhoWrote),
+        field(.messages, "Swimble_TtsPrivate", \.ttsSaysWhenPrivate),
+        field(.messages, "Swimble_TtsOwnMessages", \.ttsReadsOwnMessages),
         field(.messages, "Swimble_MaxChatBlocks", \.maxChatBlockCount),
         field(.overlay, "Swimble_OverlayEnabled", \.overlayEnabled),
         field(.overlay, "Swimble_OverlayPreset", \.overlayPositionPreset),
@@ -455,7 +491,7 @@ public final class SettingsState: StoreSettings {
                                             jitterMs: UInt32(min(100, max(10, defaultJitterBufferMs))))
         store.macAudioEngine.selectDevices(input: audioInputDevice, output: audioOutputDevice)
         store.client?.configureNetwork(forceTcp: useTcpCompatibilityMode, hideOs: hideOsInfoFromServers,
-                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
+                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString, prioritizeVoice: prioritizesVoice)
         store.client?.setLoopbackMode(mode: loopbackMode.coreMode)
         store.updateDockBadge()
         store.rebuildChannelTree()
@@ -506,6 +542,9 @@ public final class SettingsState: StoreSettings {
         return ProxyConfig(kind: proxyKind.kind, host: host, port: UInt16(clamping: proxyPort), username: proxyUsername, password: proxyPassword)
     }
 
+    public var recordingOptions: RecordingOptions {
+        RecordingOptions(format: recordingFormat == .flac ? .flac : .wav, separateSpeakers: recordsSpeakersSeparately)
+    }
     public var recordingDirectory: URL {
         recordingFolderPath.isEmpty ? Self.defaultRecordingDirectory : URL(fileURLWithPath: recordingFolderPath, isDirectory: true)
     }

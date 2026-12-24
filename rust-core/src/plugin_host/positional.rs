@@ -678,7 +678,7 @@ fn send_context(conn: ConnId, ctx: Vec<u8>, ident: String) -> bool {
     match HostConnection::set_plugin_context(&*c, ctx, ident) {
         Ok(()) => true,
         Err(e) => {
-            eprintln!("[plugins] positional context for {conn:?} not sent: {e}");
+            crate::log!("[plugins] positional context for {conn:?} not sent: {e}");
             false
         }
     }
@@ -756,7 +756,7 @@ fn ensure_ticker() {
             .name("swimble-positional".into())
             .spawn(ticker_loop);
         if let Err(e) = r {
-            eprintln!("[plugins] positional ticker failed to start: {e}");
+            crate::log!("[plugins] positional ticker failed to start: {e}");
         }
     });
 }

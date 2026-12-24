@@ -64,7 +64,7 @@ public struct ChannelTreeSidebar: View {
                     }
                 }
                 .listStyle(.sidebar)
-                .searchable(text: $searchText, prompt: "Search channels and users")
+                .searchable(text: $searchText, isPresented: $store.isSearchingChannels, prompt: "Search channels and users")
             }
 
             // Bottom Server Status Bar
@@ -132,6 +132,26 @@ public struct ChannelTreeSidebar: View {
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
                     .tint(store.accentTint)
+                }
+
+                if store.connectionStatus == .connected {
+                    let isFiltered = SettingsState.shared.filterHidesEmptyChannels
+                    Button { SettingsState.shared.saving(\.filterHidesEmptyChannels).wrappedValue.toggle() } label: {
+                        Image(systemName: isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle").font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(isFiltered ? "Show all channels" : "Hide empty channels")
+                    .accessibilityLabel("Filter channels")
+                    .accessibilityAddTraits(isFiltered ? .isSelected : [])
+                }
+
+                if SettingsState.shared.usesMinimalWindow {
+                    Button { SettingsState.shared.set(\.usesMinimalWindow, to: false) } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Show the chat again")
+                    .accessibilityLabel("Full window")
                 }
 
                 Button(action: { store.activeModal = .serverConnect }) {

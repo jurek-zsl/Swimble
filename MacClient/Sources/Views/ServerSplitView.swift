@@ -55,7 +55,22 @@ public struct ServerSplitView: View {
         return String(format: "%02d:%02d", minutes, seconds)
     }
 
-    public var body: some View {
+    private var isMinimal: Bool { SettingsState.shared.usesMinimalWindow }
+
+    /// Everything but the window's sheets and toolbar.
+    @ViewBuilder private var content: some View {
+        if isMinimal {
+            VStack(spacing: 0) {
+                ChannelTreeSidebar(store: store)
+                Divider()
+                FloatingVoiceHUD(store: store).padding(.vertical, 4)
+            }
+        } else {
+            columns
+        }
+    }
+
+    private var columns: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             ChannelTreeSidebar(store: store)
                 .frame(minWidth: 220, idealWidth: 260)
@@ -115,6 +130,12 @@ public struct ServerSplitView: View {
             }
             .inspectorColumnWidth(min: 200, ideal: 260, max: 420)
         }
+    }
+
+    public var body: some View {
+        content
+        // Writing needs the chat, which the minimal window doesn't have.
+        .onChange(of: store.composerFocusRequests) { if isMinimal { SettingsState.shared.set(\.usesMinimalWindow, to: false) } }
         .sheet(item: $store.activeModal) { modal in
             Group {
                 switch modal {
@@ -230,6 +251,7 @@ public struct ServerSplitView: View {
                 .help("Server and audio actions")
             }
 
+            if !isMinimal {
             ToolbarItem(placement: .automatic) {
                 Button(action: {
                     FloatingOverlayManager.shared.toggle()
@@ -260,6 +282,7 @@ public struct ServerSplitView: View {
                 }
                 .accessibilityLabel("Settings")
                 .help("Settings (⌘,)")
+            }
             }
         }
     }

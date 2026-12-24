@@ -21,6 +21,14 @@ final class KeybindCodingTests: XCTestCase {
         XCTAssertEqual(Set(object?.keys ?? [:].keys), ["keyCode", "modifierFlags", "displayString"])
     }
 
+    /// Written by 1.6, which knew no text.
+    func testShortcutsOfOlderVersionsStillLoad() throws {
+        let saved = #"{"shortcuts":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","command":"Join channel","serverKey":"[a]:1","channelId":7,"shortcut":{"keyCode":6,"modifierFlags":0,"displayString":"Z"}}]}"#
+        let values = try JSONDecoder().decode(ClientPreferences.Values.self, from: Data(saved.utf8))
+        XCTAssertEqual(values.shortcuts.map(\.channelId), [7])
+        XCTAssertFalse(values.whispersOnlyFromFriends)
+    }
+
     func testSharedModifierBitsMatchAppKit() {
         XCTAssertEqual(PTTKeybind.Modifiers.control.rawValue, NSEvent.ModifierFlags.control.rawValue)
         XCTAssertEqual(PTTKeybind.Modifiers.option.rawValue, NSEvent.ModifierFlags.option.rawValue)

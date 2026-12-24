@@ -7,6 +7,25 @@ enum SessionWindows {
     private static let windows = NSMapTable<MumbleStore, NSWindow>.weakToWeakObjects()
     /// Opens a new server window; set by a view, since only views can open scenes.
     static var openNew: (() -> Void)?
+    static var openSettings: (() -> Void)?
+
+    /// Sizes of the window with and without the chat. Each keeps its own.
+    static let fullSize = CGSize(width: 820, height: 540), minimalSize = CGSize(width: 340, height: 360)
+
+    /// Fits the session's window to the minimal or the full layout.
+    static func adapt(_ store: MumbleStore, resizing: Bool) {
+        guard let window = window(of: store) else { return }
+        let settings = SettingsState.shared, isMinimal = settings.usesMinimalWindow
+        window.level = isMinimal && settings.keepsMinimalWindowInFront ? .floating : .normal
+        guard resizing, !window.styleMask.contains(.fullScreen) else { return }
+        let key = { (minimal: Bool) in minimal ? "Swimble_MinimalWindowSize" : "Swimble_FullWindowSize" }
+        AppDefaults.standard.set(NSStringFromSize(window.frame.size), forKey: key(!isMinimal))
+        let saved = AppDefaults.standard.string(forKey: key(isMinimal)).map(NSSizeFromString)
+        let size = saved ?? (isMinimal ? CGSize(width: 360, height: 560) : CGSize(width: 1100, height: 720))
+        // The title bar stays where it is.
+        let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height)
+        window.setFrame(window.constrainFrameRect(frame, to: window.screen), display: true)
+    }
 
     static func window(of store: MumbleStore) -> NSWindow? { windows.object(forKey: store) }
     fileprivate static func set(_ window: NSWindow?, for store: MumbleStore) { windows.setObject(window, forKey: store) }
@@ -57,6 +76,7 @@ struct SessionFocusObserver: NSViewRepresentable {
             removeObservers()
             guard let window, let store else { return }
             SessionWindows.set(window, for: store)
+            SessionWindows.adapt(store, resizing: false)
             if window.isKeyWindow || GlobalPTT.shared.activeStore == nil { GlobalPTT.shared.focus(store: store) }
             observe(NSWindow.didBecomeKeyNotification, of: window) { store in
                 GlobalPTT.shared.focus(store: store)

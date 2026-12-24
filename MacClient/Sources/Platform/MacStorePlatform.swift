@@ -34,6 +34,10 @@ final class MacStorePlatform: StorePlatform {
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
     }
 
+    func ownMessageSent(_ body: String) {
+        EventNotificationManager.shared.speakOwnMessage(body)
+    }
+
     func playWhisperCue() {
         SoundManager.shared.playWhisper()
     }

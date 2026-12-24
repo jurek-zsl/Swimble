@@ -267,7 +267,8 @@ extension MumbleStore {
             return
         }
         do {
-            let file = try recorder.start(client: client, directory: Self.platform.settings.recordingDirectory)
+            let settings = Self.platform.settings
+            let file = try recorder.start(client: client, directory: settings.recordingDirectory, options: settings.recordingOptions)
             client.setRecordingState(recording: true)
             post(StoreNotice(.recording, String(localized: "Recording to \(file.path(percentEncoded: false))."), icon: "record.circle.fill", tone: .caution, isOn: true))
         } catch {

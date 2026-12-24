@@ -162,9 +162,11 @@ impl Curator {
             false
         });
         if !report.is_empty() {
-            eprintln!(
+            crate::log!(
                 "[plugins] plugin {plugin} leaked {} allocation(s), {} byte(s): {:?}",
-                report.count, report.bytes, report.by_function
+                report.count,
+                report.bytes,
+                report.by_function
             );
         }
         report

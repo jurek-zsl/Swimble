@@ -28,8 +28,8 @@ targets:
         CFBundleDisplayName: "Swimble"
         CFBundleIconName: "Swimble"
         CFBundleIconFile: "Swimble"
-        CFBundleShortVersionString: "1.6.0"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "1.7.0"
+        CFBundleVersion: "11"
         NSMicrophoneUsageDescription: "Swimble requires microphone access for voice chat."
         NSCameraUsageDescription: "Swimble uses the camera only when a plugin you enabled shares your camera."
         NSAudioCaptureUsageDescription: "Swimble captures system audio only when a plugin you enabled shares your audio."
@@ -148,8 +148,8 @@ targets:
       properties:
         CFBundleDisplayName: "Swimble"
         CFBundleIconName: "Swimble"
-        CFBundleShortVersionString: "1.6.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.7.0"
+        CFBundleVersion: "4"
         NSMicrophoneUsageDescription: "Swimble needs the microphone so you can talk in voice channels."
         NSLocalNetworkUsageDescription: "Swimble connects to Mumble servers on your local network."
         UIBackgroundModes:
@@ -222,6 +222,7 @@ schemes:
         Swimble: all
         SwimbleTests: [test]
     test:
+      language: en
       targets: [SwimbleTests]
       environmentVariables:
         SWIMBLE_TESTING: "1"
@@ -232,6 +233,7 @@ schemes:
         SwimbleMobile: all
         SwimbleMobileTests: [test]
     test:
+      language: en
       targets: [SwimbleMobileTests]
       environmentVariables:
         SWIMBLE_TESTING: "1"

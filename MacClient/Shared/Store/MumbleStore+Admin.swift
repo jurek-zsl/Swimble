@@ -59,6 +59,10 @@ extension MumbleStore {
               linked ? String(localized: "link channels") : String(localized: "unlink channels"))
     }
 
+    public func unlinkChannel(channelId: UInt32) {
+        track(client.unlinkChannel(channelId: channelId), String(localized: "unlink channels"))
+    }
+
     // MARK: - Our own profile
 
     public var isSelfRegistered: Bool { myself.map { ($0.userId ?? 0) > 0 } ?? false }
