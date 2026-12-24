@@ -67,7 +67,7 @@ struct ServerConnectSheet: View {
     private var myServers: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                List(selection: Binding(get: { selection }, set: select)) {
+                List(selection: Binding(get: { selection }, set: { select($0) })) {
                     if !favorites.isEmpty { Section("Favorites") { rows(favorites) } }
                     let others = favorites.isEmpty ? bookmarks.bookmarks : bookmarks.bookmarks.filter { !$0.isFavorite }
                     if !others.isEmpty { Section(favorites.isEmpty ? "Servers" : "Other Servers") { rows(others) } }
