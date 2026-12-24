@@ -1,189 +1,99 @@
 import Foundation
 
-/// Public Mumble server record retrieved from Mumist (https://mumist.eu).
-public struct MumistServer: Identifiable, Codable, Equatable, Hashable, Sendable {
-    public var id: String { key ?? "\(effectiveHost):\(effectivePort)" }
-
+/// A public Mumble server, as a directory lists it. Everything here was typed in by
+/// whoever runs the server.
+public struct MumistServer: Identifiable, Equatable, Hashable, Sendable {
     public let name: String
-    public let url: String?
-    public let ip: String?
-    public let host: String?
-    public let port: Int?
-    public let region: String?
-    public let country: String?
-    public let country_code: String?
-    public let continent_code: String?
-    public let users: Int?
-    public let max: Int?
-    public let ok: Int?
-    public let last_seen: Int64?
-    public let listed_at: Int64?
-    public let version: String?
-    public let key: String?
-    public let uptime_7d: Double?
-    public let peak_24h: Int?
+    public let host: String
+    public let port: UInt16
+    /// The page its owner linked to; only ever a web address.
+    public var website: URL?
+    public var region: String?
+    public var country: String?
+    public var countryCode: String?
+    public var continent: Continent?
+    /// People connected and the most allowed; nil when the directory doesn't know.
+    public var users: Int?
+    public var maxUsers: Int?
+    public var version: String?
+    /// The share of the last seven days it could be reached, 0–1.
+    public var weeklyUptime: Double?
+    public var dailyPeak: Int?
+    /// What the directory calls it, for its history.
+    public var key: String?
 
-    public init(
-        name: String,
-        url: String? = nil,
-        ip: String? = nil,
-        host: String? = nil,
-        port: Int? = 64738,
-        region: String? = nil,
-        country: String? = nil,
-        country_code: String? = nil,
-        continent_code: String? = nil,
-        users: Int? = 0,
-        max: Int? = 0,
-        ok: Int? = 1,
-        last_seen: Int64? = nil,
-        listed_at: Int64? = nil,
-        version: String? = nil,
-        key: String? = nil,
-        uptime_7d: Double? = nil,
-        peak_24h: Int? = nil
-    ) {
-        self.name = name
-        self.url = url
-        self.ip = ip
+    public var id: String { "\(host.lowercased()):\(port)" }
+
+    public enum Continent: String, CaseIterable, Identifiable, Sendable {
+        case europe = "EU", northAmerica = "NA", asia = "AS", southAmerica = "SA", oceania = "OC", africa = "AF"
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .europe: String(localized: "Europe")
+            case .northAmerica: String(localized: "North America")
+            case .asia: String(localized: "Asia")
+            case .southAmerica: String(localized: "South America")
+            case .oceania: String(localized: "Oceania")
+            case .africa: String(localized: "Africa")
+            }
+        }
+    }
+
+    /// nil when there is no address to connect to.
+    public init?(name: String?, host: String?, port: Int?, website: String? = nil) {
+        guard let host = host?.trimmingCharacters(in: .whitespacesAndNewlines), !host.isEmpty, host.count <= 253,
+              let port = UInt16(exactly: port ?? 64738), port != 0 else { return nil }
         self.host = host
         self.port = port
-        self.region = region
-        self.country = country
-        self.country_code = country_code
-        self.continent_code = continent_code
-        self.users = users
-        self.max = max
-        self.ok = ok
-        self.last_seen = last_seen
-        self.listed_at = listed_at
-        self.version = version
-        self.key = key
-        self.uptime_7d = uptime_7d
-        self.peak_24h = peak_24h
+        let name = (name ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        self.name = name.isEmpty ? host : String(name.prefix(120))
+        self.website = website.flatMap(Self.webAddress)
     }
 
-    public var effectiveHost: String {
-        if let h = host, !h.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return h.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let i = ip, !i.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return i.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return "127.0.0.1"
-    }
-
-    public var effectivePort: UInt16 {
-        UInt16(port ?? 64738)
+    /// Many owners leave out "https://". Other kinds of links are not web pages.
+    static func webAddress(_ text: String) -> URL? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let url = URL(string: text.contains("://") ? text : "https://" + text),
+              ["http", "https"].contains(url.scheme?.lowercased()), url.host()?.isEmpty == false else { return nil }
+        return url
     }
 
     public var displayAddress: String {
-        effectivePort == 64738 ? effectiveHost : "\(effectiveHost):\(effectivePort)"
+        guard port != 64738 else { return host }
+        return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
     }
 
-    public var hasLiveData: Bool {
-        users != nil
-    }
-
-    public var isAnswering: Bool {
-        ok == 1
-    }
-
-    public var onlineUsersCount: Int {
-        users ?? 0
-    }
-
-    public var maxUsersCount: Int {
-        max ?? 0
-    }
-
+    /// How full it is, 0–1.
     public var fillRatio: Double {
-        guard let max = max, max > 0, let users = users else { return 0 }
-        return Swift.min(1.0, Swift.max(0.0, Double(users) / Double(max)))
-    }
-
-    public var uptimePercentage: Double? {
-        guard let u = uptime_7d else { return nil }
-        return Swift.min(100.0, Swift.max(0.0, u * 100.0))
+        guard let users, let maxUsers, maxUsers > 0 else { return 0 }
+        return min(1, max(0, Double(users) / Double(maxUsers)))
     }
 
     public var flagEmoji: String {
-        guard let cc = country_code, cc.count == 2 else { return "🌐" }
-        let base: UInt32 = 127397
-        var s = ""
-        for scalar in cc.uppercased().unicodeScalars {
-            if let sc = UnicodeScalar(base + scalar.value) {
-                s.append(String(sc))
-            }
-        }
-        return s.isEmpty ? "🌐" : s
+        guard let code = countryCode?.uppercased(), code.count == 2, code.allSatisfy({ ("A"..."Z").contains($0) }) else { return "🌐" }
+        return String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(127_397 + $0.value) }))
     }
 
-    public var locationDisplay: String {
+    /// "Zhejiang, China"; nil when unknown.
+    public var location: String? {
         let parts = [region, country].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        if parts.isEmpty {
-            return "Unknown Location"
-        }
-        return parts.joined(separator: ", ")
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    public var continentName: String {
-        switch continent_code?.uppercased() {
-        case "EU": return "Europe"
-        case "NA": return "North America"
-        case "AS": return "Asia"
-        case "SA": return "South America"
-        case "OC": return "Oceania"
-        case "AF": return "Africa"
-        default: return "Other"
-        }
+    public func toBookmark(username: String) -> ServerBookmark {
+        ServerBookmark(id: UUID(), name: name, host: host, port: port, username: username, password: nil, isFavorite: false)
     }
 
-    public var mumbleURL: URL? {
-        let scheme = "mumble://"
-        let hostPart = effectiveHost.contains(":") && !effectiveHost.hasPrefix("[")
-            ? "[\(effectiveHost)]"
-            : effectiveHost
-        return URL(string: "\(scheme)\(hostPart):\(effectivePort)/")
-    }
-
-    public func toBookmark(defaultUsername: String = "User") -> ServerBookmark {
-        ServerBookmark(
-            id: UUID(),
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? displayAddress : name,
-            host: effectiveHost,
-            port: effectivePort,
-            username: defaultUsername,
-            password: nil,
-            isFavorite: false
-        )
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || [name, displayAddress, location ?? ""].contains { $0.localizedStandardContains(query) }
     }
 }
 
-/// A historical user count measurement point for a public server.
-public struct MumistHistoryPoint: Identifiable, Codable, Equatable, Sendable {
-    public var id: Int64 { timestamp }
+/// How many people were on a public server at one time.
+public struct MumistHistoryPoint: Identifiable, Decodable, Equatable, Sendable {
     public let timestamp: Int64
     public let users: Int
-    public let ok: Int?
-
-    public var date: Date {
-        Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000.0)
-    }
-}
-
-/// JSON response envelope from `https://mumist.eu/api/stats`.
-public struct MumistStatsResponse: Codable, Sendable {
-    public let ok: Bool
-    public let count: Int
-    public let lastUpdated: Int64?
-    public let results: [MumistServer]
-}
-
-/// JSON response envelope from `https://mumist.eu/api/servers/{key}/history`.
-public struct MumistHistoryResponse: Codable, Sendable {
-    public let ok: Bool
-    public let key: String?
-    public let range: String?
-    public let history: [MumistHistoryPoint]?
+    public var id: Int64 { timestamp }
+    public var date: Date { Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000) }
 }

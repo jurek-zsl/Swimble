@@ -67,7 +67,6 @@
 		3C1F693CAB5594574A9CDACD /* IOSurface.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD2F0BB98DF8CC6FE1964A02 /* IOSurface.framework */; };
 		3CE94614600516529C8C3FF6 /* PluginInstallFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E317A83837E259AD59D65CE /* PluginInstallFlow.swift */; };
 		3D31DE6D2BB3985B64EE178E /* AudioWizardModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72D28EFA9EEE6D487F58B435 /* AudioWizardModal.swift */; };
-		3ED5CEBC64C0E2E769168BFE /* MumistPublicServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54C1D152596BF8393C081D33 /* MumistPublicServersView.swift */; };
 		3EFFB73B7C04C5E5CC2D660B /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2EFFD1440A493EFEB411994B /* Security.framework */; };
 		403F390AC197FE68D6470020 /* CertificateViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D8FD927952A78900AFD135 /* CertificateViews.swift */; };
 		40EBC9274412CD7B0A2E05D5 /* ChannelPrivilegesModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CFB46A82E1345922097FDC /* ChannelPrivilegesModal.swift */; };
@@ -176,6 +175,7 @@
 		AA1C47A6252991DB381A2884 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6F26B30AD9C73ED251BC0E /* ChatComposer.swift */; };
 		AA28CCB5E05B04F5AB6307A5 /* Acknowledgments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 378BA91778BA553951EFADDF /* Acknowledgments.swift */; };
 		AA64A68DAFE6C49117EFDDD4 /* ChannelRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA6C7D03FA5BEA5BB8BE052 /* ChannelRowView.swift */; };
+		AB1BFF6D4F5404CFC43C320E /* PublicServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CEBED7256168DC1BF79496 /* PublicServersView.swift */; };
 		AD1729F95E96895A3E0713A3 /* CameraCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705995DEA36DEF054811A135 /* CameraCaptureService.swift */; };
 		AE1077FDC8694FB680A0621C /* AdvancedAudioSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A7FB7648E39009DF4E107B /* AdvancedAudioSettings.swift */; };
 		AE7C376C5DA843B4460ABD44 /* MumbleURLParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612E9C5A05DB6613F2FD2A06 /* MumbleURLParser.swift */; };
@@ -232,6 +232,7 @@
 		D91387B634BDB92BA068D13E /* SwimbleMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D588A235C3A09560575EDF85 /* SwimbleMobileApp.swift */; };
 		D9B41FBFBE14E73ED953BD59 /* VoiceAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F3F1C285AEF82DA686B989 /* VoiceAudioEngine.swift */; };
 		DBA9CA17F343529DA056B7CF /* MumbleStore+Chat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 890A19C26B85ADD3F9D2DB20 /* MumbleStore+Chat.swift */; };
+		DC12697FF60A77E68DF5E060 /* PublicServersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F6D5EE6899E255630FC8AB5 /* PublicServersTests.swift */; };
 		DCB46A3973CF796CCF1DCDA5 /* AudioSpectrumAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A754C8FD22CE1139E24E47 /* AudioSpectrumAnalyzer.swift */; };
 		DD0048D636170B236BDEEFC2 /* UserRowMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15040985BEDA917FF4000E73 /* UserRowMenu.swift */; };
 		DE181B7F1F566FC9A5015AF8 /* BanListModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D33FD6E755DD4CACB3900E2 /* BanListModal.swift */; };
@@ -367,7 +368,6 @@
 		52E6349CDEA3BA706AD9A5D9 /* SwimblePluginBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SwimblePluginBridge.h; sourceTree = "<group>"; };
 		535978C76FF2E0E87571F0D1 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		545CE9D26991175867CB02E7 /* TTSEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTSEngine.swift; sourceTree = "<group>"; };
-		54C1D152596BF8393C081D33 /* MumistPublicServersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumistPublicServersView.swift; sourceTree = "<group>"; };
 		55568C3F69D99EF643DCC4DA /* CertificateWizardModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateWizardModal.swift; sourceTree = "<group>"; };
 		56B4E666247FEEDA6BA810EF /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		585BF73D4064B54BBB3B64F5 /* StoreNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreNotice.swift; sourceTree = "<group>"; };
@@ -431,6 +431,7 @@
 		9D1715EF595EA5A121C6886B /* SecretStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretStorage.swift; sourceTree = "<group>"; };
 		9D35495333349DC544F5DFB2 /* MediaHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaHandler.swift; sourceTree = "<group>"; };
 		9E6794F6305ABB2452DB610E /* ChannelPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelPath.swift; sourceTree = "<group>"; };
+		9F6D5EE6899E255630FC8AB5 /* PublicServersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicServersTests.swift; sourceTree = "<group>"; };
 		A05E5DF3D4BD4A3F4DA89D3F /* MacStorePlatform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStorePlatform.swift; sourceTree = "<group>"; };
 		A0D8FD927952A78900AFD135 /* CertificateViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateViews.swift; sourceTree = "<group>"; };
 		A1D033C0BD6152CA599FE2A7 /* MumbleStore+Permissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MumbleStore+Permissions.swift"; sourceTree = "<group>"; };
@@ -447,6 +448,7 @@
 		B5F46334F153C7DCA3F1D65D /* ServerEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerEditView.swift; sourceTree = "<group>"; };
 		B65D69B0D575EC2E37531211 /* SpeakingOrbView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakingOrbView.swift; sourceTree = "<group>"; };
 		B6D1CE1222F4708805ABDCBC /* BookmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkStore.swift; sourceTree = "<group>"; };
+		B8CEBED7256168DC1BF79496 /* PublicServersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicServersView.swift; sourceTree = "<group>"; };
 		B998078EEFEFCA3CC1D17C9D /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
 		BA5AF2AB05D8E01BCF18A1AF /* LocalUserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalUserSettings.swift; sourceTree = "<group>"; };
 		BB720BE941DD3B2C18A02A78 /* VoiceCaptureUnit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureUnit.swift; sourceTree = "<group>"; };
@@ -603,7 +605,7 @@
 				8D75388A3A0B276E8E23E2A3 /* ChannelTreeSidebar.swift */,
 				4465EC52752E78B45234A582 /* ChatAndActivityView.swift */,
 				056BE1AC86EFA30EC46854F4 /* FloatingVoiceHUD.swift */,
-				54C1D152596BF8393C081D33 /* MumistPublicServersView.swift */,
+				B8CEBED7256168DC1BF79496 /* PublicServersView.swift */,
 				CE6E22E77DE84EE1F67ED920 /* ServerConnectSheet.swift */,
 				617A686B998774A5BFA7D2B6 /* ServerSplitView.swift */,
 				40D099DDA5E7C44829E41DD4 /* SessionCommands.swift */,
@@ -790,6 +792,7 @@
 				F5A35C8274E5B6431A3F3BFF /* ClientRegressionTests.swift */,
 				01924BCAEB0B8A63F0AD09E0 /* KeybindCodingTests.swift */,
 				AF821DA04C580985596DE264 /* PluginLogicTests.swift */,
+				9F6D5EE6899E255630FC8AB5 /* PublicServersTests.swift */,
 				E733B1B936B2B570C55296F2 /* ServersAndIdentityTests.swift */,
 				10D30E388D508E40846C7660 /* SettingsAndNoticesTests.swift */,
 				75DE6EBC9E3A1F0D4C5C6AA0 /* StorePlatformTests.swift */,
@@ -1314,6 +1317,7 @@
 				831F4DD10858FF49739AEF13 /* ClientRegressionTests.swift in Sources */,
 				86C0A67D3452A412CA6AD128 /* KeybindCodingTests.swift in Sources */,
 				4103676430085A52E80DC81A /* PluginLogicTests.swift in Sources */,
+				DC12697FF60A77E68DF5E060 /* PublicServersTests.swift in Sources */,
 				35C6FD2588E94EA1CAAB3783 /* SUIDecodingTests.swift in Sources */,
 				EDAA12E1B38C77B2C3BD72D6 /* ServersAndIdentityTests.swift in Sources */,
 				F664C2EB6C2E5EBFA39AD104 /* SettingsAndNoticesTests.swift in Sources */,
@@ -1399,7 +1403,6 @@
 				4DCF44F89399B5406CEB6A93 /* MumbleStore.swift in Sources */,
 				BA5AAFE15882ED9B820488CF /* MumbleURLHandler.swift in Sources */,
 				AE7C376C5DA843B4460ABD44 /* MumbleURLParser.swift in Sources */,
-				3ED5CEBC64C0E2E769168BFE /* MumistPublicServersView.swift in Sources */,
 				B29C608529FA7D2A52A75FD8 /* MumistServer.swift in Sources */,
 				C5D7A4DF7E97FF00D4DF7E95 /* MumistService.swift in Sources */,
 				49F5F34E13757E50C8BBCBB5 /* NearbyServers.swift in Sources */,
@@ -1420,6 +1423,7 @@
 				0CCC45F69DACC77EFC427E84 /* PluginUpdates.swift in Sources */,
 				208AF9E62E2AFD94FBF0F8EC /* PluginWindowScene.swift in Sources */,
 				8AB85CDF0786AD468B649758 /* PromptPresenter.swift in Sources */,
+				AB1BFF6D4F5404CFC43C320E /* PublicServersView.swift in Sources */,
 				7459BEF006ECE1CDB5C4E4C3 /* RegisteredUsersModal.swift in Sources */,
 				9ADFB264802CA4C3ED6AD3F1 /* RemoteImageLoader.swift in Sources */,
 				EC373E80CC6AB3A65B889942 /* RichDescriptionView.swift in Sources */,

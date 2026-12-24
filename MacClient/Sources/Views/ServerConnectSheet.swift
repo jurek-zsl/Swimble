@@ -50,7 +50,7 @@ struct ServerConnectSheet: View {
             Divider()
             switch tab {
             case .saved: myServers
-            case .publicList: MumistPublicServersView(store: store, onConnect: { dismiss() })
+            case .publicList: PublicServersView(store: store, onConnect: { dismiss() })
             }
         }
         .frame(minWidth: 760, idealWidth: 820, minHeight: 520, idealHeight: 580)
