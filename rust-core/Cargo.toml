@@ -47,7 +47,7 @@ flacenc = { version = "0.5", default-features = false }
 
 [build-dependencies]
 cc = "1"
-prost-build = "0.13"
+prost-build = "0.14"
 
 [lints.clippy]
 # Commands the app calls through UniFFI, which has no builders.
