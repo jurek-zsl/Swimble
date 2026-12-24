@@ -233,6 +233,17 @@ final class ChannelTests: XCTestCase {
         XCTAssertEqual(tree[0].totalUserCount, 1)
     }
 
+    func testFilterRulesPinAndHideChannelsOnlyWhileFiltering() {
+        let channels: [ChannelInfo] = [.test(0, "Root"), .test(1, "Pinned"), .test(2, "Busy"), .test(3, "Below", parent: 2), .test(4, "Empty")]
+        let users: [UserInfo] = [.test(1, in: 2), .test(2, in: 3)]
+        func shown(filtering: Bool, own: UInt32? = nil) -> [UInt32] {
+            ids(ChannelTreeNode.buildTree(channels: channels, users: users, filterHidesEmpty: filtering, rules: [1: .pinned, 2: .hidden], ownChannel: own)).sorted()
+        }
+        XCTAssertEqual(shown(filtering: false), [0, 1, 2, 3, 4])
+        XCTAssertEqual(shown(filtering: true), [0, 1])
+        XCTAssertEqual(shown(filtering: true, own: 3), [0, 1, 2, 3], "never the way to the user's own channel")
+    }
+
     func testAThousandChannelsAndUsersAreQuick() {
         let channels: [ChannelInfo] = [.test(0, "Root")] + (1...1000).map { .test($0, "Channel \($0)", parent: $0 / 4) }
         let users = (1...1000).map { UserInfo.test($0, "User \($0)", in: $0) }

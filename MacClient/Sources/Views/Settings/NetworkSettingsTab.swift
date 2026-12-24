@@ -12,6 +12,7 @@ struct NetworkSettingsTab: View {
                 SettingSwitch("Reconnect when the connection is lost", isOn: $state.reconnectAutomatically)
                 SettingSwitch("Connect to the last server when Swimble opens", isOn: $state.autoConnectLastUsedServer)
                 SettingSwitch("Send voice through TCP", "Works in networks that block UDP, but voice can lag behind.", isOn: $state.useTcpCompatibilityMode)
+                SettingSwitch("Ask the network to deliver voice first", "Used from the next connection on. Many networks ignore it.", isOn: $state.prioritizesVoice)
             }
             Section {
                 Picker("Proxy", selection: $state.proxyKind) { ForEach(ProxyChoice.allCases) { Text(verbatim: $0.title).tag($0) } }

@@ -261,6 +261,8 @@ public final class MumbleStore: @unchecked Sendable {
     @ObservationIgnored var seenNames: [UInt32: String] = [:]
     public var unreadMessageCount = 0
     public var chatVisible = false
+    /// The search field above the channels has the focus.
+    public var isSearchingChannels = false
     @ObservationIgnored var reconnectAttempt = 0
 
     func appendMessage(_ message: ChatMessage) {
@@ -713,7 +715,9 @@ public final class MumbleStore: @unchecked Sendable {
             channels: self.channels,
             users: self.users,
             userSort: Self.platform.settings.userSort,
-            filterHidesEmpty: Self.platform.settings.filterHidesEmptyChannels
+            filterHidesEmpty: Self.platform.settings.filterHidesEmptyChannels,
+            rules: ChannelFilterPreferences.shared.rules(server: serverPreferenceKey),
+            ownChannel: myChannelId
         )
         var counts: [UInt32: Int] = [:]
         func count(_ node: ChannelTreeNode) -> Int {
@@ -727,6 +731,14 @@ public final class MumbleStore: @unchecked Sendable {
 
     public func rebuildChannelTree() {
         rebuildTree()
+    }
+
+    public func filterRule(for channel: UInt32) -> ChannelFilterRule? { ChannelFilterPreferences.shared.rules(server: serverPreferenceKey)[channel] }
+
+    /// Pins or hides a channel for when the list is filtered; nil: neither.
+    public func setFilterRule(_ rule: ChannelFilterRule?, for channel: UInt32) {
+        ChannelFilterPreferences.shared.set(rule, channel: channel, server: serverPreferenceKey)
+        for store in Self.activeStores { store.rebuildTree() }
     }
 
     // MARK: - Reconnecting

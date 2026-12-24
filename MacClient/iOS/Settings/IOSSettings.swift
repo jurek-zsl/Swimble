@@ -230,7 +230,7 @@ final class IOSSettings: StoreSettings {
             engine.duckOtherAudio = duckOtherAudio
         }
         store.client?.configureNetwork(forceTcp: forceTCP, hideOs: false,
-                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString)
+                                       osVersion: ProcessInfo.processInfo.operatingSystemVersionString, prioritizeVoice: true)
         store.rebuildChannelTree()
         saveToUserDefaults()
     }

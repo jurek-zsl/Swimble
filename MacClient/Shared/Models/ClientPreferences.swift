@@ -14,7 +14,14 @@ public struct WhisperPreset: Codable, Identifiable, Equatable, Sendable {
 }
 public enum ShortcutCommand: String, Codable, CaseIterable, Identifiable, Sendable {
     case pushToMute = "Push to mute", toggleTransmission = "Toggle transmission", joinChannel = "Join channel", toggleListening = "Toggle channel listening"
+    case toggleLink = "Toggle channel link", sendText = "Send text", sendClipboard = "Send clipboard"
+    case volumeUp = "Volume up", volumeDown = "Volume down"
+    case nextTransmitMode = "Next transmit mode", usePushToTalk = "Use push-to-talk", useVoiceActivity = "Use voice activity", useContinuous = "Use continuous"
+    case showWindow = "Show window", minimalWindow = "Toggle minimal window", search = "Search", openSettings = "Open settings"
     public var id: String { rawValue }
+
+    /// Whether the action belongs to a channel, and so to one server.
+    public var needsChannel: Bool { self == .joinChannel || self == .toggleListening || self == .toggleLink }
 
     public var title: String {
         switch self {
@@ -22,6 +29,19 @@ public enum ShortcutCommand: String, Codable, CaseIterable, Identifiable, Sendab
         case .toggleTransmission: String(localized: "Start or stop transmitting")
         case .joinChannel: String(localized: "Join a channel")
         case .toggleListening: String(localized: "Listen to a channel, or stop")
+        case .toggleLink: String(localized: "Link a channel with yours, or unlink it")
+        case .sendText: String(localized: "Send a text to your channel")
+        case .sendClipboard: String(localized: "Send the copied text to your channel")
+        case .volumeUp: String(localized: "Volume up")
+        case .volumeDown: String(localized: "Volume down")
+        case .nextTransmitMode: String(localized: "Switch how you transmit")
+        case .usePushToTalk: String(localized: "Use push-to-talk")
+        case .useVoiceActivity: String(localized: "Use voice activity")
+        case .useContinuous: String(localized: "Always transmit")
+        case .showWindow: String(localized: "Show the server window")
+        case .minimalWindow: String(localized: "Switch to the minimal window, or back")
+        case .search: String(localized: "Search channels and users")
+        case .openSettings: String(localized: "Open the settings")
         }
     }
 }
@@ -31,6 +51,8 @@ public struct ActionShortcut: Codable, Identifiable, Equatable, Sendable {
     public var serverKey = ""
     public var channelId: UInt32 = 0
     public var shortcut: PTTKeybind?
+    /// What `.sendText` sends. Optional, so shortcuts saved by older versions still load.
+    public var text: String?
 }
 
 /// Preferences that both apps share. Credentials are deliberately absent. Changes
@@ -57,6 +79,7 @@ public final class ClientPreferences {
         public var pluginPaths: [String] = []
         public var whisperPresets: [WhisperPreset] = []
         public var shortcuts: [ActionShortcut] = []
+        public var whispersOnlyFromFriends = false
 
         // The names in the saved file.
         private enum CodingKeys: String, CodingKey {
@@ -76,6 +99,7 @@ public final class ClientPreferences {
             case pluginPaths = "plugins"
             case whisperPresets = "presets"
             case shortcuts
+            case whispersOnlyFromFriends
         }
 
         public init() {}
@@ -102,6 +126,7 @@ public final class ClientPreferences {
             read(.pluginPaths, into: &pluginPaths)
             read(.whisperPresets, into: &whisperPresets)
             read(.shortcuts, into: &shortcuts)
+            read(.whispersOnlyFromFriends, into: &whispersOnlyFromFriends)
         }
     }
 
@@ -131,6 +156,7 @@ public final class ClientPreferences {
     public var pluginPaths: [String] { get { values.pluginPaths } set { values.pluginPaths = newValue } }
     public var whisperPresets: [WhisperPreset] { get { values.whisperPresets } set { values.whisperPresets = newValue } }
     public var shortcuts: [ActionShortcut] { get { values.shortcuts } set { values.shortcuts = newValue } }
+    public var whispersOnlyFromFriends: Bool { get { values.whispersOnlyFromFriends } set { values.whispersOnlyFromFriends = newValue } }
 
     private static let key = "Swimble_AdvancedPreferences"
 
@@ -183,6 +209,7 @@ public final class ClientPreferences {
     }
 
     public func apply(to store: MumbleStore) {
+        store.client.acceptWhispersOnlyFrom(certificates: whispersOnlyFromFriends ? Array(friends) : nil)
         store.client.configureAudioQuality(bitrate: UInt32(max(6, min(128, bitrateKbps)) * 1000), packetMs: UInt32(packetDurationMs), fec: forwardErrorCorrection)
         store.client.configurePositioning(minimumDistance: Float(minimumDistance), maximumDistance: Float(maximumDistance), farVolume: Float(farVolume), bloom: Float(positionalBloom),
                                           manual: manualPositionEnabled, x: Float(manualX), y: Float(manualY), z: Float(manualZ), heading: Float(manualHeading), context: manualContext)

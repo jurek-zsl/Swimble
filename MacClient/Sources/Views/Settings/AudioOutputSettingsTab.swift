@@ -4,6 +4,7 @@ import SwiftUI
 struct AudioOutputSettingsTab: View {
     let store: MumbleStore
     @Bindable private var state = SettingsState.shared
+    @Bindable private var preferences = ClientPreferences.shared
     private var devices: CoreAudioDeviceManager { .shared }
 
     init(store: MumbleStore) { self.store = store }
@@ -32,7 +33,12 @@ struct AudioOutputSettingsTab: View {
                 }
                 .onChange(of: state.loopbackMode) { store.client.setLoopbackMode(mode: state.loopbackMode.coreMode) }
             } header: { Text("Test") } footer: { Text("“Through the server” needs a connection; nobody else hears it. The test ends when you leave this page.") }
+            Section {
+                SettingSwitch("Play whispers only from friends", "You still hear everyone in your channel.", isOn: $preferences.whispersOnlyFromFriends)
+            } header: { Text("Whispers") }
             Section("Recordings") {
+                Picker("Format", selection: $state.recordingFormat) { ForEach(RecordingFileFormat.allCases) { Text(verbatim: $0.title).tag($0) } }
+                SettingSwitch("One file for each speaker", "Otherwise one file, with you on the left and everyone else on the right.", isOn: $state.recordsSpeakersSeparately)
                 LabeledContent("Folder") {
                     HStack {
                         Text(verbatim: state.recordingDirectory.path(percentEncoded: false)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

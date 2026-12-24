@@ -42,7 +42,22 @@ public final class EventNotificationManager {
         guard settings.ttsReadsMessages else { return nil }
         let full = notice.spoken ?? notice.text
         let isTooLong = settings.ttsLengthThreshold > 0 && notice.text.count > settings.ttsLengthThreshold
-        return settings.ttsReadMessageText && !isTooLong ? full : notice.spokenWithoutBody ?? notice.event.title
+        guard settings.ttsReadMessageText && !isTooLong else { return notice.spokenWithoutBody ?? notice.event.title }
+        guard let message = notice.message else { return full }
+        switch (settings.ttsSaysWhoWrote, settings.ttsSaysWhenPrivate && message.isPrivate) {
+        case (true, false): return full
+        case (true, true): return String(localized: "\(message.sender) says privately: \(message.body)")
+        case (false, true): return String(localized: "Private message: \(message.body)")
+        case (false, false): return message.body
+        }
+    }
+
+    /// Reads back what the user wrote, if they want that.
+    func speakOwnMessage(_ body: String) {
+        let settings = SettingsState.shared
+        guard settings.ttsEnabled, settings.ttsReadsMessages, settings.ttsReadsOwnMessages, settings.ttsReadMessageText,
+              settings.ttsLengthThreshold <= 0 || body.count <= settings.ttsLengthThreshold else { return }
+        TTSEngine.shared.speak(body)
     }
 
     private func notify(_ notice: StoreNotice, server: String?) {

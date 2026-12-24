@@ -30,6 +30,8 @@ struct MessagesSettingsTab: View {
             Section("Sounds") {
                 SettingSwitch("Play sounds", isOn: $state.soundCuesEnabled)
                 if state.soundCuesEnabled {
+                    SettingSlider("Volume of events", value: $state.eventVolumePercent, in: 0...100, step: 5, format: SettingText.percent)
+                    SettingSlider("Volume of your own actions", value: $state.cueVolumePercent, in: 0...100, step: 5, format: SettingText.percent)
                     SettingSwitch("Play a sound when someone whispers to me", isOn: $state.whisperCueEnabled)
                     Picker("Events use", selection: $state.soundfileMode) { ForEach(SoundfileMode.allCases) { Text(verbatim: $0.title).tag($0) } }
                         .pickerStyle(.radioGroup)

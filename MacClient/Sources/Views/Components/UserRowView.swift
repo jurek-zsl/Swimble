@@ -52,6 +52,9 @@ public struct UserRowView: View {
                     .popover(isPresented: $showsAvatar) { AvatarView(store: store, user: user, side: 240).padding(12) }
             }
             Text(verbatim: name).fontWeight(isTalking ? .semibold : .regular).lineLimit(1)
+            if name != user.name, !SettingsState.shared.showsNicknamesOnly {
+                Text(verbatim: "(\(user.name))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
             if isMe { Text("(you)").font(.caption).foregroundStyle(.secondary) }
             Spacer(minLength: 4)
             if !isMe, SettingsState.shared.hoverUserShowsVolume, isHovered || showsVolume {

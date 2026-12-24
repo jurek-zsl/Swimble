@@ -95,6 +95,59 @@ final class SettingsAndNoticesTests: XCTestCase {
         XCTAssertNil(spoken(ignored))
     }
 
+    func testSpeechSaysAsMuchAboutAMessageAsChosen() {
+        let message = StoreNotice.message(sender: "Ann", body: "hello there", isPrivate: true)
+        func spoken() -> String { EventNotificationManager.speech(for: message, settings: state) ?? "" }
+        state.ttsEnabled = true
+        XCTAssertTrue(spoken().contains("Ann") && !spoken().contains("private"))
+        state.ttsSaysWhenPrivate = true
+        XCTAssertTrue(spoken().contains("Ann") && spoken().contains("private"))
+        state.ttsSaysWhoWrote = false
+        XCTAssertFalse(spoken().contains("Ann"))
+        state.ttsSaysWhenPrivate = false
+        XCTAssertEqual(spoken(), "hello there")
+    }
+
+    func testEventsAndOwnActionsHaveTheirOwnVolume() {
+        let shared = SettingsState.shared, before = (shared.eventVolumePercent, shared.cueVolumePercent)
+        var played: [Float] = []
+        SoundManager.shared.output = { played.append($1) }
+        defer { SoundManager.shared.output = nil; (shared.eventVolumePercent, shared.cueVolumePercent) = before }
+        (shared.eventVolumePercent, shared.cueVolumePercent) = (20, 60)
+        SoundManager.shared.play(for: StoreNotice(.userJoinedChannel, "Ann joined."), settings: state)
+        SoundManager.shared.play(for: StoreNotice(.youMuted, "Muted.", isOn: true), settings: state)
+        SoundManager.shared.play(.on)
+        XCTAssertEqual(played, [0.2, 0.6, 0.6])
+    }
+
+    func testShortcutsChangeVolumeAndTransmitMode() {
+        let shared = SettingsState.shared, before = (shared.outputVolumePercent, shared.transmitMode)
+        let store = MumbleStore()
+        defer { shared.set(\.outputVolumePercent, to: before.0); shared.set(\.transmitMode, to: before.1); store.shutdown() }
+        func press(_ command: ShortcutCommand) { ActionShortcut(command: command).perform(in: store) }
+        shared.set(\.outputVolumePercent, to: 195)
+        press(.volumeUp)
+        XCTAssertEqual(shared.outputVolumePercent, 200)
+        press(.volumeDown)
+        XCTAssertEqual(shared.outputVolumePercent, 190)
+        press(.usePushToTalk)
+        XCTAssertEqual(shared.transmitMode, .pushToTalk)
+        for _ in TransmitMode.allCases { press(.nextTransmitMode) }
+        XCTAssertEqual(shared.transmitMode, .pushToTalk)
+        press(.useContinuous)
+        XCTAssertEqual(shared.transmitMode, .continuous)
+        ActionShortcut(command: .sendText, text: "hi").perform(in: store) // Not connected: nothing happens.
+    }
+
+    func testRecordingNamesFollowTheOptions() {
+        func name(_ format: RecordingFormat, separate: Bool) -> String {
+            AudioRecorder.fileName(for: .now, options: RecordingOptions(format: format, separateSpeakers: separate))
+        }
+        XCTAssertTrue(name(.wav, separate: false).hasSuffix(".wav"))
+        XCTAssertTrue(name(.flac, separate: false).hasSuffix(".flac"))
+        XCTAssertFalse(name(.flac, separate: true).contains("."))
+    }
+
     func testVoiceOverHearsMessagesAndWhatHappensToTheUser() {
         XCTAssertEqual(StoreNotice(.youWereMuted, "Bob muted you.").announcement, "Bob muted you.")
         XCTAssertTrue(StoreNotice.message(sender: "Ann", body: "hello", isPrivate: true).announcement?.contains("hello") == true)

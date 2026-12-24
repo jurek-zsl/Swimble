@@ -14,12 +14,13 @@ public final class AudioRecorder {
 
     public init() {}
 
-    /// Starts a new file in `directory`, creating the folder if needed.
-    func start(client: MumbleClient, directory: URL) throws -> URL {
+    /// Starts a new file in `directory`, creating the folder if needed. With
+    /// separate speakers it is a folder with a file for each.
+    func start(client: MumbleClient, directory: URL, options: RecordingOptions) throws -> URL {
         if isRecording, let currentRecordingUrl { return currentRecordingUrl }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(Self.fileName(for: Date()))
-        try client.startRecording(path: url.path(percentEncoded: false))
+        let url = directory.appendingPathComponent(Self.fileName(for: Date(), options: options))
+        try client.startRecording(path: url.path(percentEncoded: false), options: options)
         self.client = client
         currentRecordingUrl = url
         startTime = Date()
@@ -49,10 +50,12 @@ public final class AudioRecorder {
         isRecording = false
     }
 
-    static func fileName(for date: Date) -> String {
+    static func fileName(for date: Date, options: RecordingOptions) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
-        return "Swimble \(formatter.string(from: date)) \(UUID().uuidString.prefix(4)).wav"
+        let name = "Swimble \(formatter.string(from: date)) \(UUID().uuidString.prefix(4))"
+        if options.separateSpeakers { return name }
+        return name + (options.format == .flac ? ".flac" : ".wav")
     }
 }

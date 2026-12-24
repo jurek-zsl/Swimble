@@ -96,6 +96,10 @@ public struct ChannelRowView: View {
         }
     }
 
+    private func filterRule(_ rule: ChannelFilterRule) -> Binding<Bool> {
+        Binding(get: { store.filterRule(for: channel.id) == rule }, set: { store.setFilterRule($0 ? rule : nil, for: channel.id) })
+    }
+
     @ViewBuilder
     private var menu: some View {
         Button("Join") { store.tryJoin(channel) }.disabled(isMine || !channel.canEnter)
@@ -130,6 +134,15 @@ public struct ChannelRowView: View {
             let isLinked = store.myChannel?.links.contains(channel.id) == true
             Toggle("Linked with Your Channel", isOn: Binding(get: { isLinked }, set: { store.setChannelLink(channelId: own, otherId: channel.id, linked: $0) }))
                 .disabled(!store.mayLinkWithOwnChannel(channel.id))
+        }
+        if !channel.links.isEmpty {
+            Button("Unlink from All Channels") { store.unlinkChannel(channelId: channel.id) }.disabled(!store.may(.linkChannel, in: channel.id))
+        }
+        if channel.parentId != nil {
+            Menu("When Filtering") {
+                Toggle("Always Show", isOn: filterRule(.pinned))
+                Toggle("Hide", isOn: filterRule(.hidden))
+            }
         }
         if channel.id != 0 {
             Button("Remove Channel…", role: .destructive) { dialog = .remove }.disabled(!store.may(.write, in: channel.id))

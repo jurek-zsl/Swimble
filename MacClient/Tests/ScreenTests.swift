@@ -90,6 +90,9 @@ final class ScreenTests: StoreTestCase {
         try await Task.sleep(for: .milliseconds(50))
         try await show("main", ServerSplitView(store: store), size: CGSize(width: 820, height: 540))
         try await show("main", ServerSplitView(store: store), size: CGSize(width: 1100, height: 700), dark: true)
+        SettingsState.shared.usesMinimalWindow = true
+        defer { SettingsState.shared.usesMinimalWindow = false }
+        try await show("main-minimal", ServerSplitView(store: store), size: CGSize(width: 340, height: 480))
     }
 
     func testSettings() async throws {
@@ -111,11 +114,14 @@ final class ScreenTests: StoreTestCase {
         try await show("audio-statistics", AudioStatisticsModal(store: store))
         try await show("audio-wizard", AudioWizardModal(store: store))
         try await show("certificate", CertificateWizardModal(store: store))
+        SettingsState.shared.ttsEnabled = true
         try await show("speech", TTSModal(store: store))
+        SettingsState.shared.ttsEnabled = false
         try await show("overlay-settings", OverlaySettingsModal(store: store))
         try await show("user-stats", UserStatsModal(store: store))
         try await show("open-link", OpenMumbleLinkModal(store: store))
         try await show("channel-editor", ChannelEditorSheet(store: store, channel: store.channels[1], isNew: false))
+        try await show("developer-console", DeveloperConsole(), size: CGSize(width: 760, height: 420))
         try await show("acknowledgments", AcknowledgmentsView(), size: CGSize(width: 640, height: 560))
         let print = Array(repeating: "AB:CD:EF:01", count: 8).joined(separator: ":")
         try await show("identity", ServerIdentityReview(store: store, challenge: ServerIdentityChallenge(

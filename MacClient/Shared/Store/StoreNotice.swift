@@ -69,12 +69,20 @@ public struct StoreNotice: Sendable, Equatable {
     public var spoken: String?
     /// What speech says instead when message bodies must not be read.
     public var spokenWithoutBody: String?
+    /// A text message, for speech that is told how much of it to say.
+    public var message: Message?
     /// For a mute or deafen: whether it was turned on.
     public var isOn: Bool?
     /// A deafen rather than a mute.
     public var isDeafen = false
     /// The user chose never to hear this person's messages read out.
     public var isSilent = false
+
+    public struct Message: Sendable, Equatable {
+        public var sender: String
+        public var body: String
+        public var isPrivate: Bool
+    }
 
     public init(_ event: StoreEvent, _ text: String, icon: String = "info.circle.fill", tone: NoticeTone = .neutral,
                 spoken: String? = nil, spokenWithoutBody: String? = nil, isOn: Bool? = nil) {
@@ -99,11 +107,13 @@ public struct StoreNotice: Sendable, Equatable {
     }
 
     public static func message(sender: String, body: String, isPrivate: Bool) -> StoreNotice {
-        StoreNotice(isPrivate ? .privateMessage : .textMessage, "\(sender): \(body)", icon: "text.bubble.fill",
+        var notice = StoreNotice(isPrivate ? .privateMessage : .textMessage, "\(sender): \(body)", icon: "text.bubble.fill",
                     spoken: String(localized: "\(sender) says: \(body)"),
                     spokenWithoutBody: isPrivate
                         ? String(localized: "Private message from \(sender)")
                         : String(localized: "Message from \(sender)"))
+        notice.message = Message(sender: sender, body: body, isPrivate: isPrivate)
+        return notice
     }
 }
 

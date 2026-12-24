@@ -14,6 +14,8 @@ public protocol StorePlatform: AnyObject {
     /// Notifications, speech and sounds for something that happened, each as the
     /// user set it for that kind of event. The store writes the log line itself.
     func dispatchEvent(_ notice: StoreNotice, store: MumbleStore)
+    /// The user's own chat message was sent.
+    func ownMessageSent(_ body: String)
     func playWhisperCue()
     func playPrioritySpeakerCue(isActive: Bool)
     /// Time since the last key, click or movement anywhere on this device; nil when unknown.
@@ -32,6 +34,7 @@ public protocol StorePlatform: AnyObject {
 
 extension StorePlatform {
     public var secondsSinceUserInput: TimeInterval? { nil }
+    public func ownMessageSent(_ body: String) {}
     public func pluginConnectionChanged(store: MumbleStore) {}
     public func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool { false }
     public func pluginSelfStateChanged(store: MumbleStore) {}

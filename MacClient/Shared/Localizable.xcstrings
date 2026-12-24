@@ -273,6 +273,16 @@
         }
       }
     },
+    "%@ says privately: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ says privately: %2$@"
+          }
+        }
+      }
+    },
     "%@ says: %@" : {
       "localizations" : {
         "en" : {
@@ -949,10 +959,19 @@
     "Alphabetically" : {
 
     },
+    "Also list every message to and from the server: its kind and size, not what it says" : {
+
+    },
     "Also use the rules of the channel above" : {
 
     },
+    "Always Show" : {
+
+    },
     "Always Trust" : {
+
+    },
+    "Always transmit" : {
 
     },
     "Always transmitting" : {
@@ -989,6 +1008,9 @@
 
     },
     "Ask before quitting while connected" : {
+
+    },
+    "Ask the network to deliver voice first" : {
 
     },
     "Ask the server's owner for the password and enter it in the server's details." : {
@@ -1428,6 +1450,9 @@
     "Connection quality" : {
 
     },
+    "Connection, audio and plugin problems show up here." : {
+
+    },
     "Connects to this server" : {
 
     },
@@ -1459,6 +1484,9 @@
 
     },
     "Copy Address" : {
+
+    },
+    "Copy All" : {
 
     },
     "Copy Fingerprint" : {
@@ -1618,6 +1646,9 @@
 
     },
     "Details" : {
+
+    },
+    "Developer Console" : {
 
     },
     "Deviation" : {
@@ -1861,6 +1892,9 @@
     "Extension (Swimble)" : {
 
     },
+    "FLAC (same quality, smaller)" : {
+
+    },
     "Failed" : {
 
     },
@@ -1874,6 +1908,12 @@
 
     },
     "File error: %@" : {
+
+    },
+    "Filter Channels" : {
+
+    },
+    "Filter channels" : {
 
     },
     "Find" : {
@@ -1909,6 +1949,9 @@
     "Forget Approved Certificate" : {
 
     },
+    "Format" : {
+
+    },
     "Forward Delete" : {
 
     },
@@ -1931,6 +1974,9 @@
 
     },
     "Full volume up to (meters)" : {
+
+    },
+    "Full window" : {
 
     },
     "Fullest" : {
@@ -1987,6 +2033,9 @@
     "Hidden token" : {
 
     },
+    "Hide" : {
+
+    },
     "Hide Info" : {
 
     },
@@ -2006,6 +2055,9 @@
 
     },
     "Hide token" : {
+
+    },
+    "Hides empty channels and those you chose to hide. Pinned channels stay." : {
 
     },
     "Highlight the microphone while it transmits" : {
@@ -2175,6 +2227,9 @@
         }
       }
     },
+    "Keep the minimal window in front of other apps" : {
+
+    },
     "Keep transmitting after release" : {
 
     },
@@ -2273,6 +2328,9 @@
       "comment" : "Appearance"
     },
     "Link" : {
+
+    },
+    "Link a channel with yours, or unlink it" : {
 
     },
     "Link channel" : {
@@ -2447,6 +2505,12 @@
 
     },
     "Microphone unavailable; listening only." : {
+
+    },
+    "Minimal Window" : {
+
+    },
+    "Minimal window" : {
 
     },
     "Modern (Mumble API)" : {
@@ -2796,6 +2860,9 @@
     "Not trusted" : {
 
     },
+    "Nothing Yet" : {
+
+    },
     "Nothing to Show" : {
 
     },
@@ -2838,6 +2905,9 @@
     "On this Mac" : {
 
     },
+    "One file for each speaker" : {
+
+    },
     "One sound file for everything" : {
 
     },
@@ -2860,6 +2930,9 @@
 
     },
     "Only if the server needs one" : {
+
+    },
+    "Only the channels and the voice controls, without the chat." : {
 
     },
     "Only the chosen users" : {
@@ -2904,6 +2977,9 @@
     "Open the release page to download the update." : {
 
     },
+    "Open the settings" : {
+
+    },
     "Option was held when Swimble started, so no plugin was loaded. Enabled plugins load again at the next normal launch, or enable them here now." : {
 
     },
@@ -2919,7 +2995,13 @@
     "Other information" : {
 
     },
+    "Otherwise one file, with you on the left and everyone else on the right." : {
+
+    },
     "Otherwise only who wrote." : {
+
+    },
+    "Otherwise their name on the server follows it." : {
 
     },
     "Output Route" : {
@@ -3057,6 +3139,9 @@
     "Play sounds" : {
 
     },
+    "Play whispers only from friends" : {
+
+    },
     "Playback only: the microphone could not be opened." : {
 
     },
@@ -3192,6 +3277,9 @@
     "Private message to %@" : {
 
     },
+    "Private message: %@" : {
+
+    },
     "Private, to %@" : {
 
     },
@@ -3253,6 +3341,9 @@
 
     },
     "Read game positions for 3D voice. Applies the next time the plugin is enabled." : {
+
+    },
+    "Read my own messages too" : {
 
     },
     "Read the text of messages" : {
@@ -3640,6 +3731,12 @@
     "Save…" : {
 
     },
+    "Say when a message is private" : {
+
+    },
+    "Say who wrote" : {
+
+    },
     "Screen" : {
 
     },
@@ -3688,7 +3785,13 @@
     "Send To" : {
 
     },
+    "Send a text to your channel" : {
+
+    },
     "Send chat messages and cards" : {
+
+    },
+    "Send the copied text to your channel" : {
 
     },
     "Send to" : {
@@ -3707,6 +3810,9 @@
 
     },
     "Server Information" : {
+
+    },
+    "Server Messages" : {
 
     },
     "Server and audio actions" : {
@@ -3817,6 +3923,9 @@
     "Show a volume slider when pointing at a user" : {
 
     },
+    "Show all channels" : {
+
+    },
     "Show comment" : {
 
     },
@@ -3838,6 +3947,9 @@
     "Show interface in Swimble" : {
 
     },
+    "Show only the nickname of people you gave one" : {
+
+    },
     "Show or hide the overlay" : {
 
     },
@@ -3847,7 +3959,13 @@
     "Show plugin panel" : {
 
     },
+    "Show the chat again" : {
+
+    },
     "Show the number of unread messages in the Dock" : {
+
+    },
+    "Show the server window" : {
 
     },
     "Show token" : {
@@ -4110,6 +4228,12 @@
     "Swimble will ask again about this server's certificate on the next connection." : {
 
     },
+    "Switch how you transmit" : {
+
+    },
+    "Switch to the minimal window, or back" : {
+
+    },
     "Switch to whichever server window you use. Off: stay in the window you chose." : {
 
     },
@@ -4152,6 +4276,9 @@
     "Test" : {
 
     },
+    "Text" : {
+
+    },
     "Text message" : {
       "comment" : "Mumble permission"
     },
@@ -4159,6 +4286,9 @@
 
     },
     "Text or HTML" : {
+
+    },
+    "Text to send" : {
 
     },
     "Text-to-Speech…" : {
@@ -4675,6 +4805,9 @@
     "Unknown signer" : {
 
     },
+    "Unlink from All Channels" : {
+
+    },
     "Unlock the Keychain and try again, or restore the certificate from a backup." : {
 
     },
@@ -4753,6 +4886,9 @@
     "Use positions from games" : {
 
     },
+    "Use push-to-talk" : {
+
+    },
     "Use shortcuts while other apps are in front" : {
 
     },
@@ -4765,7 +4901,13 @@
     "Use this position" : {
 
     },
+    "Use voice activity" : {
+
+    },
     "Use your camera" : {
+
+    },
+    "Used from the next connection on. Many networks ignore it." : {
 
     },
     "Used from the next connection on. Voice then goes through TCP, and servers aren't pinged directly." : {
@@ -4900,6 +5042,9 @@
     "Volume %lld%%" : {
 
     },
+    "Volume down" : {
+
+    },
     "Volume for Me" : {
 
     },
@@ -4912,7 +5057,19 @@
     "Volume of %@" : {
 
     },
+    "Volume of events" : {
+
+    },
+    "Volume of your own actions" : {
+
+    },
+    "Volume up" : {
+
+    },
     "Volume when far away" : {
+
+    },
+    "WAV" : {
 
     },
     "WHISPERING" : {
@@ -4942,6 +5099,9 @@
     "What the microphone and speakers are doing right now" : {
 
     },
+    "When Filtering" : {
+
+    },
     "When Muting" : {
 
     },
@@ -4961,6 +5121,9 @@
 
     },
     "Whisper to %@" : {
+
+    },
+    "Whispers" : {
 
     },
     "Who can't connect to %@" : {
@@ -5107,6 +5270,9 @@
 
     },
     "You need a certificate to do this." : {
+
+    },
+    "You still hear everyone in your channel." : {
 
     },
     "You stopped listening to %@." : {
