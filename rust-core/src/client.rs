@@ -1185,6 +1185,7 @@ impl MumbleClient {
                                     let supports_modern = ver.version_v2.map(|v| v >= (1u64<<48 | 5u64<<32))
                                         .unwrap_or_else(|| ver.version_v1.is_some_and(|v| v >= 0x10500));
                                     modern_voice.store(supports_modern, Ordering::Relaxed);
+                                    mixer_arc.lock().unwrap().set_modern_framing(supports_modern);
                                     let info = {
                                         let mut state = state_arc.write().unwrap();
                                         state.server_version_num = crate::state::version_triple(ver.version_v1, ver.version_v2);
@@ -1442,26 +1443,7 @@ impl MumbleClient {
                                                                         } else if packet_data[0] == 0 || packet_type == 4 {
                                                                             // Opus Voice packet over UDP
                                                                             if let Ok(voice_pkt) = decode_server_voice(packet_data) {
-                                                                                let (volume, priority) = { let state = state_recv.read().unwrap(); (state.user_volumes.get(&voice_pkt.session_id).copied().unwrap_or(1.0), state.users.get(&voice_pkt.session_id).is_some_and(|u| u.is_priority_speaker)) };
-                                                                                let self_priority_talking = self_priority_recv.load(Ordering::Relaxed);
-                                                                                let talking_change = {
-                                                                                    if let Ok(mut mixer) = mixer_recv.lock() {
-                                                                                        mixer.process_incoming_voice(voice_pkt, volume, priority, self_priority_talking)
-                                                                                    } else {
-                                                                                        None
-                                                                                    }
-                                                                                };
-                                                                                // After the mixer lock is released (see `voice_arrived`).
-                                                                                port_recv.voice_arrived();
-                                                                                if let Some((sess, talking, talking_state)) = talking_change {
-                                                                                    if talking {
-                                                                                        // The ticker detects the stop.
-                                                                                        hc_udp.wake_ticker();
-                                                                                    }
-                                                                                    state_recv.write().unwrap().set_user_talking(sess, talking, talking_state);
-                                                                                    hc_udp.talking_changed(sess, talking_state);
-                                                                                    handler_recv.on_user_talking_changed(sess, talking, talking_state);
-                                                                                }
+                                                                                receive_voice(voice_pkt, &state_recv, &mixer_recv, &port_recv, &hc_udp, handler_recv.as_ref(), self_priority_recv.load(Ordering::Relaxed));
                                                                             }
                                                                         }
                                                                     }
@@ -1482,26 +1464,7 @@ impl MumbleClient {
                             TYPE_UDP_TUNNEL => {
                                 // Raw voice packet tunneled through TCP
                                 if let Ok(voice_pkt) = decode_server_voice(&packet.payload) {
-                                    let (volume, priority) = { let state = state_arc.read().unwrap(); (state.user_volumes.get(&voice_pkt.session_id).copied().unwrap_or(1.0), state.users.get(&voice_pkt.session_id).is_some_and(|u| u.is_priority_speaker)) };
-                                    let self_priority_talking = self_priority_for_tcp.load(Ordering::Relaxed);
-                                    let talking_change = {
-                                        if let Ok(mut mixer) = mixer_arc.lock() {
-                                            mixer.process_incoming_voice(voice_pkt, volume, priority, self_priority_talking)
-                                        } else {
-                                            None
-                                        }
-                                    };
-                                    // After the mixer lock is released (see `voice_arrived`).
-                                    audio_port_arc.voice_arrived();
-                                    if let Some((sess, talking, talking_state)) = talking_change {
-                                        if talking {
-                                            // The ticker detects the stop.
-                                            hc_task.wake_ticker();
-                                        }
-                                        state_arc.write().unwrap().set_user_talking(sess, talking, talking_state);
-                                        hc_task.talking_changed(sess, talking_state);
-                                        handler_arc.on_user_talking_changed(sess, talking, talking_state);
-                                    }
+                                    receive_voice(voice_pkt, &state_arc, &mixer_arc, &audio_port_arc, &hc_task, handler_arc.as_ref(), self_priority_for_tcp.load(Ordering::Relaxed));
                                 }
                             }
                             TYPE_PERMISSION_DENIED => {
@@ -2084,6 +2047,11 @@ impl MumbleClient {
             .unwrap()
             .configure_quality(bitrate, packet_ms, fec);
     }
+    /// The outgoing voice settings in effect after adapting to the server's
+    /// bandwidth limit.
+    pub fn audio_quality(&self) -> crate::AudioQuality {
+        self.audio_mixer.lock().unwrap().quality()
+    }
     pub fn audio_metrics(&self) -> crate::AudioMetrics {
         let mut metrics = self.audio_port.metrics.lock().unwrap().clone();
         // Level and frame count live in atomics: closed-gate capture updates
@@ -2279,15 +2247,13 @@ impl MumbleClient {
         self.push_mic_pcm_slice(&samples, target);
     }
 
-    pub fn finish_mic_stream(&self, target: Option<u8>) {
+    pub fn finish_mic_stream(&self) {
         self.self_priority_transmitting
             .store(false, Ordering::Relaxed);
 
-        let effective_target =
-            target.unwrap_or_else(|| *self.active_voice_target_id.read().unwrap());
         let maybe_pkt = {
             if let Ok(mut mixer) = self.audio_mixer.lock() {
-                mixer.finish_mic_stream(effective_target)
+                mixer.finish_mic_stream()
             } else {
                 None
             }
@@ -2980,6 +2946,49 @@ pub(crate) const DISCONNECT_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 pub(crate) const CHAT_FILTER_TIMEOUT: Duration = Duration::from_millis(500);
 /// A server action whose barrier ping never came back is resolved after this.
 pub(crate) const SERVER_ACTION_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// One voice packet from the server, over UDP or tunneled through TCP.
+/// Voice of a session the server never announced is dropped, as Mumble does:
+/// such a stream has no user to mute, show or remove.
+fn receive_voice(
+    packet: crate::voice_packet::ServerVoicePacket,
+    state: &RwLock<ClientState>,
+    mixer: &Mutex<AudioMixer>,
+    port: &crate::audio_io::AudioPort,
+    hc: &ClientHostConn,
+    handler: &dyn MumbleEventHandler,
+    self_priority: bool,
+) {
+    let session = packet.session_id;
+    let (volume, priority) = {
+        let state = state.read().unwrap();
+        let Some(user) = state.users.get(&session) else {
+            return;
+        };
+        (
+            state.user_volumes.get(&session).copied().unwrap_or(1.0),
+            user.is_priority_speaker,
+        )
+    };
+    let change = match mixer.lock() {
+        Ok(mut mixer) => mixer.process_incoming_voice(packet, volume, priority, self_priority),
+        Err(_) => None,
+    };
+    // After the mixer lock is released (see `voice_arrived`).
+    port.voice_arrived();
+    if let Some((session, talking, talking_state)) = change {
+        if talking {
+            // The ticker detects the stop.
+            hc.wake_ticker();
+        }
+        state
+            .write()
+            .unwrap()
+            .set_user_talking(session, talking, talking_state);
+        hc.talking_changed(session, talking_state);
+        handler.on_user_talking_changed(session, talking, talking_state);
+    }
+}
 
 /// Post a host event (never blocks; call with no lock held).
 fn post_host_event(ev: HostEvent) {

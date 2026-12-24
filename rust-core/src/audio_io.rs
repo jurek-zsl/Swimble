@@ -153,7 +153,7 @@ impl AudioPort {
     fn bump_active_state(&self, active: bool) {
         let _ = self
             .active_state
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |s| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |s| {
                 Some((((s >> 1).wrapping_add(1)) << 1) | active as u64)
             });
     }
@@ -458,11 +458,7 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                     // block is no edge for this worker any more, so it
                     // would never send the terminator (or clear the
                     // priority-speaker state and the mixer's mic stream).
-                    client.finish_mic_stream(if port.loopback.load(Ordering::Relaxed) == 2 {
-                        Some(31)
-                    } else {
-                        None
-                    });
+                    client.finish_mic_stream();
                     client.local_transmission_changed(false);
                 }
                 was_transmitting = false;
@@ -475,6 +471,10 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 std::thread::park();
                 continue;
             }
+        }
+        if !was_active {
+            // Voice that arrived while nothing played is no longer live.
+            client.audio_mixer.lock().unwrap().discard_incoming();
         }
         was_active = true;
         let conn = client
@@ -594,7 +594,7 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 // Terminate the stream once, on the edge. Server loopback
                 // obeys the same gate: an echoed closed-gate mic would
                 // reenter the remote recording mix.
-                client.finish_mic_stream(if loopback == 2 { Some(31) } else { None });
+                client.finish_mic_stream();
             }
         }
         // Render only while something can be heard or observed: otherwise

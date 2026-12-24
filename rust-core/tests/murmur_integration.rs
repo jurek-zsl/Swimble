@@ -695,7 +695,7 @@ async fn test_live_voice_stereo_and_deafening() {
             energy[1] += pair[1] * pair[1];
         }
     }
-    sender.finish_mic_stream(None);
+    sender.finish_mic_stream();
     assert!(
         energy.iter().sum::<f32>() > 0.1,
         "Voice must traverse Murmur and decode to PCM: {energy:?}"
@@ -790,7 +790,7 @@ async fn undeafen_then_unmute_restores_transmission() {
             .map(|s| s * s)
             .sum::<f32>();
     }
-    sender.finish_mic_stream(None);
+    sender.finish_mic_stream();
     assert!(energy > 0.1, "Voice must flow after un-deafen: {energy}");
 
     // Un-muting while deafened also un-deafens (Mumble client convention),

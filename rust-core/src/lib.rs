@@ -434,6 +434,19 @@ pub struct AudioMetrics {
     pub playback_underruns: u64,
 }
 
+/// Outgoing voice settings in effect. They differ from the requested ones
+/// when the server limits bandwidth.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct AudioQuality {
+    pub bitrate: u32,
+    pub packet_ms: u32,
+    pub requested_bitrate: u32,
+    pub requested_packet_ms: u32,
+    /// False: even the smallest stream exceeds the server's limit, so the
+    /// server will drop part of the voice.
+    pub within_server_limit: bool,
+}
+
 #[cfg(test)]
 mod gate_tests {
     use super::*;
