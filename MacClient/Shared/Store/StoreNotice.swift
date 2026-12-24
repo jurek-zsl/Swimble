@@ -87,6 +87,17 @@ public struct StoreNotice: Sendable, Equatable {
         self.isOn = isOn
     }
 
+    /// What VoiceOver says at once: messages and what happens to the user. Other
+    /// people coming and going can be read in the log.
+    public var announcement: String? {
+        if isSilent { return nil }
+        switch event {
+        case .connected, .disconnected, .youWereKicked, .youWereMuted, .youMuted, .textMessage, .privateMessage,
+             .permissionDenied, .recording, .warning: return spoken ?? text
+        default: return nil
+        }
+    }
+
     public static func message(sender: String, body: String, isPrivate: Bool) -> StoreNotice {
         StoreNotice(isPrivate ? .privateMessage : .textMessage, "\(sender): \(body)", icon: "text.bubble.fill",
                     spoken: String(localized: "\(sender) says: \(body)"),

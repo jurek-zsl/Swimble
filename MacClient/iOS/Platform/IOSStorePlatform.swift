@@ -1,3 +1,4 @@
+import Accessibility
 import AudioToolbox
 import UIKit
 import UserNotifications
@@ -71,6 +72,7 @@ final class IOSStorePlatform: StorePlatform {
         }
         // The user's own disconnect is not news.
         if notice.event == .disconnected, store.isUserInitiatedDisconnect { return }
+        if isAppActive, let text = notice.announcement { AccessibilityNotification.Announcement(text).post() }
         let myName = store.users.first { $0.sessionId == store.mySessionId }?.name ?? ""
         let decision = notifier.decide(notice, isAppActive: isAppActive,
                                        settings: iosSettings, myName: myName)

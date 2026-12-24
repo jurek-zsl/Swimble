@@ -50,7 +50,7 @@ final class SettingsAndNoticesTests: XCTestCase {
 
     func testCalibrationPutsTheThresholdsBetweenRoomAndVoice() throws {
         let room = (0..<60).map { -52 + Double($0 % 3) }
-        let speech = (0..<100).map { $0 % 4 == 0 ? -48.0 : -22 + Double($0 % 5) }
+        let speech: [Double] = (0..<100).map { (i: Int) -> Double in i % 4 == 0 ? -48 : Double(i % 5) - 22 }
         let result = try VoiceCalibration.thresholds(room: room, speech: speech).get()
         XCTAssertGreaterThan(result.silenceBelow, -50)
         XCTAssertGreaterThan(result.speechAbove, result.silenceBelow)
@@ -93,6 +93,15 @@ final class SettingsAndNoticesTests: XCTestCase {
         var ignored = message
         ignored.isSilent = true
         XCTAssertNil(spoken(ignored))
+    }
+
+    func testVoiceOverHearsMessagesAndWhatHappensToTheUser() {
+        XCTAssertEqual(StoreNotice(.youWereMuted, "Bob muted you.").announcement, "Bob muted you.")
+        XCTAssertTrue(StoreNotice.message(sender: "Ann", body: "hello", isPrivate: true).announcement?.contains("hello") == true)
+        XCTAssertNil(StoreNotice(.userConnected, "Ann connected.").announcement)
+        var ignored = StoreNotice.message(sender: "Ann", body: "hello", isPrivate: false)
+        ignored.isSilent = true
+        XCTAssertNil(ignored.announcement)
     }
 
     func testNotificationsFollowTheEventMatrix() {

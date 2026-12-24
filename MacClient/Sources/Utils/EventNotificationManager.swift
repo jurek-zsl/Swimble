@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import UserNotifications
 
@@ -26,7 +27,11 @@ public final class EventNotificationManager {
         let settings = SettingsState.shared
         let route = settings.routing(for: notice.event)
         if route.notification { notify(notice, server: store.activeBookmark?.name) }
-        if route.tts, let text = Self.speech(for: notice, settings: settings) { TTSEngine.shared.speak(text) }
+        if route.tts, let text = Self.speech(for: notice, settings: settings) {
+            TTSEngine.shared.speak(text)
+        } else if let text = notice.announcement {
+            AccessibilityNotification.Announcement(text).post()
+        }
         if route.soundfile { SoundManager.shared.play(for: notice, settings: settings) }
     }
 

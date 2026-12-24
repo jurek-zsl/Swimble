@@ -90,8 +90,13 @@ public struct UserRowView: View {
         .contextMenu { MenuEntriesView(entries: menuEntries) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
-        .accessibilityValue(((isTalking ? [String(localized: "Talking")] : []) + badges.map(\.text)).formatted(.list(type: .and)))
+        .accessibilityValue(spokenState(isTalking: isTalking, badges: badges.map(\.text)))
         .sheet(item: $dialog) { UserDialogView(store: store, user: user, dialog: $0) }
+    }
+
+    private func spokenState(isTalking: Bool, badges: [String]) -> String {
+        let states: [String] = isTalking ? [String(localized: "Talking")] + badges : badges
+        return states.formatted(.list(type: .and))
     }
 
     private var menuEntries: [MenuEntry] {
