@@ -19,6 +19,7 @@ if [[ "$release" != 1.5 ]]; then
 fi
 run test_acl_admin_fixture
 run channel_descriptions_are_fetched_on_demand
+run bans_are_enforced_and_can_be_lifted
 scripts/murmur.sh stop "$release" 64739
 
 MURMUR_ENV="MUMBLE_CONFIG_ALLOWRECORDING=false" scripts/murmur.sh start "$release" 64739

@@ -1391,3 +1391,120 @@ async fn channel_descriptions_are_fetched_on_demand() {
         client.disconnect();
     }
 }
+
+/// A client that trusts exactly the certificate the server shows now.
+async fn login(
+    host: &str,
+    port: u16,
+    name: &str,
+    password: Option<&str>,
+) -> (Arc<MumbleClient>, Arc<Mutex<TestHandlerInner>>) {
+    let failure = Arc::new(Mutex::new(None));
+    let first = mumble_core::connection::connect_tls(
+        host,
+        port,
+        None,
+        None,
+        host,
+        port,
+        None,
+        Arc::clone(&failure),
+        &Default::default(),
+    )
+    .await;
+    assert!(first.is_err(), "a self-signed certificate needs approval");
+    let pin = failure.lock().unwrap().take().unwrap().fingerprint;
+    let handler = TestHandler::new(Default::default(), Default::default(), Default::default());
+    let inner = Arc::clone(&handler.inner);
+    let client = MumbleClient::new(Box::new(handler));
+    let identity = generate_client_identity(name.into());
+    client.connect(
+        host.into(),
+        port,
+        name.into(),
+        password.map(Into::into),
+        password.is_none().then_some(identity.cert_pem),
+        password.is_none().then_some(identity.key_pem),
+        Some(pin),
+    );
+    (client, inner)
+}
+
+#[tokio::test]
+async fn ipv6_login_ping_and_repeated_reconnects() {
+    let port = common::require_murmur();
+    let ping = mumble_core::ping_mumble_server("::1".into(), port, 2000).await;
+    assert!(ping.is_ok(), "UDP over IPv6: {ping:?}");
+
+    let name = format!("SwimbleV6{}", std::process::id());
+    for _ in 0..3 {
+        let (client, _) = login("::1", port, &name, None).await;
+        wait_for(|| client.get_connection_status() == ConnectionStatus::Connected).await;
+        let users = client.get_users();
+        assert_eq!(users.iter().filter(|u| u.name == name).count(), 1);
+        client.disconnect();
+        wait_for(|| client.get_connection_status() == ConnectionStatus::Disconnected).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "Run by scripts/test_acl.sh"]
+async fn bans_are_enforced_and_can_be_lifted() {
+    common::require_admin_murmur();
+    let password = Some("swimble-local-acl-fixture");
+    let (admin, events) = login("127.0.0.1", 64739, "SuperUser", password).await;
+    wait_for(|| admin.get_connection_status() == ConnectionStatus::Connected).await;
+    let name = format!("Banned{}", std::process::id());
+    let (guest, _) = login("127.0.0.1", 64739, &name, None).await;
+    let session = || {
+        let users = admin.get_users();
+        users.iter().find(|u| u.name == name).map(|u| u.session_id)
+    };
+    wait_for(|| session().is_some()).await;
+
+    let accepted = |id: u64| {
+        let events = events.lock().unwrap();
+        events.operations.iter().any(|o| {
+            o.id == id && {
+                assert_eq!(o.status, mumble_core::OperationStatus::Accepted, "{o:?}");
+                true
+            }
+        })
+    };
+    let ban = admin
+        .ban_user(session().unwrap(), Some("test".into()), true, true)
+        .unwrap();
+    wait_for(|| accepted(ban)).await;
+    wait_for(|| session().is_none()).await;
+    wait_for(|| guest.get_connection_status() != ConnectionStatus::Connected).await;
+
+    admin.request_ban_list();
+    wait_for(|| admin.get_ban_list().iter().any(|b| b.name == name)).await;
+    // A banned address never gets to see the server's certificate.
+    let shown = Arc::new(Mutex::new(None));
+    let refused = mumble_core::connection::connect_tls(
+        "127.0.0.1",
+        64739,
+        None,
+        None,
+        "127.0.0.1",
+        64739,
+        None,
+        Arc::clone(&shown),
+        &Default::default(),
+    )
+    .await;
+    assert!(refused.is_err());
+    assert!(shown.lock().unwrap().is_none(), "the ban had no effect");
+
+    let bans = admin.get_ban_list();
+    let kept = bans.iter().filter(|b| b.name != name).cloned().collect();
+    let lift = admin.update_ban_list(bans, kept).unwrap();
+    wait_for(|| accepted(lift)).await;
+    // Back in, from the same address.
+    let (again, _) = login("127.0.0.1", 64739, &name, None).await;
+    wait_for(|| again.get_connection_status() == ConnectionStatus::Connected).await;
+    for client in [&admin, &guest, &again] {
+        client.disconnect();
+    }
+}

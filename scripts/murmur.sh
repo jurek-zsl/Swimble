@@ -33,7 +33,8 @@ case "$command" in
     # Every test connects from the same address; Murmur's default autoban (10
     # connections in 120 s, successful ones included) would ban the machine.
     docker run --rm --detach --name "$name" --env MUMBLE_CONFIG_AUTOBANATTEMPTS=0 ${settings[@]+"${settings[@]}"} \
-      --publish "127.0.0.1:${port}:64738/tcp" --publish "127.0.0.1:${port}:64738/udp" "$image" >/dev/null
+      --publish "127.0.0.1:${port}:64738/tcp" --publish "127.0.0.1:${port}:64738/udp" \
+      --publish "[::1]:${port}:64738/tcp" --publish "[::1]:${port}:64738/udp" "$image" >/dev/null
     for _ in {1..100}; do
       if docker logs "$name" 2>&1 | grep -q 'Not registering server as public'; then echo "Murmur ${release} is ready on 127.0.0.1:${port}"; exit 0; fi
       sleep 0.2
