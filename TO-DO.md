@@ -378,10 +378,9 @@ The task texts below are from the audit and describe the code as it was then, so
 
 <a id="test-07"></a>
 
-- [ ] **TEST-07 · P2 · Improve — Add formatting/lint and bridge freshness checks to CI.**
+- [x] **TEST-07 · P2 · Improve — Add formatting/lint and bridge freshness checks to CI.**
   CI builds/tests but does not run rustfmt or Clippy, and generated artifacts/project files can drift from sources. FFI ABI/ownership contracts and `unsafe` audio endpoints deserve explicit checks.
   **Done when:** CI checks formatting/lints, runs fresh bridge/XcodeGen generation with drift detection where deterministic, and exercises sanitizers/stress checks appropriate to Rust/C++/Swift boundaries. Preserve `project.yml` as the project source of truth. Sources: `.github/workflows/ci.yml`, `scripts/build_bridge.sh`, `NativeAudioBridge.h`, `audio_io.rs`.
-  **Still open:** everything listed runs in CI; tick it when the macOS job has passed.
 
 ## Packaging, documentation, and optional parity decisions
 

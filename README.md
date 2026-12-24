@@ -131,7 +131,7 @@ Left out on purpose:
 
 ## Contributing and to-do list
 
-Contributions are welcome. **58 of 63 tasks** from the [Mumble/Murmur compatibility audit](TO-DO.md) are done; each links to its files and completion criteria. The open ones need hardware, a person or a release, not code:
+Contributions are welcome. **59 of 63 tasks** from the [Mumble/Murmur compatibility audit](TO-DO.md) are done; each links to its files and completion criteria. The open ones need hardware, a person or a release, not code:
 
 | Open task | What it takes |
 | --- | --- |
@@ -139,7 +139,6 @@ Contributions are welcome. **58 of 63 tasks** from the [Mumble/Murmur compatibil
 | [UX-09](TO-DO.md#ux-09) | Using the app with VoiceOver |
 | [REL-01](TO-DO.md#rel-01) | A clean Intel Mac and a clean Apple Silicon Mac with macOS 26 |
 | [REL-02](TO-DO.md#rel-02) | A signed release checked on a clean Mac |
-| [TEST-07](TO-DO.md#test-07) | A green macOS job in CI |
 
 **Priorities:** P1 covers privacy, identity, audio correctness, and connection reliability; P2 covers compatibility, usability, and release quality; P3 covers optional parity.
 
@@ -221,7 +220,7 @@ Follow [the architecture rules](AGENTS.md): Mumble networking and processing bel
 - [x] [TEST-04 · P1 · Missing — Add deterministic lifecycle, policy, and credential regressions.](TO-DO.md#test-04)
 - [x] [TEST-05 · P2 · Improve — Make tests hermetic and assertions meaningful.](TO-DO.md#test-05)
 - [ ] [TEST-06 · P1 · Verify — Exercise real audio hardware and concurrent sessions.](TO-DO.md#test-06)
-- [ ] [TEST-07 · P2 · Improve — Add formatting/lint and bridge freshness checks to CI.](TO-DO.md#test-07)
+- [x] [TEST-07 · P2 · Improve — Add formatting/lint and bridge freshness checks to CI.](TO-DO.md#test-07)
 
 ### Packaging, documentation, and optional parity decisions
 
