@@ -213,6 +213,7 @@
 		C1A5C7CF088AD7C189C5AA31 /* StoreNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 585BF73D4064B54BBB3B64F5 /* StoreNotice.swift */; };
 		C2646157AAB733C32275EEFB /* PluginSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91932130DE46AEA17384FB61 /* PluginSettingsPane.swift */; };
 		C3015566C62991871ED1327C /* ChatAndActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4465EC52752E78B45234A582 /* ChatAndActivityView.swift */; };
+		C3CB1F7227B66A4567840ACE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */; };
 		C3F71E0026ECF73B8D59EC6E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7E4BB298077680C9B6786F /* SettingsView.swift */; };
 		C4FD306E7949F2E158221476 /* SettingsEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E1F9A557B0A4FC91FD0F34 /* SettingsEnums.swift */; };
 		C5D7A4DF7E97FF00D4DF7E95 /* MumistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE00006220B9D0F49681E03 /* MumistService.swift */; };
@@ -268,6 +269,7 @@
 		EC373E80CC6AB3A65B889942 /* RichDescriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4EBD274AC49EEF39C1F3A9 /* RichDescriptionView.swift */; };
 		EC472180EC9200669833DA8E /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */; };
 		ECAD3B77F8CBA00DE8DB3C4C /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535978C76FF2E0E87571F0D1 /* ChatView.swift */; };
+		ED5696E12810532E69076F58 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */; };
 		ED6EED773722DFD8D6391581 /* CertificateActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F9FEF7CEB6F62FB61E4E3D /* CertificateActions.swift */; };
 		EDAA12E1B38C77B2C3BD72D6 /* ServersAndIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E733B1B936B2B570C55296F2 /* ServersAndIdentityTests.swift */; };
 		EDFBB4F253C9DB85D0B2F23F /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 317F3C961880EAB7231C585E /* UserNotifications.framework */; };
@@ -361,6 +363,7 @@
 		317F3C961880EAB7231C585E /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
 		35DDD9D58F645F395667E5EC /* SUIDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SUIDecodingTests.swift; sourceTree = "<group>"; };
 		35DFA0C810CDD5CE954023A7 /* TransmissionArbiter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransmissionArbiter.swift; sourceTree = "<group>"; };
+		36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		364477A37CC66B45585E7110 /* MumistServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumistServer.swift; sourceTree = "<group>"; };
 		369F84EDD59871366BA04796 /* HostMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMirror.swift; sourceTree = "<group>"; };
 		378BA91778BA553951EFADDF /* Acknowledgments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Acknowledgments.swift; sourceTree = "<group>"; };
@@ -371,6 +374,7 @@
 		40D099DDA5E7C44829E41DD4 /* SessionCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCommands.swift; sourceTree = "<group>"; };
 		42526C1F80D3ADA0B4BB4411 /* AudioStatisticsModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioStatisticsModal.swift; sourceTree = "<group>"; };
 		42BC59AFFF8859A7B42BDBFE /* MumbleStore+Idle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MumbleStore+Idle.swift"; sourceTree = "<group>"; };
+		43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		4465EC52752E78B45234A582 /* ChatAndActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAndActivityView.swift; sourceTree = "<group>"; };
 		459818153D700271D5A10270 /* PasswordPromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordPromptSheet.swift; sourceTree = "<group>"; };
 		46946ED407473559860E434A /* ChatRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRows.swift; sourceTree = "<group>"; };
@@ -865,6 +869,7 @@
 			isa = PBXGroup;
 			children = (
 				E59905F0FCB7C06730E655E7 /* Info.plist */,
+				36121125823DCF0403CD25C6 /* InfoPlist.xcstrings */,
 				56B4E666247FEEDA6BA810EF /* RootView.swift */,
 				D588A235C3A09560575EDF85 /* SwimbleMobileApp.swift */,
 				EB5B336F6227EEB8D30EC0AC /* Audio */,
@@ -1034,6 +1039,7 @@
 			isa = PBXGroup;
 			children = (
 				5F416F2F98FB55738E749671 /* App.swift */,
+				43B1390E0FFBF7E0E71F92D4 /* InfoPlist.xcstrings */,
 				F7232C5698B25E924EA30025 /* Audio */,
 				52E35E339DE706EBEAC870CB /* Platform */,
 				E6351446A20FD2EF89385DA0 /* Plugins */,
@@ -1179,7 +1185,12 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				de,
 				en,
+				es,
+				fr,
+				pl,
+				uk,
 			);
 			mainGroup = B816698A53FCA23FB8EAFFF7;
 			minimizedProjectReferenceProxies = 1;
@@ -1201,6 +1212,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ED5696E12810532E69076F58 /* InfoPlist.xcstrings in Resources */,
 				315E7DA09E9010E575D4DCC8 /* LICENSE.mumble in Resources */,
 				2CCE6B31DB9BF326D7BEC412 /* Localizable.xcstrings in Resources */,
 				117B512686EF48D473CF6522 /* Swimble.icon in Resources */,
@@ -1212,6 +1224,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C3CB1F7227B66A4567840ACE /* InfoPlist.xcstrings in Resources */,
 				D17CBD0EB974B76E39154893 /* LICENSE.mumble in Resources */,
 				1BAFCB2AD4E39FDCAC4E78BF /* Localizable.xcstrings in Resources */,
 				33709A77ADA99645D26CB514 /* Swimble.icns in Resources */,

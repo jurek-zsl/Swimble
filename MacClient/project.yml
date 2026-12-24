@@ -222,6 +222,7 @@ schemes:
         Swimble: all
         SwimbleTests: [test]
     test:
+      language: en
       targets: [SwimbleTests]
       environmentVariables:
         SWIMBLE_TESTING: "1"
@@ -232,6 +233,7 @@ schemes:
         SwimbleMobile: all
         SwimbleMobileTests: [test]
     test:
+      language: en
       targets: [SwimbleMobileTests]
       environmentVariables:
         SWIMBLE_TESTING: "1"
