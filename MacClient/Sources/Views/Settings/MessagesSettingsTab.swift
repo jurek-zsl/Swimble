@@ -9,21 +9,20 @@ struct MessagesSettingsTab: View {
     var body: some View {
         SettingsForm {
             Section("What Happens When") {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
-                    GridRow {
-                        Text("Event").frame(maxWidth: .infinity, alignment: .leading)
-                        ForEach(Self.columns, id: \.path) { Text($0.title).gridColumnAlignment(.center) }
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    ForEach($state.eventsMatrix) { $item in
-                        GridRow {
-                            Text(verbatim: item.title).fixedSize(horizontal: false, vertical: true)
-                            ForEach(Self.columns, id: \.path) { column in
-                                Toggle(isOn: $item[dynamicMember: column.path]) { Text("\(item.title): \(Text(column.title))") }
-                                    .labelsHidden()
-                                    .toggleStyle(.checkbox)
-                            }
+                HStack(spacing: 0) {
+                    Text("Event").frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(Self.columns, id: \.path) { Text($0.title).lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.columnWidth) }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                ForEach($state.eventsMatrix) { $item in
+                    HStack(spacing: 0) {
+                        Text(verbatim: item.title).frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(Self.columns, id: \.path) { column in
+                            Toggle(isOn: $item[dynamicMember: column.path]) { Text("\(item.title): \(Text(column.title))") }
+                                .labelsHidden()
+                                .toggleStyle(.checkbox)
+                                .frame(width: Self.columnWidth)
                         }
                     }
                 }
@@ -44,6 +43,7 @@ struct MessagesSettingsTab: View {
         }
     }
 
+    private static let columnWidth: CGFloat = 82
     private static let columns: [(title: LocalizedStringKey, path: WritableKeyPath<EventNotificationItem, Bool>)] = [
         ("Chat", \.console), ("Notification", \.notification), ("Speech", \.tts), ("Sound", \.soundfile),
     ]

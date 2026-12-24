@@ -45,7 +45,8 @@ public struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 220)
+            .frame(minWidth: 190)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 260)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             VStack(spacing: 0) {

@@ -121,6 +121,7 @@ public final class MumbleStore: @unchecked Sendable {
     // Channel & User Tree
     public var channels: [ChannelInfo] = []
     public var channelTree: [ChannelTreeNode] = []
+    public let talking = TalkingUsers()
     var channelUserCounts: [UInt32: Int] = [:]
     public var previouslyLockedChannelIds: Set<UInt32> = []
     public var users: [UserInfo] = [] {
@@ -466,13 +467,7 @@ public final class MumbleStore: @unchecked Sendable {
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 if transmitting { self.recordUserActivity() }
-                if let myId = self.mySessionId, let idx = self.users.firstIndex(where: { $0.sessionId == myId }) {
-                    let state: TalkingState = transmitting ? (self.isWhispering ? .whisper : .talking) : .passive
-                    guard self.users[idx].isTalking != transmitting || self.users[idx].talkingState != state else { return }
-                    self.users[idx].isTalking = transmitting
-                    self.users[idx].talkingState = state
-                    self.updateTreeUser(self.users[idx])
-                }
+                if let myId = self.mySessionId { self.talking.set(myId, transmitting ? (self.isWhispering ? .whisper : .talking) : nil) }
             }
         }
         loadAccessTokens()
@@ -643,6 +638,7 @@ public final class MumbleStore: @unchecked Sendable {
         channels = []
         channelTree = []
         users = []
+        talking.update(from: [])
         mySessionId = nil
         selectedChannelId = nil
         pendingTargetChannelPath = nil

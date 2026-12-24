@@ -18,7 +18,7 @@ import SwiftUI
     }
 }
 
-private struct AcknowledgmentsView: View {
+struct AcknowledgmentsView: View {
     var body: some View {
         if let text = ThirdPartyNotices.text {
             LongTextView(text: text)

@@ -136,7 +136,7 @@ impl AudioPort {
             render_idle: AtomicBool::new(true),
             // Until the worker publishes it, every block reaches the worker.
             capture_wanted: AtomicBool::new(true),
-            mic_db_bits: AtomicU32::new(0.0f32.to_bits()),
+            mic_db_bits: AtomicU32::new((-100.0f32).to_bits()),
             mic_frames: AtomicU64::new(0),
             worker_iterations: AtomicU64::new(0),
             worker_running: AtomicBool::new(false),
@@ -848,6 +848,16 @@ mod tests {
         // Running dry while rendering is an underrun.
         playback(&port, 4096);
         assert_eq!(port.underruns.load(Ordering::Relaxed), 1);
+    }
+
+    /// 0 dB is as loud as it gets: without a microphone the meter was full.
+    #[test]
+    fn no_sound_yet_is_silence() {
+        let port = AudioPort::new();
+        assert_eq!(
+            f32::from_bits(port.mic_db_bits.load(Ordering::Relaxed)),
+            -100.0
+        );
     }
 
     /// (f) and the closed-gate short-circuit: steady closed-gate blocks are

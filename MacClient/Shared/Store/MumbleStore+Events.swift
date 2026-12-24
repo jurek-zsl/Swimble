@@ -63,6 +63,7 @@ extension MumbleStore: MumbleEventHandler {
         channels = []
         channelTree = []
         users = []
+        talking.update(from: [])
         mySessionId = nil
         resetSessionScopedState()
         previouslyLockedChannelIds.removeAll()
@@ -138,6 +139,7 @@ extension MumbleStore: MumbleEventHandler {
     nonisolated public func onUsersUpdated(users: [UserInfo]) {
         onMain { store in
             store.users = users
+            store.talking.update(from: users)
             if let me = store.myself {
                 store.isSelfMuted = me.isSelfMuted
                 store.isSelfDeafened = me.isSelfDeafened
@@ -152,13 +154,9 @@ extension MumbleStore: MumbleEventHandler {
 
     nonisolated public func onUserTalkingChanged(sessionId: UInt32, isTalking: Bool, talkingState: TalkingState) {
         onMain { store in
-            guard let idx = store.users.firstIndex(where: { $0.sessionId == sessionId }),
-                  store.users[idx].isTalking != isTalking || store.users[idx].talkingState != talkingState else { return }
-            let wasWhispering = store.users[idx].talkingState == .whisper
-            store.users[idx].isTalking = isTalking
-            store.users[idx].talkingState = talkingState
-            store.updateTreeUser(store.users[idx])
-            if isTalking && talkingState == .whisper && !wasWhispering && sessionId != store.mySessionId {
+            // Late news about someone who already left.
+            guard store.users.contains(where: { $0.sessionId == sessionId }), store.talking.set(sessionId, isTalking ? talkingState : nil) else { return }
+            if isTalking && talkingState == .whisper && sessionId != store.mySessionId {
                 Self.platform.playWhisperCue()
             }
         }

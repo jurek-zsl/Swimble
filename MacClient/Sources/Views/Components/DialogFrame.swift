@@ -58,13 +58,16 @@ struct FactRow: View {
     init(_ label: LocalizedStringKey, _ value: String?) { self.label = label; self.value = value }
 
     var body: some View {
-        LabeledContent(label) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
             if let value, !value.isEmpty {
-                Text(verbatim: value).monospacedDigit().textSelection(.enabled)
+                Text(verbatim: value).monospacedDigit().textSelection(.enabled).multilineTextAlignment(.trailing)
             } else {
                 Text("Not available").foregroundStyle(.tertiary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

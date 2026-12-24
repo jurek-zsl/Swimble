@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import Swimble
 
-private extension ChatMessage {
+extension ChatMessage {
     static func test(from sender: UInt32, _ body: String, name: String = "Ann", to recipients: [UInt32] = [], channels: [UInt32] = [], trees: [UInt32] = []) -> ChatMessage {
         ChatMessage(senderSession: sender, senderName: name, channelId: channels.first, recipientSession: recipients.first, htmlBody: body, timestamp: 1_000,
                     channelIds: channels, treeIds: trees, recipientSessions: recipients, isPrivate: !recipients.isEmpty, fromServer: false)

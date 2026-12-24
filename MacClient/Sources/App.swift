@@ -59,7 +59,13 @@ struct SwimbleApp: App {
 
     init() {
         #if DEBUG
-        if AppDefaults.isTesting { KeychainHelper.useMemoryForTests() }
+        if AppDefaults.isTesting {
+            KeychainHelper.useMemoryForTests()
+            // Every text twice, as long as in a wordy language (see ScreenTests).
+            if ProcessInfo.processInfo.environment["SWIMBLE_LONG_TEXT"] == "1" {
+                UserDefaults.standard.setVolatileDomain(["NSDoubleLocalizedStrings": true], forName: UserDefaults.argumentDomain)
+            }
+        }
         #endif
         // Must run before any scene builds a MumbleStore.
         MumbleStore.platform = MacStorePlatform()
@@ -190,7 +196,7 @@ struct TrayIconLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     private var trayIcon: String {
-        if SettingsState.shared.showTalkingStatusInTray && (store?.audioEngine?.isTransmitting == true || store?.users.contains(where: { $0.isTalking }) == true) {
+        if SettingsState.shared.showTalkingStatusInTray && (store?.audioEngine?.isTransmitting == true || store?.talking.sessions.isEmpty == false) {
             return "mic.fill"
         } else if store?.isSelfMuted == true {
             return "mic.slash.fill"
@@ -221,7 +227,7 @@ struct MenuBarContent: View {
             }
 
             if SettingsState.shared.showUserNameWhenTalking {
-                let talking = store.users.filter(\.isTalking).map(store.displayName)
+                let talking = store.users.filter { store.talking.sessions.contains($0.sessionId) }.map(store.displayName)
                 if !talking.isEmpty { Text("Talking: \(talking.formatted(.list(type: .and)))") }
             }
 

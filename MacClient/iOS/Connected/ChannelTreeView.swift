@@ -62,7 +62,7 @@ struct ChannelTreeView: View {
                         join(node.channel)
                     }
                 case .user(let user):
-                    UserRow(user: user, name: store.displayName(user), depth: row.depth, isMe: user.sessionId == store.mySessionId,
+                    UserRow(user: user, talking: store.talking.person(user.sessionId), name: store.displayName(user), depth: row.depth, isMe: user.sessionId == store.mySessionId,
                             isLocallyMuted: store.isUserLocallyMuted(sessionId: user.sessionId))
                         .contextMenu {
                             UserRowMenu(user: user, isMe: user.sessionId == store.mySessionId,
@@ -185,16 +185,17 @@ private struct ChannelRow: View {
 
 private struct UserRow: View {
     let user: UserInfo
+    let talking: TalkingUsers.Person
     let name: String
     let depth: Int
     let isMe: Bool
     let isLocallyMuted: Bool
 
     private var talkColor: Color {
-        switch user.talkingState {
+        switch talking.state {
         case .whisper: .cyan
         case .shout: .orange
-        case .talking, .passive: .green
+        case .talking, .passive, nil: .green
         }
     }
 
@@ -202,11 +203,11 @@ private struct UserRow: View {
         HStack(spacing: 10) {
             Color.clear.frame(width: CGFloat(depth) * 16 + 30)
             Circle()
-                .fill(user.isTalking ? talkColor : Color.secondary.opacity(0.3))
+                .fill(talking.isTalking ? talkColor : Color.secondary.opacity(0.3))
                 .frame(width: 12, height: 12)
-                .shadow(color: user.isTalking ? talkColor.opacity(0.8) : .clear, radius: 4)
-                .scaleEffect(user.isTalking ? 1.15 : 1)
-                .animation(.easeInOut(duration: 0.15), value: user.isTalking)
+                .shadow(color: talking.isTalking ? talkColor.opacity(0.8) : .clear, radius: 4)
+                .scaleEffect(talking.isTalking ? 1.15 : 1)
+                .animation(.easeInOut(duration: 0.15), value: talking.isTalking)
             Text(verbatim: name)
                 .fontWeight(isMe ? .semibold : .regular)
                 .lineLimit(1)
@@ -222,7 +223,7 @@ private struct UserRow: View {
         .contentShape(Rectangle())
         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 16))
         .accessibilityElement(children: .combine)
-        .accessibilityValue(user.isTalking ? "Talking" : "")
+        .accessibilityValue(talking.isTalking ? "Talking" : "")
         .accessibilityHint(isMe ? "" : "Touch and hold for volume, mute and message")
     }
 

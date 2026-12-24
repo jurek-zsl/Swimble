@@ -18,8 +18,8 @@ public struct UserRowView: View {
     }
 
     private var isMe: Bool { user.sessionId == store.mySessionId }
-    private var isTalking: Bool { isMe ? store.audioEngine.isTransmitting : user.isTalking }
-    private var talkingState: TalkingState { isMe ? (store.isWhispering ? .whisper : .talking) : user.talkingState }
+    private var isTalking: Bool { isMe ? store.audioEngine.isTransmitting : store.talking.person(user.sessionId).isTalking }
+    private var talkingState: TalkingState { isMe ? (store.isWhispering ? .whisper : .talking) : store.talking.person(user.sessionId).state ?? .passive }
     private var name: String { store.displayName(user) }
 
     private struct Badge: Hashable { let icon: String, color: Color, text: String }

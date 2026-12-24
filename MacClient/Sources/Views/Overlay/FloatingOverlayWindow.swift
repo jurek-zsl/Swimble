@@ -19,7 +19,8 @@ struct OverlayMember: Identifiable, Equatable {
                                    isTalking: store.audioEngine.isTransmitting, talkingState: store.isWhispering ? .whisper : .talking,
                                    isMuted: store.isSelfMuted, isDeafened: store.isSelfDeafened, isPrioritySpeaker: me?.isPrioritySpeaker ?? false)
         let others = store.users.filter { $0.sessionId != store.mySessionId && $0.channelId == store.myChannelId }.map { user in
-            OverlayMember(id: user.sessionId, name: store.displayName(user), isMe: false, isTalking: user.isTalking, talkingState: user.talkingState,
+            let talking = store.talking.person(user.sessionId)
+            return OverlayMember(id: user.sessionId, name: store.displayName(user), isMe: false, isTalking: talking.isTalking, talkingState: talking.state ?? .passive,
                           isMuted: user.isMuted || user.isSelfMuted || store.isUserLocallyMuted(sessionId: user.sessionId),
                           isDeafened: user.isDeafened || user.isSelfDeafened, isPrioritySpeaker: user.isPrioritySpeaker)
         }

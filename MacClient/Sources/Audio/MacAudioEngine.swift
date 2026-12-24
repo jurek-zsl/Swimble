@@ -875,8 +875,9 @@ public final class MacAudioEngine: @unchecked Sendable {
         testPlayer = player
         engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: format)
         for _ in 1..<max(1, rounds) { player.scheduleBuffer(buffer, completionHandler: nil) }
+        let id = ObjectIdentifier(player)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            Task { @MainActor [weak self] in if self?.testPlayer === player { self?.stopTestSound() } }
+            Task { @MainActor [weak self] in if self?.testPlayer.map(ObjectIdentifier.init) == id { self?.stopTestSound() } }
         }
         player.play()
     }

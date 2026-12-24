@@ -12,6 +12,36 @@ final class StoreRulesTests: StoreTestCase {
 
     private func user(_ id: UInt32) -> UserInfo { store.users.first { $0.sessionId == id }! }
 
+    // MARK: Who talks
+
+    func testTalkingLeavesTheUserListAlone() async {
+        connect()
+        let list = expectation(description: "the list of users was redrawn"); list.isInverted = true
+        withObservationTracking { _ = store.users; _ = store.channelTree } onChange: { list.fulfill() }
+        let two = store.talking.person(2)
+        store.onUserTalkingChanged(sessionId: 2, isTalking: true, talkingState: .whisper)
+        await waitUntil("user 2 talks") { two.state == .whisper }
+        XCTAssertEqual(store.talking.sessions, [2])
+        await fulfillment(of: [list], timeout: 0.1)
+        XCTAssertFalse(store.talking.person(1).isTalking)
+    }
+
+    func testNobodyKeepsTalkingAfterLeaving() async {
+        connect()
+        let two = store.talking.person(2)
+        store.onUserTalkingChanged(sessionId: 2, isTalking: true, talkingState: .talking)
+        await waitUntil("user 2 talks") { two.isTalking }
+        store.onUsersUpdated(users: [.test(1, "me", in: 1)])
+        await waitUntil("user 2 is gone") { store.users.count == 1 }
+        XCTAssertFalse(two.isTalking)
+        XCTAssertTrue(store.talking.sessions.isEmpty)
+        store.onUserTalkingChanged(sessionId: 2, isTalking: true, talkingState: .talking)
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(store.talking.sessions.isEmpty, "late news about someone who left")
+    }
+
+    // MARK: Permissions
+
     func testNothingIsAllowedWithoutAConnectionOrBeforePermissionsArrive() {
         connect(rootPermissions: .max, lobbyPermissions: .max)
         store.connectionStatus = .disconnected

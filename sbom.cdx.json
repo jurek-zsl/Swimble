@@ -899,17 +899,17 @@
   {
    "type": "library",
    "name": "crypto-bigint",
-   "version": "0.7.5",
+   "version": "0.7.12",
    "licenses": [
     {
      "expression": "Apache-2.0 OR MIT"
     }
    ],
-   "purl": "pkg:cargo/crypto-bigint@0.7.5",
+   "purl": "pkg:cargo/crypto-bigint@0.7.12",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "1a52aa3fcda4e6302a9f48734f234d35d4721b96f8fe07d073f07ce9df4f0271"
+     "content": "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
     }
    ]
   },
@@ -967,17 +967,17 @@
   {
    "type": "library",
    "name": "ctutils",
-   "version": "0.4.3",
+   "version": "0.4.9",
    "licenses": [
     {
      "expression": "Apache-2.0 OR MIT"
     }
    ],
-   "purl": "pkg:cargo/ctutils@0.4.3",
+   "purl": "pkg:cargo/ctutils@0.4.9",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "03bb0e1cc970d482d121d9a1744999169b69a07470b3d644a7894e53fcaf4574"
+     "content": "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
     }
    ]
   },
@@ -1392,17 +1392,17 @@
   {
    "type": "library",
    "name": "form_urlencoded",
-   "version": "1.2.2",
+   "version": "1.2.3",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/form_urlencoded@1.2.2",
+   "purl": "pkg:cargo/form_urlencoded@1.2.3",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+     "content": "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
     }
    ]
   },
@@ -3483,17 +3483,17 @@
   {
    "type": "library",
    "name": "rustls-webpki",
-   "version": "0.103.15",
+   "version": "0.103.17",
    "licenses": [
     {
      "expression": "ISC"
     }
    ],
-   "purl": "pkg:cargo/rustls-webpki@0.103.15",
+   "purl": "pkg:cargo/rustls-webpki@0.103.17",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "f3c3cf1d8b1e7d4927e2d154c3fcb02979afb9939629c62cd9048d4f07b60ac2"
+     "content": "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
     }
    ]
   },
@@ -4656,17 +4656,17 @@
   {
    "type": "library",
    "name": "url",
-   "version": "2.5.8",
+   "version": "2.5.9",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/url@2.5.8",
+   "purl": "pkg:cargo/url@2.5.9",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+     "content": "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
     }
    ]
   },
