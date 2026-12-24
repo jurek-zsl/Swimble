@@ -415,7 +415,7 @@ The task texts below are from the audit and describe the code as it was then, so
 - [x] **REL-05 · P3 · Optional — Decide the remaining upstream feature boundaries explicitly.**
   Full general Mumble plugin hosting and PluginDataTransmission (26), plugin installation/update UI, broader shortcut vocabulary, injected game overlays, legacy codecs, advanced recording formats, and minimalist window modes are not equivalent to current features. A local floating overlay, positional-only plugin adapter, and universal-binary build pipeline already exist.
   **Done when:** record which differences are intentional and only schedule those with a concrete macOS use case. A full plugin host must preserve the Rust networking boundary. Keep screensharing, webcams, custom server extensions, and Murmur server implementation out of scope. References: upstream [PluginManager.cpp](https://github.com/mumble-voip/mumble/blob/v1.5.939/src/mumble/PluginManager.cpp), `MainWindow.cpp`, `VoiceRecorder.cpp`; local README and `AGENTS.md`.
-  **Decided:** see [Differences from the original client](README.md#differences-from-the-original-client).
+  **Decided:** see [Differences from the original client](README.md#differences-from-the-original-client). 1.7 added the shortcuts, FLAC and per-speaker recording, and the minimal window.
 
 ## Validation of the finished tasks (December 2026)
 
