@@ -1706,7 +1706,9 @@ async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> Heard {
         .unwrap();
     let sample = |b: &[u8]| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
     let samples: Vec<[f32; 2]> = bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|b| [sample(&b[..2]), sample(&b[2..])])
         .collect();
     Heard::new(&samples, 0, 600.0)
@@ -1832,10 +1834,10 @@ async fn original_mumble_client_interoperates() {
     wait_for(|| user("Swimble").unwrap().channel_id == 0).await;
 
     // The original stands 4 m to the right, in the same game and then in another.
-    client.configure_spatial_audio(true, true, 10);
+    client.configure_spatial_audio(false, true, 10);
     for (theirs, same) in [("arena", true), ("elsewhere", false)] {
         let _game = Game::start("arena");
-        let mut game = original::start(&format!("/game.pl {theirs} 5 9"));
+        let mut game = original::start(&format!("perl /game.pl {theirs} 5 9"));
         tokio::time::sleep(Duration::from_secs(2)).await;
         let heard = heard_by_swimble(&client).await;
         heard.assert_clear("Swimble hears the other player");
@@ -1851,7 +1853,7 @@ async fn original_mumble_client_interoperates() {
             assert!((0.95..1.05).contains(&right), "no position: {right}");
             assert!((0.95..1.05).contains(&left), "no position: {left}");
         }
-        let _ = game.wait();
+        assert!(game.wait().unwrap().success());
     }
     client.disconnect();
     admin.disconnect();
