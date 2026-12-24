@@ -1541,28 +1541,152 @@ mod original {
     }
 }
 
-/// The share of the sound's energy at `frequency` (over 0.1 s pieces, so a
-/// skipped packet doesn't cancel the rest), and its overall level.
-fn tone(samples: &[f32], frequency: f32) -> (f32, f32) {
-    let (mut matching, mut total) = (0.0f64, 0.0f64);
-    for piece in samples.chunks(4800) {
-        let (mut re, mut im) = (0.0f64, 0.0f64);
-        for (i, &s) in piece.iter().enumerate() {
-            let angle = i as f64 * frequency as f64 * std::f64::consts::TAU / 48000.0;
-            re += s as f64 * angle.cos();
-            im += s as f64 * angle.sin();
-            total += (s as f64).powi(2);
+/// Half a second of what was played, from its start.
+struct Heard {
+    sides: [Vec<f32>; 2],
+    frequency: f32,
+}
+
+impl Heard {
+    fn new(samples: &[[f32; 2]], skip: usize, frequency: f32) -> Self {
+        let start = samples
+            .iter()
+            .position(|s| s[0].abs().max(s[1].abs()) > 0.01);
+        let samples = &samples[start.unwrap_or(samples.len())..];
+        let side = |i: usize| {
+            samples
+                .iter()
+                .skip(skip)
+                .take(24000)
+                .map(|s| s[i])
+                .collect()
+        };
+        Self {
+            sides: [side(0), side(1)],
+            frequency,
         }
-        matching += 2.0 * (re * re + im * im) / piece.len() as f64;
     }
-    let level = (total / samples.len().max(1) as f64).sqrt();
-    ((matching / total.max(1e-12)) as f32, level as f32)
+    fn levels(&self) -> [f32; 2] {
+        let level =
+            |s: &Vec<f32>| (s.iter().map(|x| x * x).sum::<f32>() / s.len().max(1) as f32).sqrt();
+        [level(&self.sides[0]), level(&self.sides[1])]
+    }
+    /// The share of the energy that is the spoken tone, over 0.1 s pieces, so
+    /// that a skipped packet doesn't cancel the rest.
+    fn purity(&self) -> f64 {
+        let (mut matching, mut total) = (0.0f64, 1e-12f64);
+        for piece in self.sides.iter().flat_map(|side| side.chunks(4800)) {
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (i, &s) in piece.iter().enumerate() {
+                let angle = i as f64 * self.frequency as f64 * std::f64::consts::TAU / 48000.0;
+                re += s as f64 * angle.cos();
+                im += s as f64 * angle.sin();
+                total += (s as f64).powi(2);
+            }
+            matching += 2.0 * (re * re + im * im) / piece.len() as f64;
+        }
+        matching / total
+    }
+    #[track_caller]
+    fn assert_clear(&self, what: &str) {
+        let (levels, purity) = (self.levels(), self.purity());
+        assert!(
+            levels[0].max(levels[1]) > 0.02 && purity > 0.8,
+            "{what}: levels {levels:?}, purity {purity}"
+        );
+    }
+    #[track_caller]
+    fn assert_silent(&self, what: &str) {
+        let levels = self.levels();
+        assert!(
+            levels[0].max(levels[1]) < 0.005,
+            "{what}: levels {levels:?}"
+        );
+    }
+    /// Right level divided by left level.
+    fn balance(&self) -> f32 {
+        let [left, right] = self.levels();
+        right / left.max(1e-6)
+    }
+}
+
+/// A game on this machine at x = 1, reporting through Mumble Link.
+struct Game {
+    running: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Game {
+    fn start(context: &str) -> Self {
+        use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+        const SIZE: usize = 10580;
+        let name = format!("/MumbleLink.{}", unsafe { libc::getuid() });
+        let name = std::ffi::CString::new(name).unwrap();
+        let memory = unsafe {
+            // Stays when a game or Swimble quits; macOS sizes it only once.
+            let flags = libc::O_RDWR | libc::O_CREAT;
+            let fd = libc::shm_open(name.as_ptr(), flags, 0o600);
+            assert!(fd >= 0, "Mumble Link can't be opened");
+            let _ = libc::ftruncate(fd, SIZE as libc::off_t);
+            let access = libc::PROT_READ | libc::PROT_WRITE;
+            libc::mmap(std::ptr::null_mut(), SIZE, access, libc::MAP_SHARED, fd, 0)
+        };
+        assert_ne!(memory, libc::MAP_FAILED);
+        let memory = memory as usize;
+        let tick = || unsafe { (*(memory as *const AtomicU32).add(1)).load(Ordering::Relaxed) };
+        let before = tick();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(before, tick(), "a real game is using Mumble Link: quit it");
+        let context = context.as_bytes().to_vec();
+        let running = Arc::new(AtomicBool::new(true));
+        let keep = Arc::clone(&running);
+        let thread = std::thread::spawn(move || {
+            // SAFETY: the mapping is SIZE bytes long and never unmapped.
+            let word = |i: usize| unsafe { &*(memory as *const AtomicU32).add(i) };
+            let set = |i: usize, value: u32| word(i).store(value, Ordering::Relaxed);
+            for pose in [2, 267] {
+                set(pose, 1f32.to_bits()); // Mumble takes 0, 0, 0 for "no position"
+                set(pose + 5, 1f32.to_bits()); // front: +z
+                set(pose + 7, 1f32.to_bits()); // up: +y
+            }
+            for (i, c) in "Game".chars().enumerate() {
+                set(11 + i, c as u32);
+            }
+            set(532, context.len() as u32);
+            for (i, bytes) in context.chunks(4).enumerate() {
+                let mut four = [0; 4];
+                four[..bytes.len()].copy_from_slice(bytes);
+                set(533 + i, u32::from_ne_bytes(four));
+            }
+            set(0, 2);
+            for tick in 1.. {
+                if !keep.load(Ordering::Relaxed) {
+                    break;
+                }
+                set(1, tick);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            (0..SIZE / 4).for_each(|i| set(i, 0));
+        });
+        Self {
+            running,
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for Game {
+    fn drop(&mut self) {
+        self.running
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        let _ = self.thread.take().unwrap().join();
+    }
 }
 
 /// Swimble speaks a 600 Hz tone for a second; what the original client plays.
-async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> (f32, f32) {
+async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> Heard {
     let recorder = original::start(
-        "timeout 2.2 parec -d ears.monitor --raw --format=s16le --rate=48000 --channels=1",
+        "timeout 2.2 parec -d ears.monitor --raw --format=s16le --rate=48000 --channels=2",
     );
     tokio::time::sleep(Duration::from_millis(500)).await;
     let mut clock = tokio::time::interval(Duration::from_millis(20));
@@ -1580,19 +1704,16 @@ async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> (f32, f
     let bytes = tokio::task::spawn_blocking(|| recorder.wait_with_output().unwrap().stdout)
         .await
         .unwrap();
-    let samples: Vec<f32> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
-        .skip_while(|s| s.abs() < 0.01)
-        .take(24000)
+    let sample = |b: &[u8]| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
+    let samples: Vec<[f32; 2]> = bytes
+        .chunks_exact(4)
+        .map(|b| [sample(&b[..2]), sample(&b[2..])])
         .collect();
-    tone(&samples, 600.0)
+    Heard::new(&samples, 0, 600.0)
 }
 
 /// The original client speaks a 440 Hz tone with push-to-talk; what Swimble plays.
-async fn heard_by_swimble(client: &MumbleClient) -> (f32, f32) {
+async fn heard_by_swimble(client: &MumbleClient) -> Heard {
     let mut speech = original::start(
         "(sox -q -n -r 48000 -c 1 -b 16 -e signed -t raw - synth 1.6 sine 440 vol 0.4 | pacat -d mic --raw --format=s16le --rate=48000 --channels=1) & \
          sleep 0.3; mumble rpc starttalking; sleep 1; mumble rpc stoptalking; wait",
@@ -1602,16 +1723,10 @@ async fn heard_by_swimble(client: &MumbleClient) -> (f32, f32) {
     for _ in 0..150 {
         clock.tick().await;
         let out = client.pull_speaker_pcm(960);
-        heard.extend(out.as_chunks::<2>().0.iter().map(|pair| pair[0]));
+        heard.extend_from_slice(out.as_chunks::<2>().0);
     }
     let _ = speech.wait();
-    let samples: Vec<f32> = heard
-        .into_iter()
-        .skip_while(|s| s.abs() < 0.01)
-        .skip(4800)
-        .take(24000)
-        .collect();
-    tone(&samples, 440.0)
+    Heard::new(&heard, 4800, 440.0)
 }
 
 /// Both directions against the original client, not only another Swimble, so a
@@ -1619,9 +1734,6 @@ async fn heard_by_swimble(client: &MumbleClient) -> (f32, f32) {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "run scripts/test_original_mumble.sh"]
 async fn original_mumble_client_interoperates() {
-    let clear = |(share, level): (f32, f32)| share > 0.8 && level > 0.02;
-    let silent = |(_, level): (f32, f32)| level < 0.005;
-
     // Murmur never forwards SuperUser's voice, so somebody else speaks.
     let password = Some("swimble-local-acl-fixture");
     let (admin, _) = login("127.0.0.1", 64739, "SuperUser", password).await;
@@ -1635,12 +1747,12 @@ async fn original_mumble_client_interoperates() {
 
     // Voice in the same channel, and that speech is seen to end.
     let heard = heard_by_swimble(&client).await;
-    assert!(clear(heard), "Swimble hears the original client: {heard:?}");
+    heard.assert_clear("Swimble hears the original client");
     let states = inner.lock().unwrap().talking.clone();
     assert!(states.contains(&(them, TalkingState::Talking)));
     assert_eq!(states.last(), Some(&(them, TalkingState::Passive)));
     let heard = heard_by_original(&client, None).await;
-    assert!(clear(heard), "the original client hears Swimble: {heard:?}");
+    heard.assert_clear("the original client hears Swimble");
 
     // Text and an image, both ways.
     client.send_chat_message(0, "<b>bold</b> from Swimble &amp; co".into());
@@ -1694,7 +1806,7 @@ async fn original_mumble_client_interoperates() {
     client.join_channel(side().unwrap());
     wait_for(|| user("Swimble").unwrap().channel_id != 0).await;
     let heard = heard_by_original(&client, None).await;
-    assert!(silent(heard), "another channel is silent: {heard:?}");
+    heard.assert_silent("another channel is silent");
     let target = |id, sessions, channel_id| mumble_core::VoiceTargetConfig {
         id,
         sessions,
@@ -1706,15 +1818,41 @@ async fn original_mumble_client_interoperates() {
     client.set_voice_target(target(1, vec![them], None));
     client.set_voice_target(target(2, vec![], Some(0)));
     let whisper = heard_by_original(&client, Some(1)).await;
-    assert!(clear(whisper), "whisper: {whisper:?}");
+    whisper.assert_clear("whisper");
     let shout = heard_by_original(&client, Some(2)).await;
-    assert!(clear(shout), "shout: {shout:?}");
+    shout.assert_clear("shout");
     let heard = heard_by_swimble(&client).await;
-    assert!(silent(heard), "not listening: {heard:?}");
+    heard.assert_silent("not listening");
     client.set_channel_listening(0, true);
     wait_for(|| user("Swimble").unwrap().listening_channels == [0]).await;
     let heard = heard_by_swimble(&client).await;
-    assert!(clear(heard), "listening: {heard:?}");
+    heard.assert_clear("listening");
+    client.set_channel_listening(0, false);
+    client.join_channel(0);
+    wait_for(|| user("Swimble").unwrap().channel_id == 0).await;
+
+    // The original stands 4 m to the right, in the same game and then in another.
+    client.configure_spatial_audio(true, true, 10);
+    for (theirs, same) in [("arena", true), ("elsewhere", false)] {
+        let _game = Game::start("arena");
+        let mut game = original::start(&format!("/game.pl {theirs} 5 9"));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let heard = heard_by_swimble(&client).await;
+        heard.assert_clear("Swimble hears the other player");
+        let right = heard.balance();
+        let heard = heard_by_original(&client, None).await;
+        heard.assert_clear("the original hears the other player");
+        let left = heard.balance();
+        println!("{theirs}: right/left at Swimble {right}, at the original {left}");
+        if same {
+            assert!(right > 1.3, "they are on Swimble's right: {right}");
+            assert!(left < 0.75, "Swimble is on their left: {left}");
+        } else {
+            assert!((0.95..1.05).contains(&right), "no position: {right}");
+            assert!((0.95..1.05).contains(&left), "no position: {left}");
+        }
+        let _ = game.wait();
+    }
     client.disconnect();
     admin.disconnect();
 }

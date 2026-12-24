@@ -17,6 +17,7 @@ data=~/.local/share/Mumble/Mumble settings=~/.config/Mumble/Mumble
 mkdir -p "$data" "$settings" ~/Documents; cd /tmp
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Original" -keyout key.pem -out cert.pem 2>/dev/null
 certificate=$(openssl pkcs12 -export -in cert.pem -inkey key.pem -passout pass: | base64 -w0)
+link=$(find /usr/lib -path '*/mumble/plugins/liblink.so')
 cat > "$settings/mumble_settings.json" <<JSON
 {
   "settings_version": 1,
@@ -24,6 +25,8 @@ cat > "$settings/mumble_settings.json" <<JSON
   "certificate": "$certificate",
   "audio": {"input_system": "PulseAudio", "output_system": "PulseAudio", "transmit_mode": "PTT", "noise_cancel_mode": "Off", "echo_cancel_mode": "Disabled"},
   "misc": {"audio_wizard_has_been_shown": true, "database_location": "$data/mumble.sqlite"},
+  "positional_audio": {"enable_positional_audio": true, "transmit_position": true},
+  "plugins": {"$(printf %s "$link" | sha1sum | cut -c1-40)": {"path": "$link", "enabled": true, "positional_data_enabled": true, "keyboard_monitoring_allowed": false}},
   "network": {"check_for_updates": false, "check_for_plugin_updates": false, "send_usage_statistics": false}
 }
 JSON
