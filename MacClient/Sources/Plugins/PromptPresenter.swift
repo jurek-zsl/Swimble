@@ -219,8 +219,8 @@ struct PluginBindSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             PluginAsksHeader(pluginName: request.pluginName,
-                             title: "Use \(request.pluginName) in this window?",
-                             message: "\(request.pluginName) is currently attached to another server window. It works with one connection at a time; switching moves it to \(store.activeBookmark?.name ?? "this server").")
+                             title: String(localized: "Use \(request.pluginName) in this window?"),
+                             message: String(localized: "\(request.pluginName) is currently attached to another server window. It works with one connection at a time; switching moves it to \(store.activeBookmark?.name ?? "this server")."))
             HStack(spacing: 10) {
                 Spacer()
                 Button("Not Now", role: .cancel) {
@@ -254,7 +254,7 @@ struct PluginPermissionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             PluginAsksHeader(pluginName: request.pluginName,
-                             title: "Allow additional access?",
+                             title: String(localized: "Allow additional access?"),
                              message: request.reason.isEmpty ? nil : request.reason)
 
             VStack(alignment: .leading, spacing: 6) {

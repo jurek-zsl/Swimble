@@ -150,7 +150,7 @@ private struct PluginRowCard: View {
                         Text(info.name).font(.headline)
                         if let version = info.version { Text(version).font(.caption).foregroundStyle(.secondary) }
                         badge(PluginKindText.title(info.kind))
-                        if info.foundInMumble { badge("Mumble folder") }
+                        if info.foundInMumble { badge(String(localized: "Mumble folder")) }
                         if updates.hasUpdate(info.key) { updateBadge }
                     }
                     if let description = info.description, !description.isEmpty {
@@ -269,8 +269,8 @@ private struct PluginRowCard: View {
     }
 
     private var signingText: String {
-        if let signing = info.signing { return "Signed by \(signing)" }
-        return info.loaded || info.sha256 != nil ? "Not signed or signature not verified" : "Not loaded"
+        if let signing = info.signing { return String(localized: "Signed by \(signing)") }
+        return info.loaded || info.sha256 != nil ? String(localized: "Not signed or signature not verified") : String(localized: "Not loaded")
     }
 
     private var updateBadge: some View {
@@ -292,13 +292,13 @@ private struct PluginRowCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            row("Path", info.path, mono: true)
-            if let sha = info.sha256 { row("SHA-256", sha, mono: true) }
-            row("Trust", info.trusted ? "Trusted for this SHA-256" : info.trustOutdated ? "Library changed since it was trusted" : "Not trusted")
-            if let api = info.apiVersion { row("Mumble API", api) }
-            if let author = info.author, !author.isEmpty { row("Author", author) }
-            if let conn = info.boundConnection { row("Bound to", "connection \(conn)") }
-            if let update = info.updateUrl { row("Updates", update, mono: true) }
+            row(String(localized: "Path"), info.path, mono: true)
+            if let sha = info.sha256 { row(String(localized: "SHA-256"), sha, mono: true) }
+            row(String(localized: "Trust"), info.trusted ? String(localized: "Trusted for this SHA-256") : info.trustOutdated ? String(localized: "Library changed since it was trusted") : String(localized: "Not trusted"))
+            if let api = info.apiVersion { row(String(localized: "Mumble API"), api) }
+            if let author = info.author, !author.isEmpty { row(String(localized: "Author"), author) }
+            if let conn = info.boundConnection { row(String(localized: "Bound to"), String(localized: "connection \(conn)")) }
+            if let update = info.updateUrl { row(String(localized: "Updates"), update, mono: true) }
         }
     }
 

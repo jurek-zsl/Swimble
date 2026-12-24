@@ -254,7 +254,7 @@ final class IOSAudioEngine: VoiceAudioEngine {
                 try startGraph()
             } catch {
                 lastResumeError = error
-                lastError = "Audio is interrupted: \(error.localizedDescription)"
+                lastError = String(localized: "Audio is interrupted: \(error.localizedDescription)")
                 perform(policy.handle(.resumeFinished(succeeded: false)))
                 return
             }
@@ -345,7 +345,7 @@ final class IOSAudioEngine: VoiceAudioEngine {
             throw error
         }
         isRunning = true
-        lastError = tapInstalled ? nil : "Microphone unavailable; listening only."
+        lastError = tapInstalled ? nil : String(localized: "Microphone unavailable; listening only.")
         swimble_audio_active(endpoint.handle, true)
         updateMeterTimer()
     }

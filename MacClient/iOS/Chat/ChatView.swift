@@ -274,7 +274,7 @@ private struct RemoteChatImage: View {
             } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Image from \(url.host() ?? "the web")")
+                        Text("Image from \(url.host() ?? String(localized: "the web"))")
                             .font(.subheadline.weight(.medium))
                         Text("Tap to load")
                             .font(.caption)
@@ -288,7 +288,7 @@ private struct RemoteChatImage: View {
                 .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Loads the image from \(url.host() ?? "its server"), which lets that server see your address.")
+            .accessibilityHint("Loads the image from \(url.host() ?? String(localized: "its server")), which lets that server see your address.")
         }
     }
 

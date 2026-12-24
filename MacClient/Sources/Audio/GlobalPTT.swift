@@ -113,36 +113,36 @@ extension PTTKeybind {
         case 44: return "/"
 
         // Whitespace & Controls
-        case 49: return "Space"
-        case 36: return "Return"
-        case 48: return "Tab"
-        case 51: return "Delete"
-        case 117: return "Forward Delete"
-        case 53: return "Escape"
+        case 49: return String(localized: "Space")
+        case 36: return String(localized: "Return")
+        case 48: return String(localized: "Tab")
+        case 51: return String(localized: "Delete")
+        case 117: return String(localized: "Forward Delete")
+        case 53: return String(localized: "Escape")
 
         // Arrow keys
-        case 123: return "Left Arrow"
-        case 124: return "Right Arrow"
-        case 125: return "Down Arrow"
-        case 126: return "Up Arrow"
+        case 123: return String(localized: "Left Arrow")
+        case 124: return String(localized: "Right Arrow")
+        case 125: return String(localized: "Down Arrow")
+        case 126: return String(localized: "Up Arrow")
 
         // Navigation
-        case 115: return "Home"
-        case 119: return "End"
-        case 116: return "Page Up"
-        case 121: return "Page Down"
+        case 115: return String(localized: "Home")
+        case 119: return String(localized: "End")
+        case 116: return String(localized: "Page Up")
+        case 121: return String(localized: "Page Down")
 
         // Modifier keys
-        case 58: return "Left Option"
-        case 61: return "Right Option"
-        case 56: return "Left Shift"
-        case 60: return "Right Shift"
-        case 59: return "Left Control"
-        case 62: return "Right Control"
-        case 55: return "Left Command"
-        case 54: return "Right Command"
-        case 57: return "Caps Lock"
-        case 63: return "Fn"
+        case 58: return String(localized: "Left Option")
+        case 61: return String(localized: "Right Option")
+        case 56: return String(localized: "Left Shift")
+        case 60: return String(localized: "Right Shift")
+        case 59: return String(localized: "Left Control")
+        case 62: return String(localized: "Right Control")
+        case 55: return String(localized: "Left Command")
+        case 54: return String(localized: "Right Command")
+        case 57: return String(localized: "Caps Lock")
+        case 63: return String(localized: "Fn")
 
         // Function keys
         case 122: return "F1"
@@ -171,7 +171,7 @@ extension PTTKeybind {
         case 67: return "Keypad *"
         case 69: return "Keypad +"
         case 75: return "Keypad /"
-        case 76: return "Keypad Enter"
+        case 76: return String(localized: "Keypad Enter")
         case 78: return "Keypad -"
         case 81: return "Keypad ="
         case 82: return "Keypad 0"
@@ -363,14 +363,14 @@ public final class GlobalPTT: @unchecked Sendable {
         }
     }
 
-    /// Returns human-readable feedback while recording (e.g. "Ctrl + Shift + ..." or "Press shortcut...")
+    /// Returns human-readable feedback while recording (e.g. "Ctrl + Shift + ..." or "Press a key…")
     public func recordingPreviewString(for action: KeybindAction) -> String {
         guard activeRecordingAction == action else { return "" }
         if recordedModifiers != 0 {
             let mods = PTTKeybind.formatModifiersOnly(recordedModifiers)
-            return "\(mods) + ..."
+            return "\(mods) + …"
         }
-        return "Press shortcut..."
+        return String(localized: "Press a key…")
     }
 
     // MARK: - Accessibility Permissions

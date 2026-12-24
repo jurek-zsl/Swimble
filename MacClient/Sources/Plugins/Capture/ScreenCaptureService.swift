@@ -106,7 +106,7 @@ final class ScreenCaptureService: NSObject, PluginCaptureService, SCStreamOutput
         lock.unlock()
 
         let kind = request.kind
-        let label = kind == .window ? "Window" : "Screen"
+        let label = kind == .window ? String(localized: "Window") : String(localized: "Screen")
         let streamBox = UncheckedSendableBox(stream)
         stream.startCapture { @Sendable [self] error in
             if let error {

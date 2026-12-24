@@ -85,7 +85,7 @@ final class SystemAudioTapService: NSObject, PluginCaptureService, SCStreamOutpu
                 self.lifecycle.ended(CaptureErrors.status(for: error))
                 return
             }
-            self.lifecycle.started(.makeStarted(kind: .systemAudio, label: "System Audio", width: 0, height: 0, rate: 48_000))
+            self.lifecycle.started(.makeStarted(kind: .systemAudio, label: String(localized: "System Audio"), width: 0, height: 0, rate: 48_000))
             // A stop that raced the start.
             self.lock.lock()
             let stop = self.stopRequested

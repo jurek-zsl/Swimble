@@ -777,7 +777,7 @@ public final class MacAudioEngine: @unchecked Sendable {
             let outputID = engine.outputNode.auAudioUnit.deviceID
             do {
                 guard let inputID = resolvedCaptureDevice(outputID: outputID) else {
-                    throw AudioEngineError.invalidInputFormat("no usable microphone")
+                    throw AudioEngineError.invalidInputFormat(String(localized: "no usable microphone"))
                 }
                 try captureUnit.start(inputDevice: inputID, outputDevice: outputID, duckOthers: isAudioDuckingEnabled)
             } catch {

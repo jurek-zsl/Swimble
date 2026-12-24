@@ -84,6 +84,8 @@ jobs:
         run: |
           git diff --exit-code -- MacClient/Generated MacClient/Swimble.xcodeproj/project.pbxproj \
             || { echo "::error::Run scripts/build_bridge.sh and commit the result"; exit 1; }
+      - name: Every string is in the catalog
+        run: ./scripts/update_strings.sh --check
       - name: Lints
         run: cargo clippy --manifest-path rust-core/Cargo.toml --locked --all-targets -- -D warnings
       # The plugin host, loader and media bridge have macOS-only code and tests.

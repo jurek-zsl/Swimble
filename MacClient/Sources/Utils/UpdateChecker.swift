@@ -27,11 +27,11 @@ final class UpdateChecker {
             let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
             let latest = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
             if current.compare(latest, options: .numeric) == .orderedAscending {
-                availableURL = release.html_url; status = "Swimble \(latest) is available."
-                let alert = NSAlert(); alert.messageText = status; alert.informativeText = "Open the release page to download the update."
-                alert.addButton(withTitle: "View Release"); alert.addButton(withTitle: "Later")
+                availableURL = release.html_url; status = String(localized: "Swimble \(latest) is available.")
+                let alert = NSAlert(); alert.messageText = status; alert.informativeText = String(localized: "Open the release page to download the update.")
+                alert.addButton(withTitle: String(localized: "View Release")); alert.addButton(withTitle: String(localized: "Later"))
                 if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.html_url) }
-            } else { availableURL = nil; status = "Swimble is up to date (\(current))." }
-        } catch { status = "Could not check for updates: \(error.localizedDescription)" }
+            } else { availableURL = nil; status = String(localized: "Swimble is up to date (\(current)).") }
+        } catch { status = String(localized: "Could not check for updates: \(error.localizedDescription)") }
     }
 }

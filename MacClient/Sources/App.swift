@@ -131,7 +131,7 @@ struct SwimbleApp: App {
                                     PluginCenter.shared.lastError = nil
                                     PluginCenter.shared.bindToWindow(info.key, store: activeStore)
                                     if let message = PluginCenter.shared.lastError {
-                                        PluginInstallFlow.presentError(title: "Could not use \(info.name) in this window", message: message)
+                                        PluginInstallFlow.presentError(title: String(localized: "Could not use \(info.name) in this window"), message: message)
                                     }
                                 }
                             ))
@@ -144,7 +144,7 @@ struct SwimbleApp: App {
                 if !pages.isEmpty {
                     Divider()
                     ForEach(pages, id: \.key) { info in
-                        OpenSettingsButton(title: "\(info.name) Settings…", store: activeStore, tab: .pluginPage(info.key))
+                        OpenSettingsButton(title: String(localized: "\(info.name) Settings…"), store: activeStore, tab: .pluginPage(info.key))
                     }
                 }
 

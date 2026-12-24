@@ -1,0 +1,5315 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@" : {
+
+    },
+    "%@ %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
+    "%@ %u/%u" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$u/%3$u"
+          }
+        }
+      }
+    },
+    "%@ (Copy)" : {
+
+    },
+    "%@ (you)" : {
+
+    },
+    "%@ Settings…" : {
+
+    },
+    "%@ and Its Subchannels" : {
+
+    },
+    "%@ and its subchannels" : {
+
+    },
+    "%@ asks" : {
+
+    },
+    "%@ banned %@ from the server" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ banned %2$@ from the server"
+          }
+        }
+      }
+    },
+    "%@ banned you from the server" : {
+
+    },
+    "%@ connected and entered your channel." : {
+
+    },
+    "%@ connected." : {
+
+    },
+    "%@ deafened %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ deafened %2$@."
+          }
+        }
+      }
+    },
+    "%@ deafened you." : {
+
+    },
+    "%@ disconnected." : {
+
+    },
+    "%@ doesn't have the %@ permission in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ doesn't have the %2$@ permission in %3$@."
+          }
+        }
+      }
+    },
+    "%@ doesn't have the %@ permission." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ doesn't have the %2$@ permission."
+          }
+        }
+      }
+    },
+    "%@ entered your channel." : {
+
+    },
+    "%@ has no certificate, which this needs." : {
+
+    },
+    "%@ has no content for this window." : {
+
+    },
+    "%@ is currently attached to another server window. It works with one connection at a time; switching moves it to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is currently attached to another server window. It works with one connection at a time; switching moves it to %2$@."
+          }
+        }
+      }
+    },
+    "%@ is full." : {
+
+    },
+    "%@ is no longer a priority speaker." : {
+
+    },
+    "%@ is not running. Enable it in the Plugins tab to change its settings." : {
+
+    },
+    "%@ is now a priority speaker." : {
+
+    },
+    "%@ is now called %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is now called %2$@."
+          }
+        }
+      }
+    },
+    "%@ is now deafened." : {
+
+    },
+    "%@ is now muted." : {
+
+    },
+    "%@ is now registered." : {
+
+    },
+    "%@ is now undeafened." : {
+
+    },
+    "%@ is now unmuted." : {
+
+    },
+    "%@ is sharing" : {
+
+    },
+    "%@ is sharing: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is sharing: %2$@"
+          }
+        }
+      }
+    },
+    "%@ is talking" : {
+
+    },
+    "%@ is used for more than one action." : {
+
+    },
+    "%@ kbit/s" : {
+
+    },
+    "%@ kicked %@ from the server" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kicked %2$@ from the server"
+          }
+        }
+      }
+    },
+    "%@ kicked you from the server" : {
+
+    },
+    "%@ left the server." : {
+
+    },
+    "%@ left your channel and disconnected." : {
+
+    },
+    "%@ moved %@ to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ moved %2$@ to %3$@."
+          }
+        }
+      }
+    },
+    "%@ moved %@ to your channel." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ moved %2$@ to your channel."
+          }
+        }
+      }
+    },
+    "%@ moved to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ moved to %2$@."
+          }
+        }
+      }
+    },
+    "%@ moved you to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ moved you to %2$@."
+          }
+        }
+      }
+    },
+    "%@ muted %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ muted %2$@."
+          }
+        }
+      }
+    },
+    "%@ muted and deafened %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ muted and deafened %2$@."
+          }
+        }
+      }
+    },
+    "%@ muted and deafened you." : {
+
+    },
+    "%@ muted you." : {
+
+    },
+    "%@ replaces your current certificate.\nSHA-1: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ replaces your current certificate.\nSHA-1: %2$@"
+          }
+        }
+      }
+    },
+    "%@ says: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ says: %2$@"
+          }
+        }
+      }
+    },
+    "%@ started listening to your channel." : {
+
+    },
+    "%@ started recording." : {
+
+    },
+    "%@ stopped listening to your channel." : {
+
+    },
+    "%@ stopped recording." : {
+
+    },
+    "%@ undeafened %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ undeafened %2$@."
+          }
+        }
+      }
+    },
+    "%@ undeafened you." : {
+
+    },
+    "%@ unmuted %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ unmuted %2$@."
+          }
+        }
+      }
+    },
+    "%@ unmuted and undeafened %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ unmuted and undeafened %2$@."
+          }
+        }
+      }
+    },
+    "%@ unmuted and undeafened you." : {
+
+    },
+    "%@ unmuted you." : {
+
+    },
+    "%@ · from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · from %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@: sharing" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld Hz" : {
+
+    },
+    "%lld characters" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld character"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld characters"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld couldn't be updated." : {
+
+    },
+    "%lld dB" : {
+
+    },
+    "%lld decibels" : {
+
+    },
+    "%lld good, %@ late, %@ lost" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld good, %2$@ late, %3$@ lost"
+          }
+        }
+      }
+    },
+    "%lld kbit/s" : {
+
+    },
+    "%lld ms" : {
+
+    },
+    "%lld new messages" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new message"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new messages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld users, %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %#@users@, %3$lld ms"
+          },
+          "substitutions" : {
+            "users" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg user"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg users"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people in this channel" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person in this channel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people in this channel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people online" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person online"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people online"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld percent" : {
+
+    },
+    "%lld registered users" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld registered user"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld registered users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld servers added." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld server added."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld servers added."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld servers added. %lld entries couldn't be used." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@servers@ %#@entries@"
+          },
+          "substitutions" : {
+            "entries" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entry couldn't be used."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entries couldn't be used."
+                    }
+                  }
+                }
+              }
+            },
+            "servers" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg server added."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg servers added."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld servers from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@servers@ from %2$@"
+          },
+          "substitutions" : {
+            "servers" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg server"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg servers"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld tokens from an earlier version belong to no server yet." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld token from an earlier version belongs to no server yet."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tokens from an earlier version belong to no server yet."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld users" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld user"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld users online • %lld ms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@users@ online • %2$lld ms"
+          },
+          "substitutions" : {
+            "users" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg user"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg users"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld × %lld pixels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld × %2$lld pixels"
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+
+    },
+    "%u kbit/s configured" : {
+
+    },
+    "(%u/%u)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "(%1$u/%2$u)"
+          }
+        }
+      }
+    },
+    "(image)" : {
+
+    },
+    "(you)" : {
+
+    },
+    "0" : {
+
+    },
+    "0 Hz" : {
+
+    },
+    "1 day" : {
+
+    },
+    "1 hour" : {
+
+    },
+    "1 week" : {
+
+    },
+    "12 kHz" : {
+
+    },
+    "18 kHz" : {
+
+    },
+    "24 kHz" : {
+
+    },
+    "30 days" : {
+
+    },
+    "6 kHz" : {
+
+    },
+    "64738" : {
+
+    },
+    "99+" : {
+
+    },
+    "A ban needs a valid address with a prefix length, or a certificate hash." : {
+
+    },
+    "A certificate needs a name." : {
+
+    },
+    "A group's name, #token for an access token, or $hash for a certificate. ! turns it around, ~ evaluates it where the rule was defined." : {
+
+    },
+    "A larger buffer evens out an unsteady network, with a little more delay." : {
+
+    },
+    "A light tap when you join a channel, mute or deafen." : {
+
+    },
+    "A new certificate could not be created. %@" : {
+
+    },
+    "A new certificate is now your identity." : {
+
+    },
+    "A newer version of %@ is available." : {
+
+    },
+    "A plugin runs inside Swimble as native code. It can use your microphone, camera and screen access, read your keystrokes while Swimble is focused, access your Keychain items for Swimble and your files, and crash Swimble. Only trust plugins from authors you trust." : {
+
+    },
+    "A secure connection couldn't be made." : {
+
+    },
+    "AFK channel" : {
+
+    },
+    "ALWAYS ON" : {
+
+    },
+    "About" : {
+
+    },
+    "Accent color" : {
+
+    },
+    "Access Rules of %@" : {
+
+    },
+    "Access Rules…" : {
+
+    },
+    "Access Tokens" : {
+
+    },
+    "Access Tokens…" : {
+
+    },
+    "Access tokens belong to a server. Connect to one to see and change its tokens." : {
+
+    },
+    "Account" : {
+
+    },
+    "Accounts on %@" : {
+
+    },
+    "Acknowledgments" : {
+
+    },
+    "Action" : {
+
+    },
+    "Ad-hoc signature (no identity)" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add Action" : {
+
+    },
+    "Add Ban…" : {
+
+    },
+    "Add Image…" : {
+
+    },
+    "Add Server" : {
+
+    },
+    "Add Subchannel…" : {
+
+    },
+    "Add Whisper Preset" : {
+
+    },
+    "Add a Mumble server, open a mumble:// link, or pick one from the public list." : {
+
+    },
+    "Add a registered user by name" : {
+
+    },
+    "Add a server" : {
+
+    },
+    "Add to Favorites" : {
+
+    },
+    "Add to the speaker overlay" : {
+
+    },
+    "Address" : {
+
+    },
+    "Administration" : {
+
+    },
+    "Africa" : {
+
+    },
+    "After %lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "After %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "After %lld minutes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "After a while without activity" : {
+
+    },
+    "All plugins are up to date." : {
+
+    },
+    "All windows" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allow Microphone" : {
+
+    },
+    "Allow additional access?" : {
+
+    },
+    "Allow in Other Apps…" : {
+
+    },
+    "Allowed" : {
+
+    },
+    "Alphabetically" : {
+
+    },
+    "Also use the rules of the channel above" : {
+
+    },
+    "Always Trust" : {
+
+    },
+    "Always transmitting" : {
+
+    },
+    "Amber" : {
+
+    },
+    "Amethyst" : {
+
+    },
+    "Amplification" : {
+
+    },
+    "An update is available for %@." : {
+
+    },
+    "Any number of people" : {
+
+    },
+    "Appearance" : {
+
+    },
+    "Applies To" : {
+
+    },
+    "Apply" : {
+
+    },
+    "As in macOS" : {
+
+    },
+    "Asia" : {
+
+    },
+    "Ask before quitting while connected" : {
+
+    },
+    "Ask the server's owner for the password and enter it in the server's details." : {
+
+    },
+    "Ask you questions" : {
+
+    },
+    "Asks GitHub for the latest release." : {
+
+    },
+    "At least %lld people" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld people"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Attach an image" : {
+
+    },
+    "Attached Image" : {
+
+    },
+    "Audio" : {
+
+    },
+    "Audio Device %u" : {
+
+    },
+    "Audio Input" : {
+
+    },
+    "Audio Output" : {
+
+    },
+    "Audio Settings…" : {
+
+    },
+    "Audio Setup" : {
+
+    },
+    "Audio Statistics" : {
+
+    },
+    "Audio Statistics…" : {
+
+    },
+    "Audio Wizard…" : {
+
+    },
+    "Audio couldn't start: %@" : {
+
+    },
+    "Audio couldn't start: %@. You can try again from the audio settings." : {
+
+    },
+    "Audio is interrupted: %@" : {
+
+    },
+    "Audio is running without the microphone, so others can't hear you. Check the selected input device." : {
+
+    },
+    "Audio is using the system default microphone and speakers because the selected devices could not be opened." : {
+
+    },
+    "Audio output" : {
+
+    },
+    "Audio per packet" : {
+
+    },
+    "Audio processing" : {
+
+    },
+    "Author" : {
+
+    },
+    "Avatar of %@" : {
+
+    },
+    "Average" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back Up Your Certificate" : {
+
+    },
+    "Back Up…" : {
+
+    },
+    "Backed up" : {
+
+    },
+    "Ban" : {
+      "comment" : "Mumble permission"
+    },
+    "Ban %@?" : {
+
+    },
+    "Ban List" : {
+
+    },
+    "Ban List…" : {
+
+    },
+    "Ban their address" : {
+
+    },
+    "Ban their certificate" : {
+
+    },
+    "Bandwidth" : {
+
+    },
+    "Bandwidth limit" : {
+
+    },
+    "Ban…" : {
+
+    },
+    "Be quiet for a moment…" : {
+
+    },
+    "Become Priority Speaker" : {
+
+    },
+    "Between silence and speech" : {
+
+    },
+    "Bind the actions this plugin offers. They work like Swimble's global shortcuts." : {
+
+    },
+    "Bitrate" : {
+
+    },
+    "Bottom left" : {
+
+    },
+    "Bottom right" : {
+
+    },
+    "Bound to" : {
+
+    },
+    "Bring Back" : {
+
+    },
+    "Browse servers listed on Mumist.eu and Mumble.info." : {
+
+    },
+    "Built-in sound" : {
+
+    },
+    "By connection order" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Can you hear the test sound?" : {
+
+    },
+    "Can't Load Public Servers" : {
+
+    },
+    "Can't Load the Ban List" : {
+
+    },
+    "Can't Load the Rules" : {
+
+    },
+    "Can't Load the Users" : {
+
+    },
+    "Can't connect: your client certificate couldn't be loaded from the Keychain." : {
+
+    },
+    "Can't start recording: %@" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Capabilities" : {
+
+    },
+    "Caps Lock" : {
+
+    },
+    "Capture overruns" : {
+
+    },
+    "Capture system audio" : {
+
+    },
+    "Certificate" : {
+
+    },
+    "Certificate %@…" : {
+
+    },
+    "Certificate (SHA-1)" : {
+
+    },
+    "Certificate Password" : {
+
+    },
+    "Certificate Ready" : {
+
+    },
+    "Certificate Wizard…" : {
+
+    },
+    "Certificate fingerprint (SHA-256)" : {
+
+    },
+    "Certificate only" : {
+
+    },
+    "Change Comment and Avatar…" : {
+
+    },
+    "Change Comment…" : {
+
+    },
+    "Channel" : {
+
+    },
+    "Channel %lld" : {
+
+    },
+    "Channel description" : {
+
+    },
+    "Channels" : {
+
+    },
+    "Channels and Users" : {
+
+    },
+    "Channels are sorted by position, then by name." : {
+
+    },
+    "Channels are sorted by position, then by name. A user limit of 0 uses the server's own limit." : {
+
+    },
+    "Channels below it" : {
+
+    },
+    "Channels can't be nested any deeper on this server." : {
+
+    },
+    "Chat" : {
+
+    },
+    "Chat, %lld unread" : {
+
+    },
+    "Check Again" : {
+
+    },
+    "Check Now" : {
+
+    },
+    "Check all servers" : {
+
+    },
+    "Check for Plugin Updates" : {
+
+    },
+    "Check for Plugin Updates…" : {
+
+    },
+    "Check for plugin updates at launch" : {
+
+    },
+    "Check the address and port, and that this device is online." : {
+
+    },
+    "Check the network and try again." : {
+
+    },
+    "Check the proxy in the network settings." : {
+
+    },
+    "Checking for plugin updates…" : {
+
+    },
+    "Checking status…" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Choose Image…" : {
+
+    },
+    "Choose a Mumble plugin bundle (.mumble_plugin) or a macOS plugin library (.dylib). " : {
+
+    },
+    "Choose another username, or wait until the other connection has ended." : {
+
+    },
+    "Choose the plugins to update. Each one is downloaded and replaces the installed version. " : {
+
+    },
+    "Choose whether to ban the certificate, the address or both." : {
+
+    },
+    "Choose who gets this message" : {
+
+    },
+    "Choose…" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear Chat" : {
+
+    },
+    "Clear the chat when disconnecting" : {
+
+    },
+    "Client" : {
+
+    },
+    "Client Certificate" : {
+
+    },
+    "Clock" : {
+
+    },
+    "Close" : {
+
+    },
+    "Collapse %@" : {
+
+    },
+    "Collapsed" : {
+
+    },
+    "Color" : {
+
+    },
+    "Comment of %@" : {
+
+    },
+    "Configuration feedback" : {
+
+    },
+    "Configure" : {
+
+    },
+    "Confirm Password" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect this window to a server first." : {
+
+    },
+    "Connect to %@" : {
+
+    },
+    "Connect to a Server" : {
+
+    },
+    "Connect to a server first." : {
+
+    },
+    "Connect to a server or edit saved servers" : {
+
+    },
+    "Connect to the last server when Swimble opens" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connected to %@." : {
+
+    },
+    "Connected, %lld users" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected, %lld user"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected, %lld users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Connection and voice quality" : {
+
+    },
+    "Connection lost. Retrying automatically." : {
+
+    },
+    "Connection quality" : {
+
+    },
+    "Connects to this server" : {
+
+    },
+    "Connect…" : {
+
+    },
+    "Contents" : {
+
+    },
+    "Context (the same for everyone in one world)" : {
+
+    },
+    "Continent" : {
+
+    },
+    "Continuous" : {
+
+    },
+    "Control (TCP)" : {
+
+    },
+    "Control Server" : {
+
+    },
+    "Control channel" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Copy Address" : {
+
+    },
+    "Copy Fingerprint" : {
+
+    },
+    "Copy Image" : {
+
+    },
+    "Copy Link" : {
+
+    },
+    "Copy Link to This Channel" : {
+
+    },
+    "Copy Message" : {
+
+    },
+    "Corner" : {
+
+    },
+    "Could not check for updates: %@" : {
+
+    },
+    "Could not install %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Could not install %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Could not load the plugin: %@" : {
+
+    },
+    "Could not use %@ in this window" : {
+
+    },
+    "Couldn't connect to %@" : {
+
+    },
+    "Couldn't display image" : {
+
+    },
+    "Couldn't send a request to the server (%@: %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't send a request to the server (%1$@: %2$@)."
+          }
+        }
+      }
+    },
+    "Create" : {
+
+    },
+    "Create New Certificate" : {
+
+    },
+    "Create New…" : {
+
+    },
+    "Current Identity" : {
+
+    },
+    "Current Time" : {
+
+    },
+    "Current audio bitrate" : {
+
+    },
+    "Cyan" : {
+
+    },
+    "Dark" : {
+      "comment" : "Appearance"
+    },
+    "Day" : {
+
+    },
+    "Deafen" : {
+
+    },
+    "Deafen Audio" : {
+
+    },
+    "Deafen Myself" : {
+
+    },
+    "Deafen Yourself" : {
+
+    },
+    "Deafen myself" : {
+
+    },
+    "Deafen or undeafen" : {
+
+    },
+    "Deafen yourself (⇧⌘D)" : {
+
+    },
+    "Deafened" : {
+
+    },
+    "Deafened after %lld minutes without activity." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deafened after %lld minute without activity."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deafened after %lld minutes without activity."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deafened by Server" : {
+
+    },
+    "Deafened by the server" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete “%@”?" : {
+
+    },
+    "Delete…" : {
+
+    },
+    "Denied: %@" : {
+
+    },
+    "Deny" : {
+
+    },
+    "Description (optional)" : {
+
+    },
+    "Description of %@" : {
+
+    },
+    "Details" : {
+
+    },
+    "Deviation" : {
+
+    },
+    "Device" : {
+
+    },
+    "Different sounds" : {
+
+    },
+    "Direct, over UDP" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Disconnect from %@?" : {
+
+    },
+    "Disconnect from the server" : {
+
+    },
+    "Disconnected" : {
+
+    },
+    "Disconnected from %@" : {
+
+    },
+    "Disconnected from %@." : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Display refresh rate: %lld Hz" : {
+
+    },
+    "Distances" : {
+
+    },
+    "Do nothing" : {
+
+    },
+    "Dock in Main Window" : {
+
+    },
+    "Does the bar move when you speak?" : {
+
+    },
+    "Don't Allow" : {
+
+    },
+    "Don't Read Messages Aloud" : {
+
+    },
+    "Don't Save" : {
+
+    },
+    "Don't Trust" : {
+
+    },
+    "Don't load pictures from the internet" : {
+
+    },
+    "Done" : {
+
+    },
+    "Double-press to lock" : {
+
+    },
+    "Double-tap to start or stop talking" : {
+
+    },
+    "Down Arrow" : {
+
+    },
+    "Download and install updates without asking first." : {
+
+    },
+    "Downloading and installing the selected plugins." : {
+
+    },
+    "Downloading…" : {
+
+    },
+    "Drag the overlay to move it, and click its arrow to see everyone in your channel." : {
+
+    },
+    "Drag to move the overlay" : {
+
+    },
+    "Drag to resize" : {
+
+    },
+    "Drop an Image to Attach It" : {
+
+    },
+    "Duplicate" : {
+
+    },
+    "Echo Cancellation & Noise Reduction" : {
+
+    },
+    "Echo cancellation" : {
+
+    },
+    "Echo cancellation could not start on this device setup, so audio is running without it." : {
+
+    },
+    "Echo cancellation is on, so playback is mono on this device setup." : {
+
+    },
+    "Echo cancellation is unavailable on this device setup, so it is turned off for now." : {
+
+    },
+    "Echo-cancelled capture failed to %@ (error %d)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Echo-cancelled capture failed to %1$@ (error %2$d)."
+          }
+        }
+      }
+    },
+    "Edit" : {
+
+    },
+    "Edit %@" : {
+
+    },
+    "Edit Channel…" : {
+
+    },
+    "Edit Description…" : {
+
+    },
+    "Edit Server" : {
+
+    },
+    "Edit…" : {
+
+    },
+    "Email" : {
+
+    },
+    "Emerald" : {
+
+    },
+    "Enable…" : {
+
+    },
+    "End" : {
+
+    },
+    "Ends after" : {
+
+    },
+    "Enter" : {
+      "comment" : "Mumble permission"
+    },
+    "Enter a username." : {
+
+    },
+    "Enter the password that was chosen when this certificate was exported." : {
+
+    },
+    "Enter the server's address." : {
+
+    },
+    "Escape" : {
+
+    },
+    "Europe" : {
+
+    },
+    "Event" : {
+
+    },
+    "Events use" : {
+
+    },
+    "Everyone" : {
+
+    },
+    "Everyone on this server can read it." : {
+
+    },
+    "Everything your microphone hears is sent." : {
+
+    },
+    "Everywhere" : {
+
+    },
+    "Exchange plugin data with other users" : {
+
+    },
+    "Excluded Here" : {
+
+    },
+    "Exit Full Screen" : {
+
+    },
+    "Exit Full Screen (Esc)" : {
+
+    },
+    "Exit Picture in Picture" : {
+
+    },
+    "Expand" : {
+
+    },
+    "Expand %@" : {
+
+    },
+    "Expanded" : {
+
+    },
+    "Export" : {
+
+    },
+    "Export Certificate" : {
+
+    },
+    "Export Current Certificate First" : {
+
+    },
+    "Export Servers…" : {
+
+    },
+    "Export saves a password-protected .p12 file you can import in Swimble or Mumble on another device. Import one from your Mac to keep your registered account." : {
+
+    },
+    "Export…" : {
+
+    },
+    "Extension (Swimble)" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Favorite" : {
+
+    },
+    "Favorites" : {
+
+    },
+    "File" : {
+
+    },
+    "File error: %@" : {
+
+    },
+    "Find" : {
+
+    },
+    "Find another user by name" : {
+
+    },
+    "Finish" : {
+
+    },
+    "Fn" : {
+
+    },
+    "Folder" : {
+
+    },
+    "Follow the focused window" : {
+
+    },
+    "For All Settings…" : {
+
+    },
+    "For “%@”" : {
+
+    },
+    "Force TCP" : {
+
+    },
+    "Force TCP sends voice over the server connection instead of UDP. Use it on networks that block UDP." : {
+
+    },
+    "Forget Approved Certificate" : {
+
+    },
+    "Forward Delete" : {
+
+    },
+    "Forward error correction" : {
+
+    },
+    "Found in Mumble" : {
+
+    },
+    "Friend" : {
+
+    },
+    "From the Channel Above" : {
+
+    },
+    "From the user" : {
+
+    },
+    "Full Screen" : {
+
+    },
+    "Full volume up to (meters)" : {
+
+    },
+    "Fullest" : {
+
+    },
+    "Game Plugins" : {
+
+    },
+    "Games with Mumble Link support tell Swimble where you are. Your position goes to the server, so that players in the same game hear you from the right direction." : {
+
+    },
+    "Generate New Certificate" : {
+
+    },
+    "Generate New…" : {
+
+    },
+    "Generate a New Certificate?" : {
+
+    },
+    "Gives everyone in your channel their own place." : {
+
+    },
+    "Go to Newest" : {
+
+    },
+    "Good" : {
+
+    },
+    "Group" : {
+
+    },
+    "Groups" : {
+
+    },
+    "HTTP (CONNECT)" : {
+
+    },
+    "Has messages and events read aloud." : {
+
+    },
+    "Heading in degrees" : {
+
+    },
+    "Headphones keep others from hearing themselves through your microphone." : {
+
+    },
+    "Hear yourself" : {
+
+    },
+    "Hidden" : {
+
+    },
+    "Hidden token" : {
+
+    },
+    "Hide Info" : {
+
+    },
+    "Hide Overlay" : {
+
+    },
+    "Hide Who's Talking Overlay" : {
+
+    },
+    "Hide empty channels" : {
+
+    },
+    "Hide my macOS version from servers" : {
+
+    },
+    "Hide plugin panel" : {
+
+    },
+    "Hide token" : {
+
+    },
+    "Highlight the microphone while it transmits" : {
+
+    },
+    "Hold" : {
+      "comment" : "Push-to-talk style"
+    },
+    "Hold a preset's shortcut to talk only to its users or channel. Connect to a server to add one." : {
+
+    },
+    "Hold to Talk" : {
+
+    },
+    "Hold to talk, release to stop" : {
+
+    },
+    "Home" : {
+
+    },
+    "Hours" : {
+
+    },
+    "How often this display can redraw. This isn't your game's frame rate." : {
+
+    },
+    "Idle for" : {
+
+    },
+    "Ignore Messages" : {
+
+    },
+    "Image" : {
+
+    },
+    "Image from %@" : {
+
+    },
+    "Image too large to display" : {
+
+    },
+    "Image too large to load" : {
+
+    },
+    "Image too large to show (%lld × %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Image too large to show (%1$lld × %2$lld)"
+          }
+        }
+      }
+    },
+    "Import .p12…" : {
+
+    },
+    "Import Servers…" : {
+
+    },
+    "Imported %@. It is now your identity." : {
+
+    },
+    "Import…" : {
+
+    },
+    "Include members from the channel above" : {
+
+    },
+    "Info" : {
+
+    },
+    "Information" : {
+
+    },
+    "Input Levels" : {
+
+    },
+    "Inside" : {
+
+    },
+    "Install" : {
+
+    },
+    "Install Plugin" : {
+
+    },
+    "Install Plugin…" : {
+
+    },
+    "Install plugin updates automatically" : {
+
+    },
+    "Installed version unknown" : {
+
+    },
+    "Installed: %@" : {
+
+    },
+    "Installing…" : {
+
+    },
+    "Internal error: %@" : {
+
+    },
+    "Invalid argument: %@" : {
+
+    },
+    "Is This the Right Server?" : {
+
+    },
+    "Issued by" : {
+
+    },
+    "Issuer: %@" : {
+
+    },
+    "Its saved password is deleted too." : {
+
+    },
+    "Its saved password is removed from the Keychain." : {
+
+    },
+    "Itself (self-signed)" : {
+
+    },
+    "Jitter buffer" : {
+
+    },
+    "Join" : {
+
+    },
+    "Join & Leave Sounds" : {
+
+    },
+    "Join a channel" : {
+
+    },
+    "Join this channel" : {
+
+    },
+    "Joins the channel" : {
+
+    },
+    "Keep Bluetooth headphones in high quality" : {
+
+    },
+    "Keep the last %lld entries" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep the last %lld entry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep the last %lld entries"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keep transmitting after release" : {
+
+    },
+    "Keep transmitting after speech" : {
+
+    },
+    "Key" : {
+
+    },
+    "Keyboard events" : {
+
+    },
+    "Keychain item" : {
+
+    },
+    "Keypad Enter" : {
+
+    },
+    "Kick" : {
+      "comment" : "Mumble permission"
+    },
+    "Kick %@?" : {
+
+    },
+    "Kick…" : {
+
+    },
+    "Kind" : {
+
+    },
+    "LIVE" : {
+
+    },
+    "Last %@" : {
+
+    },
+    "Last seen %@" : {
+
+    },
+    "Late" : {
+
+    },
+    "Later" : {
+
+    },
+    "Leave %@ and connect to %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Leave %1$@ and connect to %2$@?"
+          }
+        }
+      }
+    },
+    "Leave %@?" : {
+
+    },
+    "Leave and Connect" : {
+
+    },
+    "Left Arrow" : {
+
+    },
+    "Left Command" : {
+
+    },
+    "Left Control" : {
+
+    },
+    "Left Option" : {
+
+    },
+    "Left Shift" : {
+
+    },
+    "Legacy (positional)" : {
+
+    },
+    "Let the plugin read and change microphone and received audio." : {
+
+    },
+    "Let the plugin see key presses while a Swimble window is focused." : {
+
+    },
+    "Lets others hear you through single lost packets." : {
+
+    },
+    "Lets that server see your address." : {
+
+    },
+    "Library changed since it was trusted" : {
+
+    },
+    "Light" : {
+      "comment" : "Appearance"
+    },
+    "Link" : {
+
+    },
+    "Link channel" : {
+      "comment" : "Mumble permission"
+    },
+    "Linked channels too" : {
+
+    },
+    "Linked with %@" : {
+
+    },
+    "Linked with Your Channel" : {
+
+    },
+    "List favorite servers first" : {
+
+    },
+    "Listen" : {
+      "comment" : "Mumble permission"
+    },
+    "Listen to a channel, or stop" : {
+
+    },
+    "Listening Volume" : {
+
+    },
+    "Live" : {
+
+    },
+    "Load Now" : {
+
+    },
+    "Load image from %@" : {
+
+    },
+    "Loading" : {
+
+    },
+    "Loading certificate…" : {
+
+    },
+    "Loading channels…" : {
+
+    },
+    "Loading public servers…" : {
+
+    },
+    "Loading servers…" : {
+
+    },
+    "Loading the current text…" : {
+
+    },
+    "Loading the rules…" : {
+
+    },
+    "Loading your certificate…" : {
+
+    },
+    "Loading…" : {
+
+    },
+    "Loads the image from %@, which lets that server see your address." : {
+
+    },
+    "Local Volume…" : {
+
+    },
+    "Location" : {
+
+    },
+    "Locked" : {
+
+    },
+    "Locked: you can't enter this channel" : {
+
+    },
+    "Longest message" : {
+
+    },
+    "Look for a new version when Swimble opens" : {
+
+    },
+    "Lost" : {
+
+    },
+    "Lower Other Audio While Connected" : {
+
+    },
+    "Lower other apps while someone speaks" : {
+
+    },
+    "Make channel" : {
+      "comment" : "Mumble permission"
+    },
+    "Make temporary channel" : {
+      "comment" : "Mumble permission"
+    },
+    "Manage Plugins…" : {
+
+    },
+    "Manage servers" : {
+
+    },
+    "Manage…" : {
+
+    },
+    "May not speak in this channel" : {
+
+    },
+    "Measure for Me" : {
+
+    },
+    "Members" : {
+
+    },
+    "Menu Bar and Dock" : {
+
+    },
+    "Message" : {
+
+    },
+    "Message %@" : {
+
+    },
+    "Message %@ privately" : {
+
+    },
+    "Message Notifications" : {
+
+    },
+    "Message card" : {
+
+    },
+    "Message from %@" : {
+
+    },
+    "Message from the Server" : {
+
+    },
+    "Messages" : {
+
+    },
+    "Messages from your channel, private messages and what happens on the server appear here." : {
+
+    },
+    "Messages in your channel and private messages appear here." : {
+
+    },
+    "Microphone" : {
+
+    },
+    "Microphone Gain" : {
+
+    },
+    "Microphone RMS amplitude" : {
+
+    },
+    "Microphone RMS level" : {
+
+    },
+    "Microphone access is off" : {
+
+    },
+    "Microphone access is turned off for Swimble." : {
+
+    },
+    "Microphone gain" : {
+
+    },
+    "Microphone level" : {
+
+    },
+    "Microphone unavailable; listening only." : {
+
+    },
+    "Modern (Mumble API)" : {
+
+    },
+    "Month" : {
+
+    },
+    "More" : {
+
+    },
+    "More Actions" : {
+
+    },
+    "More chat actions" : {
+
+    },
+    "Most People" : {
+
+    },
+    "Most Reliable" : {
+
+    },
+    "Most today" : {
+
+    },
+    "Move" : {
+      "comment" : "Mumble permission"
+    },
+    "Move down" : {
+
+    },
+    "Move to Your Channel" : {
+
+    },
+    "Move up" : {
+
+    },
+    "Mumble API" : {
+
+    },
+    "Mumble Image" : {
+
+    },
+    "Mumble License" : {
+
+    },
+    "Mumble folder" : {
+
+    },
+    "Mute" : {
+
+    },
+    "Mute Microphone" : {
+
+    },
+    "Mute Myself" : {
+
+    },
+    "Mute Yourself" : {
+
+    },
+    "Mute and move to the AFK channel" : {
+
+    },
+    "Mute for Me" : {
+
+    },
+    "Mute microphone" : {
+
+    },
+    "Mute myself" : {
+
+    },
+    "Mute or unmute" : {
+
+    },
+    "Mute yourself (⇧⌘M)" : {
+
+    },
+    "Mute/Deafen" : {
+      "comment" : "Mumble permission"
+    },
+    "Muted" : {
+
+    },
+    "Muted after %lld minutes without activity." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muted after %lld minute without activity."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muted after %lld minutes without activity."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Muted after %lld minutes without activity. This server has no channel “%@” you can enter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muted after %#@minutes@ without activity. This server has no channel “%2$@” you can enter."
+          },
+          "substitutions" : {
+            "minutes" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Muted and moved to %@ after %lld minutes without activity." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muted and moved to %1$@ after %#@minutes@ without activity."
+          },
+          "substitutions" : {
+            "minutes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Muted by Server" : {
+
+    },
+    "Muted by the server" : {
+
+    },
+    "Muted for you" : {
+
+    },
+    "My Servers" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name, address or country" : {
+
+    },
+    "Name, country or address" : {
+
+    },
+    "Native settings, windows, menus and media. Off: the plugin runs like in Mumble. Applies the next time the plugin is enabled." : {
+
+    },
+    "Needs stereo headphones or speakers." : {
+
+    },
+    "Neither mumist.eu nor mumble.info answered. Your own servers still work." : {
+
+    },
+    "Network" : {
+
+    },
+    "Never seen" : {
+
+    },
+    "New Server Tab" : {
+
+    },
+    "New Server Window" : {
+
+    },
+    "New Subchannel of %@" : {
+
+    },
+    "New group" : {
+
+    },
+    "New name" : {
+
+    },
+    "Next" : {
+
+    },
+    "Nickname" : {
+
+    },
+    "Nickname for %@" : {
+
+    },
+    "No Bans" : {
+
+    },
+    "No Messages Yet" : {
+
+    },
+    "No Server Window" : {
+
+    },
+    "No Servers" : {
+
+    },
+    "No answer" : {
+
+    },
+    "No audio is arriving from the microphone." : {
+
+    },
+    "No audio is arriving from the microphone. Check the input device and System Settings ▸ Privacy & Security ▸ Microphone." : {
+
+    },
+    "No certificate loaded" : {
+
+    },
+    "No history for this server." : {
+
+    },
+    "No plugins installed. Use Install Plugin… or drop a .mumble_plugin file onto a server window." : {
+
+    },
+    "No positional plugins are installed." : {
+
+    },
+    "No registered user with that name was found." : {
+
+    },
+    "No running plugin can check for updates." : {
+
+    },
+    "No server window is open" : {
+
+    },
+    "No servers added" : {
+
+    },
+    "No tokens for this server. A channel with a password opens once its password is added here." : {
+
+    },
+    "Nobody Is Registered" : {
+
+    },
+    "None" : {
+
+    },
+    "None found" : {
+
+    },
+    "North America" : {
+
+    },
+    "Not Connected" : {
+
+    },
+    "Not Now" : {
+
+    },
+    "Not allowed" : {
+
+    },
+    "Not answering" : {
+
+    },
+    "Not available" : {
+
+    },
+    "Not backed up. If this Mac is lost, servers where you registered won't recognize you any more." : {
+
+    },
+    "Not checked while a proxy is used" : {
+
+    },
+    "Not connected" : {
+
+    },
+    "Not loaded" : {
+
+    },
+    "Not loaded (safe mode)." : {
+
+    },
+    "Not loaded yet" : {
+
+    },
+    "Not loaded." : {
+
+    },
+    "Not set" : {
+
+    },
+    "Not signed or signature not verified" : {
+
+    },
+    "Not signed, or the signature is not valid" : {
+
+    },
+    "Not supported" : {
+
+    },
+    "Not supported yet: %@" : {
+
+    },
+    "Not talking" : {
+
+    },
+    "Not trusted" : {
+
+    },
+    "Nothing to Show" : {
+
+    },
+    "Nothing was replaced. Unlock the Keychain and try again, or import a backup." : {
+
+    },
+    "Nothing was sent yet, neither your password nor your voice. Compare the SHA-256 fingerprint with one you got from the server's owner in another way." : {
+
+    },
+    "Notification" : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Now speak as you normally do…" : {
+
+    },
+    "OK" : {
+
+    },
+    "Oceania" : {
+
+    },
+    "Off" : {
+
+    },
+    "Offer bindable shortcuts" : {
+
+    },
+    "Offline" : {
+
+    },
+    "On" : {
+
+    },
+    "On Your Network" : {
+
+    },
+    "On this Mac" : {
+
+    },
+    "One sound file for everything" : {
+
+    },
+    "One window at a time" : {
+
+    },
+    "Online for" : {
+
+    },
+    "Online in %@" : {
+
+    },
+    "Online • %lld ms" : {
+
+    },
+    "Only When Mentioned" : {
+
+    },
+    "Only changes what you hear on this device." : {
+
+    },
+    "Only if the server needs one" : {
+
+    },
+    "Only the chosen users" : {
+
+    },
+    "Only this group" : {
+
+    },
+    "Only you see it, on every server where they use the same certificate. Leave it empty to use their own name." : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Mumble Link…" : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Open Settings Page" : {
+
+    },
+    "Open System Settings" : {
+
+    },
+    "Open Website" : {
+
+    },
+    "Open a Mumble Link" : {
+
+    },
+    "Open a server window to change the settings." : {
+
+    },
+    "Open in Browser" : {
+
+    },
+    "Open links in your browser" : {
+
+    },
+    "Open the release page to download the update." : {
+
+    },
+    "Option was held when Swimble started, so no plugin was loaded. Enabled plugins load again at the next normal launch, or enable them here now." : {
+
+    },
+    "Optional" : {
+
+    },
+    "Opus" : {
+
+    },
+    "Other Servers" : {
+
+    },
+    "Other information" : {
+
+    },
+    "Otherwise only who wrote." : {
+
+    },
+    "Output Route" : {
+
+    },
+    "Output Volume" : {
+
+    },
+    "Output volume" : {
+
+    },
+    "Overlay" : {
+
+    },
+    "Overlay…" : {
+
+    },
+    "PRIORITY" : {
+
+    },
+    "PTT: %@" : {
+
+    },
+    "Packet duration" : {
+
+    },
+    "Packets" : {
+
+    },
+    "Page Down" : {
+
+    },
+    "Page Up" : {
+
+    },
+    "Pass on to channels below" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password Required" : {
+
+    },
+    "Password for %@" : {
+
+    },
+    "Passwords are not included." : {
+
+    },
+    "Passwords for locked channels on this server" : {
+
+    },
+    "Paste Image" : {
+
+    },
+    "Path" : {
+
+    },
+    "People" : {
+
+    },
+    "People in a subchannel" : {
+
+    },
+    "People in the channel" : {
+
+    },
+    "People joining and leaving, and other activity" : {
+
+    },
+    "People online" : {
+
+    },
+    "People outside the channel" : {
+
+    },
+    "People over the last" : {
+
+    },
+    "People over time" : {
+
+    },
+    "Perform server actions (move, mute, kick…)" : {
+
+    },
+    "Permanent" : {
+
+    },
+    "Permission denied" : {
+
+    },
+    "Permission denied." : {
+
+    },
+    "Permissions" : {
+
+    },
+    "Picture in Picture" : {
+
+    },
+    "Pictures inside a message still show. A picture that is loaded tells its website your address." : {
+
+    },
+    "Ping" : {
+
+    },
+    "Ping, control" : {
+
+    },
+    "Ping, voice" : {
+
+    },
+    "Play" : {
+
+    },
+    "Play Example" : {
+
+    },
+    "Play Test Sound" : {
+
+    },
+    "Play a sound when someone whispers to me" : {
+
+    },
+    "Play a sound when transmission starts and stops" : {
+
+    },
+    "Play a sound when you mute or unmute" : {
+
+    },
+    "Play audio" : {
+
+    },
+    "Play sounds" : {
+
+    },
+    "Playback only: the microphone could not be opened." : {
+
+    },
+    "Playback underruns" : {
+
+    },
+    "Playing in Picture in Picture" : {
+
+    },
+    "Playing in full screen" : {
+
+    },
+    "Plugin" : {
+
+    },
+    "Plugin Library Changed" : {
+
+    },
+    "Plugin Settings" : {
+
+    },
+    "Plugin Settings…" : {
+
+    },
+    "Plugin Update Failed" : {
+
+    },
+    "Plugin Updates Available" : {
+
+    },
+    "Plugin not found: %@" : {
+
+    },
+    "Plugin settings" : {
+
+    },
+    "Plugin updates failed." : {
+
+    },
+    "Plugin video" : {
+
+    },
+    "Plugins" : {
+
+    },
+    "Plugins Updated" : {
+
+    },
+    "Plugins are still loading. Try again in a moment." : {
+
+    },
+    "Plugins have full privileges" : {
+
+    },
+    "Plugins in Mumble's own plugin folders. Swimble only reads them; enabling one asks you to trust it first." : {
+
+    },
+    "Plugins run inside Swimble with full privileges; permissions are a courtesy, not a sandbox." : {
+
+    },
+    "Plugins that could not be updated keep their current version." : {
+
+    },
+    "Plugins using this window: %@" : {
+
+    },
+    "Pop Out" : {
+
+    },
+    "Port" : {
+
+    },
+    "Position" : {
+
+    },
+    "Positional Audio" : {
+
+    },
+    "Positional audio" : {
+
+    },
+    "Post notifications" : {
+
+    },
+    "Prefix length" : {
+
+    },
+    "Presets" : {
+
+    },
+    "Press a key or mouse button…" : {
+
+    },
+    "Press a key…" : {
+
+    },
+    "Press the key twice within this time to keep transmitting until you press it again." : {
+
+    },
+    "Press, then press the key or mouse button to use." : {
+
+    },
+    "Preview" : {
+
+    },
+    "Previously trusted" : {
+
+    },
+    "Priority Speaker" : {
+
+    },
+    "Priority speaker" : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Private" : {
+
+    },
+    "Private Message to Several People" : {
+
+    },
+    "Private message" : {
+
+    },
+    "Private message from %@" : {
+
+    },
+    "Private message received" : {
+
+    },
+    "Private message to %@" : {
+
+    },
+    "Private, to %@" : {
+
+    },
+    "Privately" : {
+
+    },
+    "Privately To" : {
+
+    },
+    "Problems and warnings" : {
+
+    },
+    "Proxy" : {
+
+    },
+    "Public Servers" : {
+
+    },
+    "Push to talk" : {
+
+    },
+    "Push-to-Talk Style" : {
+
+    },
+    "Push-to-mute" : {
+
+    },
+    "Push-to-talk" : {
+
+    },
+    "Push-to-whisper" : {
+
+    },
+    "Quality" : {
+
+    },
+    "Quietest from (meters)" : {
+
+    },
+    "Quit" : {
+
+    },
+    "Quit Swimble" : {
+
+    },
+    "Quit Swimble?" : {
+
+    },
+    "REC %@" : {
+
+    },
+    "Reachable this week" : {
+
+    },
+    "Read chat messages" : {
+
+    },
+    "Read events aloud" : {
+
+    },
+    "Read game positions for 3D voice. Applies the next time the plugin is enabled." : {
+
+    },
+    "Read the text of messages" : {
+
+    },
+    "Reason" : {
+
+    },
+    "Reason (optional)" : {
+
+    },
+    "Recently" : {
+
+    },
+    "Reconnect Automatically" : {
+
+    },
+    "Reconnect when the connection is lost" : {
+
+    },
+    "Reconnecting in %lld seconds (attempt %lld)…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnecting in %#@seconds@ (attempt %2$lld)…"
+          },
+          "substitutions" : {
+            "seconds" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg second"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg seconds"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Reconnecting to %@…" : {
+
+    },
+    "Reconnecting…" : {
+
+    },
+    "Record Shortcut" : {
+
+    },
+    "Recording" : {
+
+    },
+    "Recording started or stopped" : {
+
+    },
+    "Recording stopped early: %@. %@ holds what was recorded until then." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recording stopped early: %1$@. %2$@ holds what was recorded until then."
+          }
+        }
+      }
+    },
+    "Recording stopped: the server no longer allows it." : {
+
+    },
+    "Recording to %@." : {
+
+    },
+    "Recording, %@" : {
+
+    },
+    "Recording. Click to stop and save." : {
+
+    },
+    "Recordings" : {
+
+    },
+    "Records everyone in this conversation, and tells them." : {
+
+    },
+    "Refresh" : {
+
+    },
+    "Refresh rate of the display" : {
+
+    },
+    "Register" : {
+
+    },
+    "Register Myself" : {
+
+    },
+    "Register on This Server" : {
+
+    },
+    "Register self" : {
+      "comment" : "Mumble permission"
+    },
+    "Register user" : {
+      "comment" : "Mumble permission"
+    },
+    "Registered" : {
+
+    },
+    "Registered User" : {
+
+    },
+    "Registered Users" : {
+
+    },
+    "Registered Users…" : {
+
+    },
+    "Registered on This Server" : {
+
+    },
+    "Registered on this server" : {
+
+    },
+    "Registered user" : {
+
+    },
+    "Registered users" : {
+
+    },
+    "Reload" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove %@?" : {
+
+    },
+    "Remove Avatar" : {
+
+    },
+    "Remove Avatar…" : {
+
+    },
+    "Remove Channel…" : {
+
+    },
+    "Remove Comment…" : {
+
+    },
+    "Remove Preset" : {
+
+    },
+    "Remove Registration" : {
+
+    },
+    "Remove action" : {
+
+    },
+    "Remove from Favorites" : {
+
+    },
+    "Remove group" : {
+
+    },
+    "Remove my comment when disconnecting" : {
+
+    },
+    "Remove rule" : {
+
+    },
+    "Remove the avatar of %@?" : {
+
+    },
+    "Remove the comment of %@?" : {
+
+    },
+    "Remove the image" : {
+
+    },
+    "Remove the registration of %@?" : {
+
+    },
+    "Remove token" : {
+
+    },
+    "Removed when the last person leaves" : {
+
+    },
+    "Removes what your speakers play from what your microphone sends." : {
+
+    },
+    "Remove…" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename %@" : {
+
+    },
+    "Rename…" : {
+
+    },
+    "Repeat the password" : {
+
+    },
+    "Replace Certificate?" : {
+
+    },
+    "Replace your certificate with a new one?" : {
+
+    },
+    "Reply Privately" : {
+
+    },
+    "Reply Privately…" : {
+
+    },
+    "Requested capabilities" : {
+
+    },
+    "Required" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Reset Overlay Position" : {
+
+    },
+    "Reset to 100 %" : {
+
+    },
+    "Reset user content" : {
+      "comment" : "Mumble permission"
+    },
+    "Resize stage" : {
+
+    },
+    "Restart Swimble to finish updating %@. The old version stays in memory until then; each updated plugin asks you to trust its new library first." : {
+
+    },
+    "Restore Defaults" : {
+
+    },
+    "Restore the defaults of all settings?" : {
+
+    },
+    "Restricted, but you may enter" : {
+
+    },
+    "Resynced" : {
+
+    },
+    "Retry Audio" : {
+
+    },
+    "Return" : {
+
+    },
+    "Revert" : {
+
+    },
+    "Review and Trust…" : {
+
+    },
+    "Rewrite chat and add slash commands" : {
+
+    },
+    "Right Arrow" : {
+
+    },
+    "Right Command" : {
+
+    },
+    "Right Control" : {
+
+    },
+    "Right Option" : {
+
+    },
+    "Right Shift" : {
+
+    },
+    "Root" : {
+
+    },
+    "Ruby" : {
+
+    },
+    "Rules" : {
+
+    },
+    "Rules are applied from top to bottom; later ones win." : {
+
+    },
+    "Running" : {
+
+    },
+    "Running plugins that offer updates are asked whether a newer version exists. Updates are downloaded over https only, must be trusted again and take effect after a restart." : {
+
+    },
+    "SHA-1 Fingerprint" : {
+
+    },
+    "SHA-256" : {
+
+    },
+    "SOCKS5" : {
+
+    },
+    "Safe Mode: plugins were not loaded" : {
+
+    },
+    "Safe mode" : {
+
+    },
+    "Sapphire" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save Changes" : {
+
+    },
+    "Save Chat Log…" : {
+
+    },
+    "Save Image…" : {
+
+    },
+    "Save in Keychain" : {
+
+    },
+    "Save it to Files or send it to your other device. Keep it private: it is your identity on Mumble servers. The copy here is deleted when you tap Done." : {
+
+    },
+    "Save the changes to “%@”?" : {
+
+    },
+    "Save to My Servers" : {
+
+    },
+    "Save to Servers" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved Servers" : {
+
+    },
+    "Saved in Keychain" : {
+
+    },
+    "Saved recording %@ (%@) in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved recording %1$@ (%2$@) in %3$@."
+          }
+        }
+      }
+    },
+    "Saved to %@." : {
+
+    },
+    "Save…" : {
+
+    },
+    "Screen" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search Messages" : {
+
+    },
+    "Search bans" : {
+
+    },
+    "Search by name or number" : {
+
+    },
+    "Search channels and users" : {
+
+    },
+    "Search messages" : {
+
+    },
+    "Security" : {
+
+    },
+    "Select All" : {
+
+    },
+    "Select a Group" : {
+
+    },
+    "Select a Rule" : {
+
+    },
+    "Self" : {
+
+    },
+    "Send" : {
+
+    },
+    "Send Message…" : {
+
+    },
+    "Send Private Message…" : {
+
+    },
+    "Send To" : {
+
+    },
+    "Send chat messages and cards" : {
+
+    },
+    "Send to" : {
+
+    },
+    "Send voice through TCP" : {
+
+    },
+    "Server" : {
+
+    },
+    "Server Certificate" : {
+
+    },
+    "Server Certificate Changed" : {
+
+    },
+    "Server Information" : {
+
+    },
+    "Server and audio actions" : {
+
+    },
+    "Server names" : {
+
+    },
+    "Server suggested a setting" : {
+
+    },
+    "Server windows" : {
+
+    },
+    "Servers" : {
+
+    },
+    "Servers and Windows" : {
+
+    },
+    "Servers on your network can't be found. Allow Swimble to use the local network in the privacy settings." : {
+
+    },
+    "Servers recognize you by this certificate instead of a password." : {
+
+    },
+    "Servers recognize you by your certificate. The password is kept in the Keychain." : {
+
+    },
+    "Servers recognize your registered account by this certificate. Use the same certificate on every device." : {
+
+    },
+    "Servers where you registered won't recognize you any more. Back up the current certificate first if you may need it again." : {
+
+    },
+    "Servers, access tokens and your certificate stay as they are. Cancel still brings the old settings back." : {
+
+    },
+    "Servers…" : {
+
+    },
+    "Set Avatar…" : {
+
+    },
+    "Set Nickname…" : {
+
+    },
+    "Set the position by hand" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings (⌘,)" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Several People…" : {
+
+    },
+    "Share %@" : {
+
+    },
+    "Share your screen or windows" : {
+
+    },
+    "Short packets have less delay, long ones need less bandwidth. The bitrate is lowered when the server allows less." : {
+
+    },
+    "Shortcut" : {
+
+    },
+    "Shortcut Settings…" : {
+
+    },
+    "Shortcuts" : {
+
+    },
+    "Shortcuts control the server window you used last." : {
+
+    },
+    "Shout" : {
+
+    },
+    "Show" : {
+
+    },
+    "Show Description" : {
+
+    },
+    "Show Diagnostics" : {
+
+    },
+    "Show Everyone" : {
+
+    },
+    "Show Only Who Talks" : {
+
+    },
+    "Show Who's Talking Overlay" : {
+
+    },
+    "Show Window" : {
+
+    },
+    "Show a volume slider when pointing at a user" : {
+
+    },
+    "Show comment" : {
+
+    },
+    "Show description" : {
+
+    },
+    "Show full size" : {
+
+    },
+    "Show how many people are in a channel" : {
+
+    },
+    "Show in Finder" : {
+
+    },
+    "Show in the menu bar icon when someone talks" : {
+
+    },
+    "Show interface in Swimble" : {
+
+    },
+    "Show or hide the overlay" : {
+
+    },
+    "Show or hide the who's talking overlay (⇧⌘O)" : {
+
+    },
+    "Show plugin panel" : {
+
+    },
+    "Show the number of unread messages in the Dock" : {
+
+    },
+    "Show token" : {
+
+    },
+    "Show video" : {
+
+    },
+    "Show who is talking above other apps" : {
+
+    },
+    "Show who is talking in the menu bar" : {
+
+    },
+    "Shown" : {
+
+    },
+    "Shown to everyone who can see the channel." : {
+
+    },
+    "Shows it at full size" : {
+
+    },
+    "Shows the plugin's path, switches, capabilities and shortcuts." : {
+
+    },
+    "Shows who is talking while you play or work." : {
+
+    },
+    "Signal Analysis" : {
+
+    },
+    "Signed by" : {
+
+    },
+    "Signed by %@" : {
+
+    },
+    "Silence" : {
+
+    },
+    "Silence below" : {
+
+    },
+    "Silent" : {
+
+    },
+    "Since %@" : {
+
+    },
+    "Skip messages longer than %lld characters" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skip messages longer than %lld character"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skip messages longer than %lld characters"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Some rules are for groups that don't exist: %@. Add them under Groups, or change the rules." : {
+
+    },
+    "Someone" : {
+
+    },
+    "Someone else changed this at the same time. Check it and try again (%@)." : {
+
+    },
+    "Someone else was kicked or banned" : {
+
+    },
+    "Someone registered this name. Use another name, or the certificate it was registered with." : {
+
+    },
+    "Sort by" : {
+
+    },
+    "Sort users" : {
+
+    },
+    "Sound" : {
+
+    },
+    "Sound Processing" : {
+
+    },
+    "Sound file" : {
+
+    },
+    "Sounds" : {
+
+    },
+    "Source: %@. Swipe right on a server to save it." : {
+
+    },
+    "South America" : {
+
+    },
+    "Space" : {
+
+    },
+    "Speak" : {
+      "comment" : "Mumble permission"
+    },
+    "Speaker RMS level" : {
+
+    },
+    "Speakers or Headphones" : {
+
+    },
+    "Speakers or headphones" : {
+
+    },
+    "Spectrum" : {
+
+    },
+    "Speech" : {
+
+    },
+    "Speech Detection" : {
+
+    },
+    "Speech above" : {
+
+    },
+    "Speech detection" : {
+
+    },
+    "Speed" : {
+
+    },
+    "Spread voices across left and right" : {
+
+    },
+    "Start Recording" : {
+
+    },
+    "Start or stop transmitting" : {
+
+    },
+    "Start sound" : {
+
+    },
+    "Start with an Empty Text" : {
+
+    },
+    "Starting Picture in Picture…" : {
+
+    },
+    "Status" : {
+
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Stop" : {
+
+    },
+    "Stop %@ capture" : {
+
+    },
+    "Stop Being Priority Speaker" : {
+
+    },
+    "Stop Connecting" : {
+
+    },
+    "Stop Recording" : {
+
+    },
+    "Stop Shouting" : {
+
+    },
+    "Stop Test Sound" : {
+
+    },
+    "Stop sharing" : {
+
+    },
+    "Stop sound" : {
+
+    },
+    "Stop talking" : {
+
+    },
+    "Stops and saves the recording" : {
+
+    },
+    "Stops being priority speaker" : {
+
+    },
+    "Store data" : {
+
+    },
+    "Store secrets in Keychain" : {
+
+    },
+    "Subchannels too" : {
+
+    },
+    "Supported" : {
+
+    },
+    "Swimble" : {
+
+    },
+    "Swimble %@ is available." : {
+
+    },
+    "Swimble Help" : {
+
+    },
+    "Swimble Servers" : {
+
+    },
+    "Swimble can't use the microphone: access is turned off in System Settings ▸ Privacy & Security ▸ Microphone. You can hear others but they can't hear you." : {
+
+    },
+    "Swimble checks every server's certificate. If one can't be verified or has changed, you are asked before anything is sent." : {
+
+    },
+    "Swimble extension features" : {
+
+    },
+    "Swimble forgets this plugin. The file in Mumble's folder is not touched." : {
+
+    },
+    "Swimble is up to date (%@)." : {
+
+    },
+    "Swimble loads Mumble plugins and its own extensions. %@" : {
+
+    },
+    "Swimble paused the connection before sending your name, password or voice. Check this fingerprint with the server's administrator, then trust it to continue." : {
+
+    },
+    "Swimble uses the Opus codec, the standard in current Mumble clients. Only people whose clients send the old CELT codec can't be heard, and can't hear you; everyone using Opus is unaffected." : {
+
+    },
+    "Swimble will ask again about this server's certificate on the next connection." : {
+
+    },
+    "Switch to whichever server window you use. Off: stay in the window you chose." : {
+
+    },
+    "System" : {
+      "comment" : "Appearance"
+    },
+    "System Audio" : {
+
+    },
+    "System default" : {
+
+    },
+    "TRANSMITTING" : {
+
+    },
+    "Tab" : {
+
+    },
+    "Talk" : {
+
+    },
+    "Talking" : {
+
+    },
+    "Talking: %@" : {
+
+    },
+    "Tap to Talk" : {
+
+    },
+    "Tap to load" : {
+
+    },
+    "Temporary" : {
+
+    },
+    "Temporary: removed when the last person leaves" : {
+
+    },
+    "Test" : {
+
+    },
+    "Text message" : {
+      "comment" : "Mumble permission"
+    },
+    "Text message received" : {
+
+    },
+    "Text or HTML" : {
+
+    },
+    "Text-to-Speech…" : {
+
+    },
+    "That link isn't a valid Mumble address." : {
+
+    },
+    "That user belongs to another server, so nobody was moved." : {
+
+    },
+    "The Keychain didn't accept the server password. Unlock it and try again; nothing was changed." : {
+
+    },
+    "The Notices Are Missing" : {
+
+    },
+    "The SuperUser account can't be changed this way." : {
+
+    },
+    "The approval couldn't be removed from the Keychain." : {
+
+    },
+    "The audio output device is not playing anything. Try another output device." : {
+
+    },
+    "The certificate could not be exported." : {
+
+    },
+    "The certificate file could not be written." : {
+
+    },
+    "The certificate file is damaged or incomplete: it needs both a certificate and its private key." : {
+
+    },
+    "The channel and everything below it are removed for everyone. People in it are moved to the channel above. This can't be undone." : {
+
+    },
+    "The channel is full." : {
+
+    },
+    "The connection was closed." : {
+
+    },
+    "The connection was lost." : {
+
+    },
+    "The current connection still uses your previous certificate. Reconnect to use this one." : {
+
+    },
+    "The current text couldn't be loaded. If you save now, it is replaced." : {
+
+    },
+    "The disk was too slow: %@ seconds are silent." : {
+
+    },
+    "The download is empty." : {
+
+    },
+    "The download is larger than 512 MB." : {
+
+    },
+    "The download was redirected away from https://." : {
+
+    },
+    "The file contains a certificate but not its private key." : {
+
+    },
+    "The file contains more than one certificate with a private key. Export only the one you want to use." : {
+
+    },
+    "The file contains no certificate." : {
+
+    },
+    "The file contains your private key. Without a password, anyone who gets it can use your identity." : {
+
+    },
+    "The file couldn't be read. Copy it to this device first, then try again." : {
+
+    },
+    "The image couldn't be loaded" : {
+
+    },
+    "The key only works in other apps with the Accessibility permission." : {
+
+    },
+    "The level meter is live while you are connected to a server." : {
+
+    },
+    "The library of this plugin changed since you last trusted it. Review it before it runs again." : {
+
+    },
+    "The link contains a password." : {
+
+    },
+    "The link leads to “%@”, but several channels are called “%@”. You weren't moved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The link leads to “%1$@”, but several channels are called “%2$@”. You weren't moved."
+          }
+        }
+      }
+    },
+    "The link leads to “%@”, but there is no channel “%@” there. You weren't moved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The link leads to “%1$@”, but there is no channel “%2$@” there. You weren't moved."
+          }
+        }
+      }
+    },
+    "The list on the server changed while you were editing. Revert to see it." : {
+
+    },
+    "The microphone picked up nothing. Check that the right one is chosen." : {
+
+    },
+    "The microphone reported an unusable audio format (%@)." : {
+
+    },
+    "The output device is not playing audio." : {
+
+    },
+    "The output device reported an unusable audio format (%@)." : {
+
+    },
+    "The password is incorrect, or the certificate file is damaged." : {
+
+    },
+    "The password is incorrect, or the certificate file uses an unknown encryption." : {
+
+    },
+    "The password is kept in the Keychain. Your certificate identifies you on servers that register users." : {
+
+    },
+    "The passwords don't match." : {
+
+    },
+    "The plugin host is not running." : {
+
+    },
+    "The plugin is shut down and its installed files are deleted. It stays in memory until Swimble quits." : {
+
+    },
+    "The plugin library must be trusted first." : {
+
+    },
+    "The port must be a number from 1 to 65535." : {
+
+    },
+    "The private key in the file doesn't belong to its certificate." : {
+
+    },
+    "The proxy password couldn't be saved to the Keychain." : {
+
+    },
+    "The proxy refused or failed the connection." : {
+
+    },
+    "The request couldn't be sent (%@)." : {
+
+    },
+    "The request couldn't be sent." : {
+
+    },
+    "The secret could not be saved to Keychain." : {
+
+    },
+    "The server" : {
+
+    },
+    "The server answered with HTTP %lld." : {
+
+    },
+    "The server can't be reached." : {
+
+    },
+    "The server did not answer over HTTP." : {
+
+    },
+    "The server didn't answer (%@)." : {
+
+    },
+    "The server didn't answer in time." : {
+
+    },
+    "The server didn't answer. You may not be allowed to see this." : {
+
+    },
+    "The server doesn't accept the name “%@”." : {
+
+    },
+    "The server doesn't accept this channel name." : {
+
+    },
+    "The server doesn't accept this name." : {
+
+    },
+    "The server has reached its channel limit." : {
+
+    },
+    "The server may not be a Mumble server, or something on the network interferes." : {
+
+    },
+    "The server password is wrong or missing." : {
+
+    },
+    "The server refused the connection." : {
+
+    },
+    "The server refused this message." : {
+
+    },
+    "The server refused this." : {
+
+    },
+    "The server refused: %@" : {
+
+    },
+    "The server suggests Mumble %@ or newer. Some server features may not work." : {
+
+    },
+    "The server suggests not using push-to-talk (Settings › Audio Input)." : {
+
+    },
+    "The server suggests turning positional audio off (Settings › Audio Output)." : {
+
+    },
+    "The server suggests turning positional audio on (Settings › Audio Output)." : {
+
+    },
+    "The server suggests using push-to-talk (Settings › Audio Input)." : {
+
+    },
+    "The server's certificate couldn't be saved to the Keychain, so the connection stays blocked." : {
+
+    },
+    "The server's reason is shown below." : {
+
+    },
+    "The stored client identity (%@) is damaged or incomplete. It was left untouched; restore it from a backup or import/generate a new identity in Certificate settings." : {
+
+    },
+    "The text is too long for this server." : {
+
+    },
+    "The update address is not an https:// URL." : {
+
+    },
+    "Their name becomes free, and they lose every right that was given to their account. This can't be undone." : {
+
+    },
+    "Theme" : {
+
+    },
+    "There is no image on the clipboard." : {
+
+    },
+    "They are disconnected and can't come back until the ban is removed." : {
+
+    },
+    "They can connect again right away." : {
+
+    },
+    "This Server's Certificate Changed" : {
+
+    },
+    "This can't be undone." : {
+
+    },
+    "This certificate has expired." : {
+
+    },
+    "This certificate is already your identity. Nothing changed." : {
+
+    },
+    "This certificate isn't valid yet." : {
+
+    },
+    "This certificate replaces your current identity. Servers that know your current certificate will no longer recognize you. Export it first if you might need it again." : {
+
+    },
+    "This channel" : {
+
+    },
+    "This channel has reached its listener limit." : {
+
+    },
+    "This channel is locked" : {
+
+    },
+    "This channel no longer exists." : {
+
+    },
+    "This copy of Swimble was built without them." : {
+
+    },
+    "This couldn't be loaded." : {
+
+    },
+    "This directory doesn't say how many people are online." : {
+
+    },
+    "This file is not a PKCS#12 (.p12) certificate." : {
+
+    },
+    "This file is not a Swimble server list." : {
+
+    },
+    "This image can't be made small enough for the server." : {
+
+    },
+    "This image can't be shown" : {
+
+    },
+    "This image can't be used as an avatar." : {
+
+    },
+    "This image is too large for the server (%lld of %lld characters after encoding)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This image is too large for the server (%1$lld of %2$lld characters after encoding)."
+          }
+        }
+      }
+    },
+    "This is how Swimble sounds." : {
+
+    },
+    "This is not a mumble:// link." : {
+
+    },
+    "This isn't a valid server address." : {
+
+    },
+    "This isn't possible in a temporary channel." : {
+
+    },
+    "This kind of private key isn't supported (%@)." : {
+
+    },
+    "This message is too long for the server (%lld of %lld characters)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This message is too long for the server (%1$lld of %2$lld characters)."
+          }
+        }
+      }
+    },
+    "This plugin is no longer installed." : {
+
+    },
+    "This plugin requests no Swimble capabilities." : {
+
+    },
+    "This replaces your identity. Servers where you registered will no longer recognize you. Export your current certificate first if you might need it again." : {
+
+    },
+    "This server doesn't allow images" : {
+
+    },
+    "This server doesn't allow images or formatting in messages." : {
+
+    },
+    "This server doesn't allow recording." : {
+
+    },
+    "This server is in your list." : {
+
+    },
+    "This server is too old for that." : {
+
+    },
+    "This server list was made by a newer version of Swimble." : {
+
+    },
+    "This server needs a valid address for every ban." : {
+
+    },
+    "This server requires an old voice codec (CELT). Swimble only supports Opus, so it disconnected." : {
+
+    },
+    "This server was deleted in another window." : {
+
+    },
+    "This sound file can't be played." : {
+
+    },
+    "This username is already in use on the server." : {
+
+    },
+    "This username needs its password or certificate." : {
+
+    },
+    "This window is connected to another server." : {
+
+    },
+    "Through TCP (slower)" : {
+
+    },
+    "Through the server" : {
+
+    },
+    "Time" : {
+
+    },
+    "To This Channel" : {
+
+    },
+    "To This and Its Subchannels" : {
+
+    },
+    "To This and Linked Channels" : {
+
+    },
+    "To the user" : {
+
+    },
+    "Toggle" : {
+      "comment" : "Push-to-talk style"
+    },
+    "Token or channel password" : {
+
+    },
+    "Top left" : {
+
+    },
+    "Top right" : {
+
+    },
+    "Touch and hold for volume, mute and message" : {
+
+    },
+    "Touch and hold to talk" : {
+
+    },
+    "Trackpad feedback" : {
+
+    },
+    "Transmission" : {
+
+    },
+    "Transmit" : {
+
+    },
+    "Transmit Mode" : {
+
+    },
+    "Transmit audio to the server" : {
+
+    },
+    "Transmitting" : {
+
+    },
+    "Traverse" : {
+      "comment" : "Mumble permission"
+    },
+    "Trust" : {
+
+    },
+    "Trust Once" : {
+
+    },
+    "Trust and Enable" : {
+
+    },
+    "Trust “%@”?" : {
+
+    },
+    "Trusted for this SHA-256" : {
+
+    },
+    "Trusted until now (SHA-256)" : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Unchanged" : {
+
+    },
+    "Undeafen" : {
+
+    },
+    "Undeafen Myself" : {
+
+    },
+    "Undeafen Yourself" : {
+
+    },
+    "Undeafen yourself (⇧⌘D)" : {
+
+    },
+    "Undo everything changed since the last save." : {
+
+    },
+    "Undo it when you come back" : {
+
+    },
+    "Unfavorite" : {
+
+    },
+    "Unknown permission" : {
+
+    },
+    "Unknown signer" : {
+
+    },
+    "Unlock the Keychain and try again, or restore the certificate from a backup." : {
+
+    },
+    "Unmute" : {
+
+    },
+    "Unmute Myself" : {
+
+    },
+    "Unmute Yourself" : {
+
+    },
+    "Unmute for Me" : {
+
+    },
+    "Unmute microphone" : {
+
+    },
+    "Unmute yourself (⇧⌘M)" : {
+
+    },
+    "Up Arrow" : {
+
+    },
+    "Update" : {
+
+    },
+    "Update available" : {
+
+    },
+    "Updated" : {
+
+    },
+    "Updated %@. Restart Swimble to finish." : {
+
+    },
+    "Updates" : {
+
+    },
+    "Updates are available for %lld plugins." : {
+
+    },
+    "Updating Plugins…" : {
+
+    },
+    "Use %@ in This Window" : {
+
+    },
+    "Use %@ in this window?" : {
+
+    },
+    "Use Built-in" : {
+
+    },
+    "Use Default" : {
+
+    },
+    "Use Here" : {
+
+    },
+    "Use Speaker by Default" : {
+
+    },
+    "Use This Certificate" : {
+
+    },
+    "Use every server window at once" : {
+
+    },
+    "Use for %@" : {
+
+    },
+    "Use in This Window" : {
+
+    },
+    "Use positions from games" : {
+
+    },
+    "Use shortcuts while other apps are in front" : {
+
+    },
+    "Use the imported certificate?" : {
+
+    },
+    "Use the side buttons of the mouse" : {
+
+    },
+    "Use this position" : {
+
+    },
+    "Use your camera" : {
+
+    },
+    "Used from the next connection on. Voice then goes through TCP, and servers aren't pinged directly." : {
+
+    },
+    "User" : {
+
+    },
+    "User Information" : {
+
+    },
+    "User Interface" : {
+
+    },
+    "User connected to the server" : {
+
+    },
+    "User disconnected from the server" : {
+
+    },
+    "User joined your channel" : {
+
+    },
+    "User left your channel" : {
+
+    },
+    "User limit" : {
+
+    },
+    "User moved between other channels" : {
+
+    },
+    "User muted, deafened or changed" : {
+
+    },
+    "Username" : {
+
+    },
+    "Users" : {
+
+    },
+    "Uses macOS voice processing, which then also runs for your microphone." : {
+
+    },
+    "Uses the Mac's own microphone while Bluetooth headphones play, because using theirs turns stereo sound into telephone quality." : {
+
+    },
+    "Uses the Mac's own microphone while Bluetooth headphones play." : {
+
+    },
+    "Using all windows at once needs the “%@” capability." : {
+
+    },
+    "Using the system default devices: the selected devices could not be opened." : {
+
+    },
+    "Using this window" : {
+
+    },
+    "VOICE" : {
+
+    },
+    "Valid from" : {
+
+    },
+    "Valid until" : {
+
+    },
+    "Verified by a certificate authority" : {
+
+    },
+    "Verify Server Identity" : {
+
+    },
+    "Version" : {
+
+    },
+    "Video" : {
+
+    },
+    "Video ended" : {
+
+    },
+    "View" : {
+
+    },
+    "View Avatar" : {
+
+    },
+    "View Comment" : {
+
+    },
+    "View Release" : {
+
+    },
+    "Voice" : {
+
+    },
+    "Voice (UDP)" : {
+
+    },
+    "Voice Activated" : {
+
+    },
+    "Voice Activation Threshold" : {
+
+    },
+    "Voice Packets" : {
+
+    },
+    "Voice activation threshold" : {
+
+    },
+    "Voice activity" : {
+
+    },
+    "Voice goes through the slower TCP connection" : {
+
+    },
+    "Voice of the system language" : {
+
+    },
+    "Voice received" : {
+
+    },
+    "Voice sent" : {
+
+    },
+    "Volume" : {
+
+    },
+    "Volume %lld%%" : {
+
+    },
+    "Volume for Me" : {
+
+    },
+    "Volume for you" : {
+
+    },
+    "Volume for you: %@" : {
+
+    },
+    "Volume of %@" : {
+
+    },
+    "Volume when far away" : {
+
+    },
+    "WHISPERING" : {
+
+    },
+    "Waiting" : {
+
+    },
+    "Waiting for microphone permission." : {
+
+    },
+    "Website" : {
+
+    },
+    "Week" : {
+
+    },
+    "Welcome Text" : {
+
+    },
+    "What Happens When" : {
+
+    },
+    "What others will see" : {
+
+    },
+    "What the microphone and speakers are doing right now" : {
+
+    },
+    "When Muting" : {
+
+    },
+    "When You Are Away" : {
+
+    },
+    "When should others hear you?" : {
+
+    },
+    "Where you dragged it" : {
+
+    },
+    "Whisper" : {
+      "comment" : "Mumble permission"
+    },
+    "Whisper Presets" : {
+
+    },
+    "Whisper to %@" : {
+
+    },
+    "Who can't connect to %@" : {
+
+    },
+    "Who's talking overlay" : {
+
+    },
+    "Width of close voices" : {
+
+    },
+    "Window" : {
+
+    },
+    "With the screen locked, use Voice Activation or Continuous — push-to-talk needs the app open." : {
+
+    },
+    "Without an address, no proxy is used." : {
+
+    },
+    "Works in networks that block UDP, but voice can lag behind." : {
+
+    },
+    "Write ACL" : {
+      "comment" : "Mumble permission"
+    },
+    "Write Message" : {
+
+    },
+    "X" : {
+
+    },
+    "Y" : {
+
+    },
+    "You" : {
+
+    },
+    "You are connected to a server. Quitting ends the connection." : {
+
+    },
+    "You are in this channel" : {
+
+    },
+    "You are no longer a priority speaker." : {
+
+    },
+    "You are now a priority speaker." : {
+
+    },
+    "You are now deafened." : {
+
+    },
+    "You are now listening to %@." : {
+
+    },
+    "You are now muted." : {
+
+    },
+    "You are now registered on this server." : {
+
+    },
+    "You are now undeafened." : {
+
+    },
+    "You are now unmuted." : {
+
+    },
+    "You are priority speaker. Click to stop." : {
+
+    },
+    "You are registered here." : {
+
+    },
+    "You aren't connected, so the message wasn't sent." : {
+
+    },
+    "You aren't in a channel yet." : {
+
+    },
+    "You aren't registered here." : {
+
+    },
+    "You can listen, but others can't hear you." : {
+
+    },
+    "You can speak in this channel again." : {
+
+    },
+    "You can't enter %@: it is locked." : {
+
+    },
+    "You can't listen to more channels on this server." : {
+
+    },
+    "You can't speak in this channel." : {
+
+    },
+    "You don't have the %@ permission in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You don't have the %1$@ permission in %2$@."
+          }
+        }
+      }
+    },
+    "You don't have the %@ permission." : {
+
+    },
+    "You ignore their messages" : {
+
+    },
+    "You joined %@." : {
+
+    },
+    "You listen to it" : {
+
+    },
+    "You listen to this channel" : {
+
+    },
+    "You may look at these rules but not change them." : {
+
+    },
+    "You may not enter %@." : {
+
+    },
+    "You may not move %@ to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You may not move %1$@ to %2$@."
+          }
+        }
+      }
+    },
+    "You may not send messages to %@." : {
+
+    },
+    "You muted or deafened yourself" : {
+
+    },
+    "You need a certificate to do this." : {
+
+    },
+    "You stopped listening to %@." : {
+
+    },
+    "You were kicked or banned" : {
+
+    },
+    "You were muted or deafened by someone" : {
+
+    },
+    "You'll need this password to import the certificate. If you leave it blank, anyone who gets the file can use your identity." : {
+
+    },
+    "You're here" : {
+
+    },
+    "Your Certificate" : {
+
+    },
+    "Your Comment" : {
+
+    },
+    "Your avatar was removed." : {
+
+    },
+    "Your avatar was updated." : {
+
+    },
+    "Your certificate" : {
+
+    },
+    "Your certificate was saved to %@." : {
+
+    },
+    "Your channel" : {
+
+    },
+    "Your client certificate couldn't be loaded from the Keychain: %@" : {
+
+    },
+    "Your client certificate couldn't be loaded." : {
+
+    },
+    "Your current certificate is missing or damaged, so it can't be exported." : {
+
+    },
+    "Your identity was not changed: it could not be saved to the Keychain." : {
+
+    },
+    "Your microphone level. Click for audio settings, right-click to change how you transmit." : {
+
+    },
+    "Your voice was hardly louder than the room. Move closer to the microphone, or use push-to-talk." : {
+
+    },
+    "Z" : {
+
+    },
+    "a user who left" : {
+
+    },
+    "another channel" : {
+
+    },
+    "ban a user" : {
+
+    },
+    "change access rules" : {
+
+    },
+    "change priority speaker" : {
+
+    },
+    "change the ban list" : {
+
+    },
+    "change the description" : {
+
+    },
+    "change your avatar" : {
+
+    },
+    "change your comment" : {
+
+    },
+    "connection %d" : {
+
+    },
+    "create %@" : {
+
+    },
+    "edit %@" : {
+
+    },
+    "hold" : {
+
+    },
+    "hours" : {
+
+    },
+    "inherited" : {
+
+    },
+    "its server" : {
+
+    },
+    "join %@" : {
+
+    },
+    "kick a user" : {
+
+    },
+    "legacy Keychain items" : {
+
+    },
+    "legacy file %@" : {
+
+    },
+    "link" : {
+
+    },
+    "link channels" : {
+
+    },
+    "listen to a channel" : {
+
+    },
+    "listen to a channel again" : {
+
+    },
+    "macOS only lets Swimble see keys in other apps with your permission." : {
+
+    },
+    "move a user" : {
+
+    },
+    "move to the AFK channel" : {
+
+    },
+    "mumble.example.com" : {
+
+    },
+    "mute or deafen a user" : {
+
+    },
+    "no usable microphone" : {
+
+    },
+    "of %lld" : {
+
+    },
+    "register a user" : {
+
+    },
+    "remove %@" : {
+
+    },
+    "remove a comment" : {
+
+    },
+    "remove a registration" : {
+
+    },
+    "remove an avatar" : {
+
+    },
+    "remove your avatar" : {
+
+    },
+    "rename a registered user" : {
+
+    },
+    "return from the AFK channel" : {
+
+    },
+    "someone who left" : {
+
+    },
+    "stop listening to a channel" : {
+
+    },
+    "the server" : {
+
+    },
+    "the web" : {
+
+    },
+    "to %@" : {
+
+    },
+    "unlink channels" : {
+
+    },
+    "version %@" : {
+
+    },
+    "you" : {
+
+    },
+    "“Through the server” needs a connection; nobody else hears it. The test ends when you leave this page." : {
+
+    }
+  },
+  "version" : "1.0"
+}

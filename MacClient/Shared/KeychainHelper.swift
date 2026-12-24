@@ -37,7 +37,7 @@ public enum KeychainHelper {
     public struct CorruptIdentityError: LocalizedError {
         public let source: String
         public var errorDescription: String? {
-            "The stored client identity (\(source)) is damaged or incomplete. It was left untouched; restore it from a backup or import/generate a new identity in Certificate settings."
+            String(localized: "The stored client identity (\(source)) is damaged or incomplete. It was left untouched; restore it from a backup or import/generate a new identity in Certificate settings.")
         }
     }
     private static func validIdentity(certPem: String, keyPem: String) -> Bool {
@@ -48,7 +48,7 @@ public enum KeychainHelper {
         if let data = try checkedLoad(account: "identity", service: serviceIdentity) {
             guard let stored = try? JSONDecoder().decode(StoredIdentity.self, from: data),
                   validIdentity(certPem: stored.certPem, keyPem: stored.keyPem) else {
-                throw CorruptIdentityError(source: "Keychain item")
+                throw CorruptIdentityError(source: String(localized: "Keychain item"))
             }
             // Also retry cleanup left by an interrupted previous migration.
             for file in legacyFiles("identity.json") { try? FileManager.default.removeItem(at: file) }
@@ -59,7 +59,7 @@ public enum KeychainHelper {
             guard let data = try? Data(contentsOf: file) else { throw CocoaError(.fileReadNoPermission) }
             guard let value = try? JSONDecoder().decode(StoredIdentity.self, from: data),
                   validIdentity(certPem: value.certPem, keyPem: value.keyPem) else {
-                throw CorruptIdentityError(source: "legacy file \(file.lastPathComponent)")
+                throw CorruptIdentityError(source: String(localized: "legacy file \(file.lastPathComponent)"))
             }
             let identity = ClientIdentity(certPem: value.certPem, keyPem: value.keyPem)
             guard saveClientIdentity(identity) else { throw CocoaError(.fileWriteNoPermission) }
@@ -72,7 +72,7 @@ public enum KeychainHelper {
             guard let cert, let key,
                   let certPem = String(data: cert, encoding: .utf8), let keyPem = String(data: key, encoding: .utf8),
                   validIdentity(certPem: certPem, keyPem: keyPem) else {
-                throw CorruptIdentityError(source: "legacy Keychain items")
+                throw CorruptIdentityError(source: String(localized: "legacy Keychain items"))
             }
             let identity = ClientIdentity(certPem: certPem, keyPem: keyPem)
             guard saveClientIdentity(identity) else { throw CocoaError(.fileWriteNoPermission) }

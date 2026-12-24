@@ -131,8 +131,8 @@ private struct PushToTalkControl: View {
     @GestureState private var isTouching = false
 
     private var title: String {
-        if model.isPTTActive { return store.isSelfMuted ? "Muted" : "Talking" }
-        return settings.pttStyle == .hold ? "Hold to Talk" : "Tap to Talk"
+        if model.isPTTActive { return store.isSelfMuted ? String(localized: "Muted") : String(localized: "Talking") }
+        return settings.pttStyle == .hold ? String(localized: "Hold to Talk") : String(localized: "Tap to Talk")
     }
 
     var body: some View {
