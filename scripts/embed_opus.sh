@@ -25,6 +25,14 @@ for binary in "$contents/MacOS/$EXECUTABLE_NAME" "$contents/MacOS/$EXECUTABLE_NA
     exit 1
   fi
 
+  # Homebrew builds for the macOS it runs on. Such a library may not load on older ones.
+  newest="$(otool -l "$source" | awk '$1 == "minos" { print $2 }' | sort -V | tail -1)"
+  if [[ "$(printf '%s\n%s\n' "$newest" "$MACOSX_DEPLOYMENT_TARGET" | sort -V | tail -1)" != "$MACOSX_DEPLOYMENT_TARGET" ]]; then
+    problem="$source needs macOS $newest, but Swimble supports macOS $MACOSX_DEPLOYMENT_TARGET. Run scripts/build_opus.sh."
+    if [[ "$CONFIGURATION" == Release ]]; then echo "error: $problem" >&2; exit 1; fi
+    echo "warning: $problem"
+  fi
+
   library="$contents/Frameworks/libopus.0.dylib"
   mkdir -p "$contents/Frameworks" "$contents/Resources/Licenses"
   cp -fL "$source" "$library"

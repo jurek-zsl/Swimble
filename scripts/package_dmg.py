@@ -40,6 +40,14 @@ def require_universal(binary, label):
             f'{label} is not universal; missing {" ".join(sorted(missing))}: {binary}')
 
 
+def require_minimum_os(binary, newest_allowed):
+    """Nothing in the app may need a newer macOS than the app says it does."""
+    lines = run('otool', '-l', binary, capture=True).decode().splitlines()
+    for found in {line.split()[1] for line in lines if line.strip().startswith('minos ')}:
+        if [int(n) for n in found.split('.')] > [int(n) for n in newest_allowed.split('.')]:
+            raise RuntimeError(f'{binary} needs macOS {found}, the app promises {newest_allowed}')
+
+
 def prepare_app(source, destination, signing_identity="-", notary_profile=None):
     run('ditto', source, destination)
     # Cloud-backed working copies may add these to build products. They are
@@ -55,8 +63,9 @@ def prepare_app(source, destination, signing_identity="-", notary_profile=None):
     if '@executable_path/../Frameworks/libopus.0.dylib' not in dependencies(executable) or not bundled.is_file():
         raise RuntimeError('The app does not contain Opus; build it with Xcode after scripts/build_opus.sh')
     require_universal(bundled, 'Bundled Opus')
-    if not (destination / 'Contents/Resources/Licenses/Opus-COPYING.txt').is_file():
-        raise RuntimeError('The Opus license is missing from the app')
+    for notice in ['Licenses/Opus-COPYING.txt', 'ThirdPartyNotices.txt', 'LICENSE.mumble']:
+        if not (destination / 'Contents/Resources' / notice).is_file():
+            raise RuntimeError(f'{notice} is missing from the app')
     run('codesign', '--force', '--sign', signing_identity, *(['--timestamp', '--options', 'runtime'] if signing_identity != '-' else []), bundled)
     for candidate in [executable, *destination.glob('Contents/Frameworks/*.dylib')]:
         for dep in dependencies(candidate):
@@ -143,6 +152,8 @@ def verify(volume, layout, background):
     require_universal(executable, 'App executable')
     require_universal(app / 'Contents/MacOS/swimble-rpc', 'swimble-rpc')
     require_universal(app / 'Contents/Frameworks/libopus.0.dylib', 'Bundled Opus')
+    for binary in [executable, app / 'Contents/MacOS/swimble-rpc', app / 'Contents/Frameworks/libopus.0.dylib']:
+        require_minimum_os(binary, info['LSMinimumSystemVersion'])
     print('Verified: embedded background alias, icon positions, Applications link, '
           'bundled universal Opus, universal app/rpc, and app signature.', flush=True)
 

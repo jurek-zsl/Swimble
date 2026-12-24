@@ -180,6 +180,17 @@ struct SettingsView: View {
             NavigationLink("Mumble License") {
                 LicenseView()
             }
+            NavigationLink("Acknowledgments") {
+                ScrollView {
+                    // Line by line: laid out as one text, hundreds of kilobytes would freeze the app.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(ThirdPartyNotices.lines.enumerated()), id: \.offset) { Text(verbatim: $0.element.isEmpty ? " " : $0.element) }
+                    }
+                    .font(.caption.monospaced())
+                    .padding()
+                }
+                .navigationTitle("Acknowledgments")
+            }
         }
     }
 

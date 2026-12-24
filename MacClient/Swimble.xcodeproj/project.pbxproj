@@ -44,6 +44,7 @@
 		2506CF39704029479B9198A7 /* FloatingOverlayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800F4E30AAC0ECCA5750B0CA /* FloatingOverlayWindow.swift */; };
 		27B1B505D55F91809B731B76 /* MumbleStore+Idle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42BC59AFFF8859A7B42BDBFE /* MumbleStore+Idle.swift */; };
 		28F435E3BE0E59851CF8D315 /* RichTextEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F911B644EB8BAC8A2C788A /* RichTextEditorSheet.swift */; };
+		29147884A1F4F1F8B0A5E3CF /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */; };
 		29599DEB2D890014C863B146 /* ScreenCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19AFBD01F08023A3746D0E5 /* ScreenCaptureService.swift */; };
 		2A29EB43BA16E3906F368B28 /* StoreSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEBD117ACF2AB6463A883BD /* StoreSettings.swift */; };
 		2C95187369DE7CDE894F1122 /* libmumble_core.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D8F6FDC552592B89A0AFC0E3 /* libmumble_core.a */; };
@@ -122,6 +123,7 @@
 		7459BEF006ECE1CDB5C4E4C3 /* RegisteredUsersModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1ACB1CCCD91B54D8D3E60B /* RegisteredUsersModal.swift */; };
 		74D491D2ED404AC77077C5B9 /* ServerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A039AB94624D6EB43AD851 /* ServerListView.swift */; };
 		75BD4E368DFAE99F14E3E4B0 /* IOSEventNotifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4AA5F12792EB05B33CB3205 /* IOSEventNotifierTests.swift */; };
+		7773D39538B07059CB6DF1A8 /* ThirdPartyNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */; };
 		77C6932179B6BE697DB0C1D7 /* MessageDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B825C70B347F173DB3696F8 /* MessageDestination.swift */; };
 		7938B0F9F2BFDE930527F431 /* CredentialRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2FA3C68438A71AF67D93CC /* CredentialRepository.swift */; };
 		794380B41D330D50773C1DFB /* BookmarkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D1CE1222F4708805ABDCBC /* BookmarkStore.swift */; };
@@ -160,6 +162,7 @@
 		99E89D618675CD7F5495FA2C /* AdvancedShortcutsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A6C88200BB4AC8F728CC0B /* AdvancedShortcutsSettings.swift */; };
 		9A715676AA03F5F3790BAA11 /* MumbleStore+Permissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D033C0BD6152CA599FE2A7 /* MumbleStore+Permissions.swift */; };
 		9ADFB264802CA4C3ED6AD3F1 /* RemoteImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3C3E64591911440FCECF05 /* RemoteImageLoader.swift */; };
+		9B47BEEBB90B4F5ED0792EE8 /* ThirdPartyNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */; };
 		9CA99C1815CDAFB03D45A494 /* ServerListFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1BEF6787BB55C58BFB3136 /* ServerListFile.swift */; };
 		9CDDC46BA0FC2B27AC59ABD1 /* ChannelTreeNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F463B5A79DBBB2671292E9 /* ChannelTreeNode.swift */; };
 		9E102C67785024560A9E089B /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB50C75AB4AE8FE252AE9636 /* TestSupport.swift */; };
@@ -257,6 +260,7 @@
 		EB35A148DCAB8A39D8A4AA95 /* UserStatsModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CFE21850D8222E1FE29AD6 /* UserStatsModal.swift */; };
 		EB78D3EA74EE027A1BFE6DD1 /* OpenMumbleLinkModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C79B0192157D38E58756B39 /* OpenMumbleLinkModal.swift */; };
 		EC373E80CC6AB3A65B889942 /* RichDescriptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4EBD274AC49EEF39C1F3A9 /* RichDescriptionView.swift */; };
+		EC472180EC9200669833DA8E /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */; };
 		ECAD3B77F8CBA00DE8DB3C4C /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535978C76FF2E0E87571F0D1 /* ChatView.swift */; };
 		ED6EED773722DFD8D6391581 /* CertificateActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F9FEF7CEB6F62FB61E4E3D /* CertificateActions.swift */; };
 		EDAA12E1B38C77B2C3BD72D6 /* ServersAndIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E733B1B936B2B570C55296F2 /* ServersAndIdentityTests.swift */; };
@@ -414,6 +418,7 @@
 		8180F638748EA13ADEFBBE87 /* SoundManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundManager.swift; sourceTree = "<group>"; };
 		82F3F1C285AEF82DA686B989 /* VoiceAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAudioEngine.swift; sourceTree = "<group>"; };
 		835EB94DAFA01F57BC1FE8E2 /* MumbleStore+Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MumbleStore+Events.swift"; sourceTree = "<group>"; };
+		85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThirdPartyNotices.swift; sourceTree = "<group>"; };
 		85CFE21850D8222E1FE29AD6 /* UserStatsModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserStatsModal.swift; sourceTree = "<group>"; };
 		883AD235922AE26301C44907 /* SessionFocusObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionFocusObserver.swift; sourceTree = "<group>"; };
 		890A19C26B85ADD3F9D2DB20 /* MumbleStore+Chat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MumbleStore+Chat.swift"; sourceTree = "<group>"; };
@@ -485,6 +490,7 @@
 		D56B81D819E07B89BC905A14 /* PluginMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginMenus.swift; sourceTree = "<group>"; };
 		D588A235C3A09560575EDF85 /* SwimbleMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwimbleMobileApp.swift; sourceTree = "<group>"; };
 		D6736DD1D36CB521E4208C8F /* LICENSE.mumble */ = {isa = PBXFileReference; path = LICENSE.mumble; sourceTree = "<group>"; };
+		D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyNotices.txt; sourceTree = "<group>"; };
 		D896DDF54AD8EDA605DD07E3 /* NetworkSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkSettingsTab.swift; sourceTree = "<group>"; };
 		D8F463B5A79DBBB2671292E9 /* ChannelTreeNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelTreeNode.swift; sourceTree = "<group>"; };
 		D8F6FDC552592B89A0AFC0E3 /* libmumble_core.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libmumble_core.a; path = Generated/libmumble_core.a; sourceTree = "<group>"; };
@@ -914,6 +920,7 @@
 			children = (
 				5276B58F18433A24EEB8501A /* KeychainHelper.swift */,
 				FCB6DB678B65E9A714D4C59C /* Localizable.xcstrings */,
+				D88896BD01BFC79CA3D11F9D /* ThirdPartyNotices.txt */,
 				F7CAC6C7ACA5C9DF7B6A6806 /* Audio */,
 				7EE9787695FDFA993C664D8C /* Models */,
 				672C7B9549A409B3D56AFADE /* Platform */,
@@ -1003,6 +1010,7 @@
 				0DE00006220B9D0F49681E03 /* MumistService.swift */,
 				D47CDDA2421C0E46312E864E /* NearbyServers.swift */,
 				6A3C3E64591911440FCECF05 /* RemoteImageLoader.swift */,
+				85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -1180,6 +1188,7 @@
 				315E7DA09E9010E575D4DCC8 /* LICENSE.mumble in Resources */,
 				2CCE6B31DB9BF326D7BEC412 /* Localizable.xcstrings in Resources */,
 				117B512686EF48D473CF6522 /* Swimble.icon in Resources */,
+				EC472180EC9200669833DA8E /* ThirdPartyNotices.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1191,6 +1200,7 @@
 				1BAFCB2AD4E39FDCAC4E78BF /* Localizable.xcstrings in Resources */,
 				33709A77ADA99645D26CB514 /* Swimble.icns in Resources */,
 				B35F04A14DC296B02E3CE76C /* Swimble.icon in Resources */,
+				29147884A1F4F1F8B0A5E3CF /* ThirdPartyNotices.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1312,6 +1322,7 @@
 				83BEBA7770A10872D24F060F /* StorePlatform.swift in Sources */,
 				6BF6F91F710C66202C23E94F /* StoreSettings.swift in Sources */,
 				D91387B634BDB92BA068D13E /* SwimbleMobileApp.swift in Sources */,
+				7773D39538B07059CB6DF1A8 /* ThirdPartyNotices.swift in Sources */,
 				2D7BCF9B631A346E29EA566B /* TransmissionArbiter.swift in Sources */,
 				55EBECC1BAA414963848BEBC /* TrustCertificateSheet.swift in Sources */,
 				DD0048D636170B236BDEEFC2 /* UserRowMenu.swift in Sources */,
@@ -1477,6 +1488,7 @@
 				14FFCD3CEFE3D50AA9CD8665 /* SystemPictureInPicture.swift in Sources */,
 				F435778F5EBE9A363AC4E6E1 /* TTSEngine.swift in Sources */,
 				0AAB0AD58BE247A14355ACBD /* TTSModal.swift in Sources */,
+				9B47BEEBB90B4F5ED0792EE8 /* ThirdPartyNotices.swift in Sources */,
 				2DB5B5F216C5E1ED976D61D1 /* TransmissionArbiter.swift in Sources */,
 				A453E54CF6782FFAC55FC1D9 /* UpdateChecker.swift in Sources */,
 				4A016511D57DA9DA2BE776AE /* UserInterfaceSettingsTab.swift in Sources */,

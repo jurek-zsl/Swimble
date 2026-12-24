@@ -72,6 +72,8 @@ jobs:
       # build tools come from Homebrew.
       - run: brew install protobuf xcodegen
       - run: ./scripts/check_versions.py
+      - name: Notices and inventory match the dependencies
+        run: ./scripts/third_party.py --check
       - name: Formatting
         run: |
           cargo fmt --manifest-path rust-core/Cargo.toml -- --check

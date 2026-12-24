@@ -16,15 +16,11 @@ import SwiftUI
         }
         window?.makeKeyAndOrderFront(nil)
     }
-
-    static var text: String? {
-        Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-    }
 }
 
 private struct AcknowledgmentsView: View {
     var body: some View {
-        if let text = Acknowledgments.text {
+        if let text = ThirdPartyNotices.text {
             LongTextView(text: text)
         } else {
             ContentUnavailableView("The Notices Are Missing", systemImage: "doc.questionmark", description: Text("This copy of Swimble was built without them."))

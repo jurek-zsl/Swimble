@@ -1,0 +1,13 @@
+# One pull request a month per group, plus security fixes as they appear.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories: [/rust-core, /rust-core/sdk]
+    schedule: { interval: monthly }
+    groups:
+      rust: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
