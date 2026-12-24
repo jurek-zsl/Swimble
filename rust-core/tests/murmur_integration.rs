@@ -667,7 +667,7 @@ async fn test_acl_admin_fixture() {
             .any(|c| c.id == channel_id && c.links.contains(&0))
     })
     .await;
-    client.set_channel_link(channel_id, 0, false);
+    client.unlink_channel(channel_id);
     wait_for(|| {
         client
             .get_channels()
@@ -863,6 +863,11 @@ async fn undeafen_then_unmute_restores_transmission() {
     }
 }
 
+const MIXED: mumble_core::RecordingOptions = mumble_core::RecordingOptions {
+    format: mumble_core::RecordingFormat::Wav,
+    separate_speakers: false,
+};
+
 async fn wait_for(mut condition: impl FnMut() -> bool) {
     tokio::time::timeout(Duration::from_secs(5), async {
         while !condition() {
@@ -899,7 +904,7 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
             Arc::new(Notify::new()),
         );
         let client = MumbleClient::new(Box::new(handler));
-        client.configure_network(true, true, String::new());
+        client.configure_network(true, true, String::new(), true);
         let identity = generate_client_identity(label.into());
         client.connect(
             "127.0.0.1".into(),
@@ -924,7 +929,7 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
         mumble_core::audio_io::swimble_audio_active(handle, true);
     }
     assert!(receiver
-        .start_recording(path.to_str().unwrap().into())
+        .start_recording(path.to_str().unwrap().into(), MIXED)
         .is_ok());
     let tone: Vec<f32> = (0..960)
         .map(|i| (i as f32 * 440.0 * 2.0 * std::f32::consts::PI / 48000.0).sin() * 0.2)
@@ -995,6 +1000,118 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
     receiver.disconnect();
 }
 
+/// Two people whisper and talk while a third records them separately.
+#[tokio::test]
+async fn speakers_are_recorded_apart_and_unwanted_whispers_dropped() {
+    let port = common::require_murmur();
+    let name = |who: &str| format!("Apart{who}{}", std::process::id());
+    let (listener, heard) = login("127.0.0.1", port, &name("Me"), None).await;
+    let (ann, _) = login("127.0.0.1", port, &name("Ann"), None).await;
+    let (bob, _) = login("127.0.0.1", port, &name("Bob"), None).await;
+    wait_for(|| {
+        let users = listener.get_users();
+        ["Ann", "Bob"]
+            .iter()
+            .all(|who| users.iter().any(|u| u.name == name(who)))
+    })
+    .await;
+    let me = listener.get_my_session().unwrap();
+    let ann_session = ann.get_my_session().unwrap();
+    let bob_session = bob.get_my_session().unwrap();
+    for speaker in [&ann, &bob] {
+        speaker.set_voice_target(mumble_core::VoiceTargetConfig {
+            id: 1,
+            sessions: vec![me],
+            channel_id: None,
+            group: None,
+            links: false,
+            children: false,
+        });
+    }
+    let users = listener.get_users();
+    let friend = users.iter().find(|u| u.name == name("Ann")).unwrap();
+    let certificate = friend.cert_hash.clone().unwrap();
+    listener.accept_whispers_only_from(Some(vec![certificate]));
+
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("call");
+    let handle = Arc::clone(&listener).audio_port_handle();
+    unsafe { mumble_core::audio_io::swimble_audio_active(handle, true) };
+    listener
+        .start_recording(
+            path.to_str().unwrap().into(),
+            mumble_core::RecordingOptions {
+                format: mumble_core::RecordingFormat::Flac,
+                separate_speakers: true,
+            },
+        )
+        .unwrap();
+    let speak = async |ann_target: Option<u8>, bob_target: Option<u8>| {
+        for block in 0..50 {
+            let tone = |hz: f32| -> Vec<f32> {
+                (0..960)
+                    .map(|i| {
+                        let t = (block * 960 + i) as f32 / 48000.0;
+                        (t * hz * std::f32::consts::TAU).sin() * 0.3
+                    })
+                    .collect()
+            };
+            ann.push_mic_pcm(tone(440.0), ann_target);
+            bob.push_mic_pcm(tone(660.0), bob_target);
+            let (mut left, mut right) = ([0.0; 960], [0.0; 960]);
+            unsafe {
+                let (l, r) = (left.as_mut_ptr(), right.as_mut_ptr());
+                mumble_core::audio_io::swimble_audio_playback(handle, l, r, 960, 1.0);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        ann.finish_mic_stream();
+        bob.finish_mic_stream();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    };
+    speak(Some(1), Some(1)).await;
+    let whispers = std::mem::take(&mut heard.lock().unwrap().talking);
+    assert!(whispers.contains(&(ann_session, TalkingState::Whisper)));
+    assert!(!whispers.iter().any(|&(who, _)| who == bob_session));
+    // Ordinary speech is not a whisper.
+    speak(None, None).await;
+    let talk = std::mem::take(&mut heard.lock().unwrap().talking);
+    assert!(talk.contains(&(bob_session, TalkingState::Talking)));
+    listener.stop_recording();
+    unsafe {
+        mumble_core::audio_io::swimble_audio_active(handle, false);
+        mumble_core::audio_io::swimble_audio_release(handle);
+    }
+
+    let track = |who: &str| -> Vec<f32> {
+        let file = path.join(format!("{}.flac", name(who)));
+        let mut flac = claxon::FlacReader::open(file).unwrap();
+        flac.samples().map(|s| s.unwrap() as f32).collect()
+    };
+    let power = |samples: &[f32], hz: f32| -> f32 {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, s) in samples.iter().enumerate() {
+            let phase = i as f32 / 48000.0 * hz * std::f32::consts::TAU;
+            re += s * phase.cos();
+            im += s * phase.sin();
+        }
+        (re * re + im * im).sqrt() / samples.len() as f32
+    };
+    let (own, ann_track, bob_track) = (track("Me"), track("Ann"), track("Bob"));
+    assert!(own.len() > 72_000, "{}", own.len());
+    assert_eq!((ann_track.len(), bob_track.len()), (own.len(), own.len()));
+    assert!(own.iter().all(|&s| s == 0.0));
+    let half = own.len() / 2;
+    assert!(ann_track[..half].iter().any(|&s| s != 0.0));
+    assert!(bob_track[..half - 9600].iter().all(|&s| s == 0.0));
+    let (ann_track, bob_track) = (&ann_track[half..], &bob_track[half..]);
+    assert!(power(ann_track, 440.0) > 20.0 * power(ann_track, 660.0));
+    assert!(power(bob_track, 660.0) > 20.0 * power(bob_track, 440.0));
+    for client in [listener, ann, bob] {
+        client.disconnect();
+    }
+}
+
 /// Exercise the real capture worker and WAV writer with synthetic hardware I/O.
 /// Negative targets represent released PTT, mute, or a closed VAD gate.
 #[tokio::test]
@@ -1054,7 +1171,7 @@ async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: 
     ] {
         let path = directory.path().join(format!("{name}.wav"));
         assert!(client
-            .start_recording(path.to_str().unwrap().into())
+            .start_recording(path.to_str().unwrap().into(), MIXED)
             .is_ok());
         let mut preview_energy = 0.0f32;
         for (target, sample, blocks) in [
@@ -1179,7 +1296,7 @@ async fn live_server_forbidding_recording_is_honoured() {
     wait_for(|| !client.recording_allowed()).await;
     let dir = tempfile::tempdir().unwrap();
     assert!(client
-        .start_recording(dir.path().join("x.wav").to_string_lossy().into())
+        .start_recording(dir.path().join("x.wav").to_string_lossy().into(), MIXED)
         .is_err());
     client.disconnect();
 }

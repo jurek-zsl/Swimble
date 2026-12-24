@@ -8,6 +8,7 @@ pub mod udp_proto {
     include!(concat!(env!("OUT_DIR"), "/mumble_udp.rs"));
 }
 
+pub mod audio_file;
 pub mod audio_io;
 pub mod audio_mixer;
 pub mod bans;
@@ -21,6 +22,7 @@ pub mod events;
 pub mod framing;
 #[cfg(test)]
 mod fuzz_tests;
+pub mod log;
 pub mod message_check;
 pub mod ping;
 mod plugin_ffi;
@@ -41,9 +43,10 @@ pub use client::MumbleClient;
 pub use connection::{ProxyConfig, ProxyKind};
 pub use dns::{resolve_mumble_srv, ResolvedEndpoint};
 pub use events::{Denial, DenialKind, EventProximity, EventUser, ServerEvent, ServerEventKind};
+pub use log::{developer_log, set_protocol_log, LogLine};
 pub use message_check::MessageCheck;
 pub use ping::ping_mumble_server;
-pub use recorder::RecordingResult;
+pub use recorder::{RecordingFormat, RecordingOptions, RecordingResult};
 
 #[derive(uniffi::Error, Debug, PartialEq)]
 pub enum MumbleError {

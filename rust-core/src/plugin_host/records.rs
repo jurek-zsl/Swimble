@@ -215,7 +215,7 @@ impl RecordStore {
             Ok(bytes) => match serde_json::from_slice::<RecordsFile>(&bytes) {
                 Ok(f) => f,
                 Err(e) => {
-                    eprintln!(
+                    crate::log!(
                         "[plugins] {} is corrupt ({e}); starting fresh",
                         path.display()
                     );

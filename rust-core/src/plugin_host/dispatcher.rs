@@ -102,7 +102,7 @@ impl Dispatcher {
                 for job in rx {
                     // A panicking job must not kill plugin-main.
                     if catch_unwind(AssertUnwindSafe(job)).is_err() {
-                        eprintln!("[plugins] a job panicked on plugin-main");
+                        crate::log!("[plugins] a job panicked on plugin-main");
                     }
                 }
             })?;

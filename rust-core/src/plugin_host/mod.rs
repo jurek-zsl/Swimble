@@ -1087,7 +1087,7 @@ impl PluginManager {
             match ext::try_attach(&plugin.symbols, id, &plugin.key, plugin.granted_caps()) {
                 Ok(Some(att)) => *plugin.ext.lock() = Some(Arc::new(att)),
                 Ok(None) => {}
-                Err(e) => eprintln!("[plugins] attach of {} failed: {e}", plugin.key),
+                Err(e) => crate::log!("[plugins] attach of {} failed: {e}", plugin.key),
             }
         }
 

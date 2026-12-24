@@ -248,7 +248,7 @@ fn deadlines() -> &'static Deadlines {
             .name("swimble-chat-filter-deadlines".into())
             .spawn(move || deadline_loop(d));
         if let Err(e) = spawned {
-            eprintln!("[plugins] chat filter deadline thread failed: {e}");
+            crate::log!("[plugins] chat filter deadline thread failed: {e}");
         }
         d
     })

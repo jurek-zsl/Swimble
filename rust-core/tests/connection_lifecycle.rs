@@ -36,6 +36,11 @@ enum Ev {
     Ping(f32, f32),
 }
 
+const MIXED: mumble_core::RecordingOptions = mumble_core::RecordingOptions {
+    format: mumble_core::RecordingFormat::Wav,
+    separate_speakers: false,
+};
+
 #[derive(Default, Clone)]
 struct Recorder(Arc<Mutex<Vec<Ev>>>);
 
@@ -885,7 +890,10 @@ async fn recording_follows_server_policy() {
     connect(&c, "127.0.0.1", &denied);
     eventually("policy received", 5, || !c.recording_allowed()).await;
     assert!(c
-        .start_recording(dir.path().join("denied.wav").to_string_lossy().into())
+        .start_recording(
+            dir.path().join("denied.wav").to_string_lossy().into(),
+            MIXED
+        )
         .is_err());
     assert!(!c.get_server_connection_info().recording_allowed);
 
@@ -907,7 +915,7 @@ async fn recording_follows_server_policy() {
         "policy must not leak across connections"
     );
     assert!(c
-        .start_recording(dir.path().join("ok.wav").to_string_lossy().into())
+        .start_recording(dir.path().join("ok.wav").to_string_lossy().into(), MIXED)
         .is_ok());
     c.stop_recording();
 }

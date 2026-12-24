@@ -191,6 +191,9 @@ pub struct ClientState {
     pub users: HashMap<u32, UserInfo>,
     pub connection_status: ConnectionStatus,
     pub user_volumes: HashMap<u32, f32>,
+    /// Certificates of those whose whispers are played (`None`: everyone's).
+    /// A setting: it outlives the connection.
+    pub whisperers: Option<std::collections::HashSet<String>>,
     pub server_info: ServerConnectionInfo,
     pub registered_users: Vec<RegisteredUser>,
     pub ban_list: Vec<BanEntryInfo>,
@@ -251,6 +254,7 @@ impl ClientState {
             users: HashMap::new(),
             connection_status: ConnectionStatus::Disconnected,
             user_volumes: HashMap::new(),
+            whisperers: None,
             server_info: ServerConnectionInfo {
                 server_version: "Unknown".into(),
                 server_os: "Unknown".into(),

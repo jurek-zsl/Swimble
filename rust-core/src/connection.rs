@@ -247,6 +247,37 @@ pub async fn race_connect(addrs: Vec<std::net::SocketAddr>) -> std::io::Result<T
     }
 }
 
+/// Ask macOS and the network to deliver this socket's packets before others,
+/// as phone calls are. A network that ignores it treats them as usual.
+pub(crate) fn prioritize(socket: &impl std::os::fd::AsRawFd, ipv6: bool) {
+    /// DSCP 46, "expedited forwarding".
+    const VOICE: libc::c_int = 46 << 2;
+    let set = |level, option, value: libc::c_int| unsafe {
+        libc::setsockopt(
+            socket.as_raw_fd(),
+            level,
+            option,
+            std::ptr::from_ref(&value).cast(),
+            size_of::<libc::c_int>() as libc::socklen_t,
+        )
+    };
+    let marked = if ipv6 {
+        set(libc::IPPROTO_IPV6, libc::IPV6_TCLASS, VOICE)
+    } else {
+        set(libc::IPPROTO_IP, libc::IP_TOS, VOICE)
+    };
+    #[cfg(target_vendor = "apple")]
+    {
+        const SO_NET_SERVICE_TYPE: libc::c_int = 0x1116;
+        const NET_SERVICE_TYPE_VO: libc::c_int = 4;
+        set(libc::SOL_SOCKET, SO_NET_SERVICE_TYPE, NET_SERVICE_TYPE_VO);
+    }
+    if marked != 0 {
+        let e = std::io::Error::last_os_error();
+        crate::log!("[network] voice can't be prioritized: {e}");
+    }
+}
+
 async fn connect_direct(host: &str, port: u16) -> std::io::Result<TcpStream> {
     let addrs = tokio::net::lookup_host((host, port)).await?.collect();
     race_connect(addrs).await
@@ -441,6 +472,33 @@ pub async fn connect_tls(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voice_packets_are_marked() {
+        use std::os::fd::AsRawFd;
+        for (address, ipv6, level, option) in [
+            ("127.0.0.1:0", false, libc::IPPROTO_IP, libc::IP_TOS),
+            ("[::1]:0", true, libc::IPPROTO_IPV6, libc::IPV6_TCLASS),
+        ] {
+            let socket = std::net::UdpSocket::bind(address).unwrap();
+            prioritize(&socket, ipv6);
+            let mut value: libc::c_int = 0;
+            let mut size = size_of::<libc::c_int>() as libc::socklen_t;
+            let result = unsafe {
+                libc::getsockopt(
+                    socket.as_raw_fd(),
+                    level,
+                    option,
+                    std::ptr::from_mut(&mut value).cast(),
+                    &mut size,
+                )
+            };
+            assert_eq!((result, value), (0, 0xB8), "{address}");
+            // It still sends.
+            let to = socket.local_addr().unwrap();
+            assert_eq!(socket.send_to(b"x", to).unwrap(), 1);
+        }
+    }
     use std::net::SocketAddr;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;

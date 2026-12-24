@@ -188,6 +188,7 @@ async fn write_packet_bounded<W: AsyncWriteExt + Unpin>(
     payload: &[u8],
     limit: Duration,
 ) -> std::io::Result<()> {
+    crate::log::protocol('→', type_id, payload.len());
     tokio::time::timeout(limit, write_raw_packet(writer, type_id, payload))
         .await
         .unwrap_or_else(|_| {
@@ -225,7 +226,7 @@ fn report_failure(
     if generation.load(Ordering::SeqCst) != mine {
         return;
     }
-    eprintln!("Mumble connection failure ({kind:?}): {message}");
+    crate::log!("Mumble connection failure ({kind:?}): {message}");
     {
         let mut st = state.write().unwrap();
         st.connection_status = ConnectionStatus::Failed;
@@ -276,6 +277,7 @@ pub struct MumbleClient {
     modern_voice: Arc<AtomicBool>,
     force_tcp: Arc<AtomicBool>,
     hide_os: AtomicBool,
+    prioritize_voice: Arc<AtomicBool>,
     os_version: RwLock<String>,
     pub(crate) audio_port: Arc<crate::audio_io::AudioPort>,
     audio_worker_started: AtomicBool,
@@ -322,6 +324,7 @@ impl MumbleClient {
             modern_voice: Arc::new(AtomicBool::new(true)),
             force_tcp: Arc::new(AtomicBool::new(false)),
             hide_os: AtomicBool::new(false),
+            prioritize_voice: Arc::new(AtomicBool::new(true)),
             os_version: RwLock::new(String::new()),
             audio_port: crate::audio_io::AudioPort::new(),
             audio_worker_started: AtomicBool::new(false),
@@ -404,6 +407,7 @@ impl MumbleClient {
         let force_tcp = Arc::clone(&self.force_tcp);
         let proxy = self.proxy.read().unwrap().clone();
         let hide_os = self.hide_os.load(Ordering::Relaxed);
+        let prioritize_voice = Arc::clone(&self.prioritize_voice);
         let os_version = self.os_version.read().unwrap().clone();
 
         // Plugin host handle for this connection; registered once the
@@ -513,7 +517,7 @@ impl MumbleClient {
             let identity_failure = Arc::new(Mutex::new(None));
             for ep in endpoints {
                 if ep.is_srv {
-                    println!("[Swimble] Connecting via DNS SRV target: {}:{}", ep.host, ep.port);
+                    crate::log!("[Swimble] Connecting via DNS SRV target: {}:{}", ep.host, ep.port);
                 }
                 let attempt = tokio::select! {
                     _ = shutdown_rx.changed() => return,
@@ -529,6 +533,9 @@ impl MumbleClient {
                 if *shutdown_rx.borrow() { return; }
                 match attempt {
                     Ok(s) => {
+                        if prioritize_voice.load(Ordering::Relaxed) {
+                            crate::connection::prioritize(s.get_ref().0, peer_is_ipv6(s.get_ref().0));
+                        }
                         connected_stream = Some(s);
                         break;
                     }
@@ -561,6 +568,7 @@ impl MumbleClient {
                 .negotiated_cipher_suite()
                 .map(|cs| format!("{:?}", cs.suite()))
                 .unwrap_or_else(|| "TLS_AES_256_GCM_SHA384".to_string());
+            crate::log!("[connection] connected to {host}:{port} with {cipher_name}");
             let server_chain: Vec<Vec<u8>> = tls_stream
                 .get_ref()
                 .1
@@ -795,11 +803,12 @@ impl MumbleClient {
                             Ok(p) => p,
                             Err(e) => {
                                 { let mut state = state_arc.write().unwrap(); if state.reconnect_allowed { state.disconnect_reason = format!("Connection closed: {e}"); } }
-                                eprintln!("Mumble read error or disconnect: {:?}", e);
+                                crate::log!("Mumble read error or disconnect: {:?}", e);
                                 break;
                             }
                         };
 
+                        crate::log::protocol('←', packet.type_id, packet.payload.len());
                         match packet.type_id {
                             TYPE_SERVER_SYNC => {
                                 if let Ok(sync) = proto::ServerSync::decode(&packet.payload[..]) {
@@ -1182,6 +1191,9 @@ impl MumbleClient {
                                             // Setup non-blocking UDP socket connected to Murmur server
                                             if let Some(peer) = udp_peer {
                                               if let Ok(udp) = UdpSocket::bind(if peer.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" }).await {
+                                                if prioritize_voice.load(Ordering::Relaxed) {
+                                                    crate::connection::prioritize(&udp, peer.is_ipv6());
+                                                }
                                                 if udp.connect(peer).await.is_ok() {
                                                     let udp_shared = Arc::new(udp);
                                                     *udp_socket_holder.write().unwrap() = Some(Arc::clone(&udp_shared));
@@ -1651,7 +1663,17 @@ impl MumbleClient {
             .on_connection_status_changed(ConnectionStatus::Disconnected);
     }
 
-    pub fn configure_network(&self, force_tcp: bool, hide_os: bool, os_version: String) {
+    /// `prioritize_voice` asks the network to deliver our packets before
+    /// others, from the next connection on.
+    pub fn configure_network(
+        &self,
+        force_tcp: bool,
+        hide_os: bool,
+        os_version: String,
+        prioritize_voice: bool,
+    ) {
+        self.prioritize_voice
+            .store(prioritize_voice, Ordering::Relaxed);
         self.force_tcp.store(force_tcp, Ordering::Relaxed);
         self.hide_os.store(hide_os, Ordering::Relaxed);
         *self.os_version.write().unwrap() = os_version;
@@ -1819,6 +1841,23 @@ impl MumbleClient {
             &[],
         )
     }
+    /// Remove every link of a channel.
+    pub fn unlink_channel(&self, channel_id: u32) -> u64 {
+        let links = {
+            let state = self.state.read().unwrap();
+            let channel = state.channels.get(&channel_id);
+            channel.map(|c| c.links.clone()).unwrap_or_default()
+        };
+        self.send_tracked(
+            TYPE_CHANNEL_STATE,
+            &proto::ChannelState {
+                channel_id: Some(channel_id),
+                links_remove: links,
+                ..Default::default()
+            },
+            &[],
+        )
+    }
     pub fn edit_channel(
         &self,
         channel_id: u32,
@@ -1862,16 +1901,31 @@ impl MumbleClient {
     pub fn recording_allowed(&self) -> bool {
         self.state.read().unwrap().server_info.recording_allowed
     }
-    /// Record to a WAV file. `on_recording_finished` reports the result.
-    pub fn start_recording(&self, path: String) -> Result<(), MumbleError> {
+    /// Record to `path`: a new file, or a new folder for separate speakers.
+    /// `on_recording_finished` reports the result.
+    pub fn start_recording(
+        &self,
+        path: String,
+        options: crate::RecordingOptions,
+    ) -> Result<(), MumbleError> {
         if !self.recording_allowed() {
             return Err(MumbleError::RecordingForbidden);
         }
         let handler = Arc::clone(&self.handler);
         let command_tx = Arc::clone(&self.command_tx);
+        let state = Arc::clone(&self.state);
+        let name_of = move |session: u32| {
+            let state = state.read().unwrap_or_else(|e| e.into_inner());
+            state.users.get(&session).map(|u| u.name.clone())
+        };
+        let me = self.state.read().unwrap().my_session;
+        let own_name = me.and_then(&name_of).unwrap_or_default();
         self.audio_port
             .start_recording(
                 &path,
+                &options,
+                &own_name,
+                Box::new(name_of),
                 Box::new(move |result| {
                     if result.error.is_some() {
                         // Others must not go on seeing us as recording.
@@ -2014,6 +2068,12 @@ impl MumbleClient {
         if let Ok(mut mixer) = self.audio_mixer.lock() {
             mixer.set_user_local_volume(session_id, volume_multiplier);
         }
+    }
+
+    /// Play whispers only from people with these certificates; `None`: from
+    /// everyone. Shouts to a channel are always played.
+    pub fn accept_whispers_only_from(&self, certificates: Option<Vec<String>>) {
+        self.state.write().unwrap().whisperers = certificates.map(|c| c.into_iter().collect());
     }
 
     /// Increments each time a connection starts or ends (for diagnostics/tests).
@@ -2377,7 +2437,7 @@ impl MumbleClient {
     pub fn pull_speaker_pcm(&self, frame_count: u32) -> Vec<f32> {
         let frames = (frame_count as usize).min(8192);
         let mut out = vec![0.0; frames * 2];
-        self.render_into(frames, &mut out);
+        self.render_into(frames, &mut out, None);
         out
     }
 
@@ -2653,7 +2713,14 @@ impl MumbleClient {
 
     /// Render `frames` stereo frames (L,R interleaved) of speaker audio into
     /// the front of `out`; samples the mixer did not produce are zeroed.
-    pub(crate) fn render_into(&self, frames: usize, out: &mut [f32]) {
+    /// `each_user` sees what each person says in this block, as loud as we
+    /// hear it.
+    pub(crate) fn render_into(
+        &self,
+        frames: usize,
+        out: &mut [f32],
+        each_user: Option<&mut dyn FnMut(&crate::audio_mixer::FetchedUser)>,
+    ) {
         let deafened = {
             let state = self.state.read().unwrap();
             state
@@ -2666,7 +2733,14 @@ impl MumbleClient {
             .plugin_connection_id()
             .map(crate::plugin_host::connections::ConnId);
         let out = &mut out[..frames * 2];
-        let n = crate::audio_mixer::render_shared(&self.audio_mixer, frames, deafened, conn, out);
+        let n = crate::audio_mixer::render_shared(
+            &self.audio_mixer,
+            frames,
+            deafened,
+            conn,
+            out,
+            each_user.filter(|_| !deafened),
+        );
         out[n..].fill(0.0);
     }
 
@@ -2762,6 +2836,13 @@ use crate::plugin_host::ids::PluginId;
 use crate::plugin_host::HostError;
 use crate::state::{ChannelBlobs, UserBlobs};
 
+/// How the server marks voice meant for us alone.
+const VOICE_CONTEXT_WHISPER: u8 = 2;
+
+fn peer_is_ipv6(stream: &tokio::net::TcpStream) -> bool {
+    stream.peer_addr().is_ok_and(|a| a.is_ipv6())
+}
+
 /// Voice moves to TCP when no UDP ping was answered for this long.
 const UDP_SILENCE_LIMIT: Duration = Duration::from_secs(8);
 
@@ -2800,6 +2881,14 @@ fn receive_voice(
         let Some(user) = state.users.get(&session) else {
             return;
         };
+        let known = |friends: &std::collections::HashSet<String>| {
+            user.cert_hash.as_ref().is_some_and(|c| friends.contains(c))
+        };
+        if packet.target == VOICE_CONTEXT_WHISPER
+            && state.whisperers.as_ref().is_some_and(|f| !known(f))
+        {
+            return;
+        }
         (
             state.user_volumes.get(&session).copied().unwrap_or(1.0),
             user.is_priority_speaker,

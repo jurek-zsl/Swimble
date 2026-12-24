@@ -405,6 +405,23 @@
   },
   {
    "type": "library",
+   "name": "byteorder",
+   "version": "1.5.1",
+   "licenses": [
+    {
+     "expression": "Unlicense OR MIT"
+    }
+   ],
+   "purl": "pkg:cargo/byteorder@1.5.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "bytes",
    "version": "1.12.1",
    "licenses": [
@@ -791,6 +808,40 @@
     {
      "alg": "SHA-256",
      "content": "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "crc",
+   "version": "3.4.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/crc@3.4.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "crc-catalog",
+   "version": "2.5.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/crc-catalog@2.5.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853"
     }
    ]
   },
@@ -1374,6 +1425,23 @@
   },
   {
    "type": "library",
+   "name": "flacenc",
+   "version": "0.5.1",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/flacenc@0.5.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "74c892c2b5fa08f967e8b5ad29121570b4762202f2402033ce08479ec65eccd0"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "flate2",
    "version": "1.1.11",
    "licenses": [
@@ -1680,6 +1748,23 @@
   },
   {
    "type": "library",
+   "name": "hash32",
+   "version": "0.3.1",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/hash32@0.3.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "hashbrown",
    "version": "0.17.1",
    "licenses": [
@@ -1692,6 +1777,23 @@
     {
      "alg": "SHA-256",
      "content": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "heapless",
+   "version": "0.8.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/heapless@0.8.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
     }
    ]
   },
@@ -1811,23 +1913,6 @@
     {
      "alg": "SHA-256",
      "content": "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "hound",
-   "version": "3.5.1",
-   "licenses": [
-    {
-     "expression": "Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/hound@3.5.1",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"
     }
    ]
   },

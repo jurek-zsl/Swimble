@@ -15,7 +15,7 @@ fn get_resolver() -> &'static TokioResolver {
         TokioResolver::builder_tokio()
             .and_then(|b| b.build())
             .unwrap_or_else(|e| {
-                eprintln!(
+                crate::log!(
                     "[Swimble DNS] Failed to load system DNS config: {}, using default",
                     e
                 );

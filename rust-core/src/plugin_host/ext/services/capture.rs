@@ -171,9 +171,10 @@ impl Stream {
         let mut done = self.done.lock();
         while !*done {
             if self.done_cv.wait_for(&mut done, END_WAIT).timed_out() && !*done {
-                eprintln!(
+                crate::log!(
                     "[plugin {}] capture stream {}: still waiting for a sink callback to return",
-                    self.plugin_key, self.id
+                    self.plugin_key,
+                    self.id
                 );
             }
         }

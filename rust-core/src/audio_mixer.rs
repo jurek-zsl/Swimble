@@ -61,6 +61,8 @@ pub struct FetchedUser {
     pub is_speech: bool,
     /// Left/right gain applied in the mix phase.
     pub gains: [f32; 2],
+    /// How loud we hear them, without the direction in `gains`.
+    pub volume: f32,
     /// 1 or 2 (interleaved).
     pub channels: usize,
     /// Positional or virtual-seating gains apply: a stereo source is
@@ -78,11 +80,23 @@ impl Default for FetchedUser {
             session: 0,
             is_speech: false,
             gains: [1.0, 1.0],
+            volume: 1.0,
             channels: 1,
             spatialized: false,
             pcm: Vec::new(),
             len: 0,
         }
+    }
+}
+
+impl FetchedUser {
+    /// What a recording of this person alone holds.
+    pub fn recorded(&self) -> Vec<i16> {
+        let gain = self.volume / self.channels as f32;
+        self.pcm[..self.len * self.channels]
+            .chunks_exact(self.channels)
+            .map(|frame| crate::recorder::to_i16(frame.iter().sum::<f32>() * gain))
+            .collect()
     }
 }
 
@@ -151,14 +165,23 @@ pub fn render_shared(
     deafened: bool,
     conn: Option<ConnId>,
     out: &mut [f32],
+    mut each_user: Option<&mut dyn FnMut(&FetchedUser)>,
 ) -> usize {
+    let mut show = |fetched: &Fetched| {
+        if let Some(each_user) = &mut each_user {
+            fetched.active().iter().for_each(each_user);
+        }
+    };
     let lock = || mixer.lock().unwrap_or_else(|e| e.into_inner());
     let hooked = conn.filter(|&c| {
         audio_hooks::has_hooks(c, HookKind::SourceFetched)
             || audio_hooks::has_hooks(c, HookKind::OutputAboutToPlay)
     });
     let Some(conn) = hooked else {
-        return lock().render(frames, deafened, out);
+        let mut m = lock();
+        let fetched = m.render_decode(frames);
+        show(&fetched);
+        return m.finish_render(fetched, deafened, out);
     };
     let mut fetched = lock().render_decode(frames);
     for u in fetched.active_mut() {
@@ -172,6 +195,7 @@ pub fn render_shared(
             u.session,
         );
     }
+    show(&fetched);
     let mut mix = {
         let mut m = lock();
         m.render_mix(&fetched);
@@ -294,6 +318,17 @@ impl UserAudioState {
         }
         self.splice.clear();
     }
+}
+
+/// How loud we hear someone, wherever they seem to be.
+fn gain_of(user: &UserAudioState, priority: bool) -> f32 {
+    let quieter = priority && !user.priority;
+    let attenuation = if quieter {
+        PRIORITY_SPEAKER_ATTENUATION
+    } else {
+        1.0
+    };
+    attenuation * user.volume
 }
 
 /// Per-user cap on packets waiting for playback.
@@ -594,7 +629,7 @@ impl AudioMixer {
             let packet_channels = opus_packet_channels(&packet.opus_payload);
             if packet_channels != user.logged_channels {
                 // Diagnostics (once per format change, not per packet).
-                eprintln!(
+                crate::log!(
                     "[audio] session {session_id}: receiving {} Opus, {} ms frames, {} bytes/packet{}",
                     if packet_channels == 2 { "stereo" } else { "mono" },
                     opus_frame_ms(&packet.opus_payload),
@@ -778,6 +813,10 @@ impl AudioMixer {
     /// Returns the number of interleaved samples written to `out`.
     pub fn render(&mut self, frames: usize, deafened: bool, out: &mut [f32]) -> usize {
         let fetched = self.render_decode(frames);
+        self.finish_render(fetched, deafened, out)
+    }
+
+    fn finish_render(&mut self, fetched: Fetched, deafened: bool, out: &mut [f32]) -> usize {
         self.render_mix(&fetched);
         self.recycle(fetched);
         let frames = self.render_frames;
@@ -790,11 +829,7 @@ impl AudioMixer {
         let priority =
             self.self_priority_talking || self.users.values().any(|u| u.priority && u.is_talking);
         for u in self.users.values_mut() {
-            let gain = if priority && !u.priority {
-                PRIORITY_SPEAKER_ATTENUATION
-            } else {
-                1.0
-            } * u.volume;
+            let gain = gain_of(u, priority);
             let gains = if let (Some(position), Some(listener)) = (u.position, &self.listener) {
                 crate::positional::gains_configured(position, listener, self.distance_settings)
             } else if self.spatial {
@@ -946,6 +981,7 @@ impl AudioMixer {
             // after the talking state ended.
             out.is_speech = true;
             out.gains = u.render_gains;
+            out.volume = gain_of(u, priority);
             out.channels = ch;
             out.spatialized = u.spatialized;
             if out.pcm.len() < frames * ch {
@@ -1153,7 +1189,9 @@ mod tests {
             deafened: bool,
             conn: Option<ConnId>,
         ) {
-            self.collect(frames, |out| render_shared(m, frames, deafened, conn, out));
+            self.collect(frames, |out| {
+                render_shared(m, frames, deafened, conn, out, None)
+            });
         }
     }
     fn fixture() -> (AudioMixer, Sink) {
