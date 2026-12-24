@@ -22,6 +22,7 @@ struct TestHandlerInner {
     textures_changed: Vec<u32>,
     comments_changed: Vec<u32>,
     descriptions_changed: Vec<u32>,
+    talking: Vec<(u32, TalkingState)>,
 }
 
 struct TestHandler {
@@ -93,6 +94,12 @@ impl MumbleEventHandler for TestHandler {
             "TestHandler: user {} talking: {} ({:?})",
             session_id, is_talking, talking_state
         );
+        let state = if is_talking {
+            talking_state
+        } else {
+            TalkingState::Passive
+        };
+        self.inner.lock().unwrap().talking.push((session_id, state));
     }
 
     fn on_chat_message(&self, message: ChatMessage) {
@@ -1507,4 +1514,198 @@ async fn bans_are_enforced_and_can_be_lifted() {
     for client in [&admin, &guest, &again] {
         client.disconnect();
     }
+}
+
+/// The original Mumble client in its container (scripts/test_original_mumble.sh).
+mod original {
+    use std::process::{Child, Command, Stdio};
+
+    pub fn run(script: &str) -> Vec<u8> {
+        let output = command(script).output().expect("docker runs");
+        output.stdout
+    }
+    pub fn start(script: &str) -> Child {
+        command(script).stdout(Stdio::piped()).spawn().unwrap()
+    }
+    fn command(script: &str) -> Command {
+        let mut command = Command::new("docker");
+        command.args(["exec", "swimble-original", "bash", "-c", script]);
+        command
+    }
+    /// The chat log, as the client shows it.
+    pub fn log(kind: &str) -> String {
+        let script = format!(
+            "xdotool mousemove 120 390 click 1 key ctrl+a ctrl+c; sleep 0.3; timeout 3 xclip -o -selection clipboard -t {kind}"
+        );
+        String::from_utf8_lossy(&run(&script)).into_owned()
+    }
+}
+
+/// The share of the sound's energy at `frequency`, and its overall level.
+fn tone(samples: &[f32], frequency: f32) -> (f32, f32) {
+    let (mut re, mut im, mut total) = (0.0f64, 0.0f64, 0.0f64);
+    for (i, &s) in samples.iter().enumerate() {
+        let angle = i as f64 * frequency as f64 * std::f64::consts::TAU / 48000.0;
+        re += s as f64 * angle.cos();
+        im += s as f64 * angle.sin();
+        total += (s as f64).powi(2);
+    }
+    let n = samples.len().max(1) as f64;
+    let share = 2.0 * (re * re + im * im) / n / total.max(1e-12);
+    (share as f32, (total / n).sqrt() as f32)
+}
+
+/// Swimble speaks a 600 Hz tone for a second; what the original client plays.
+async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> (f32, f32) {
+    let recorder = original::start(
+        "timeout 2.2 parec -d ears.monitor --raw --format=s16le --rate=48000 --channels=1",
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut clock = tokio::time::interval(Duration::from_millis(20));
+    for block in 0..50 {
+        clock.tick().await;
+        let samples = (0..960)
+            .map(|i| {
+                let t = (block * 960 + i) as f32 / 48000.0;
+                (t * 600.0 * std::f32::consts::TAU).sin() * 0.3
+            })
+            .collect();
+        client.push_mic_pcm(samples, target);
+    }
+    client.finish_mic_stream();
+    let bytes = tokio::task::spawn_blocking(|| recorder.wait_with_output().unwrap().stdout)
+        .await
+        .unwrap();
+    let samples: Vec<f32> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
+        .skip_while(|s| s.abs() < 0.01)
+        .take(24000)
+        .collect();
+    tone(&samples, 600.0)
+}
+
+/// The original client speaks a 440 Hz tone with push-to-talk; what Swimble plays.
+async fn heard_by_swimble(client: &MumbleClient) -> (f32, f32) {
+    let mut speech = original::start(
+        "(sox -q -n -r 48000 -c 1 -b 16 -e signed -t raw - synth 1.6 sine 440 vol 0.4 | pacat -d mic --raw --format=s16le --rate=48000 --channels=1) & \
+         sleep 0.3; mumble rpc starttalking; sleep 1; mumble rpc stoptalking; wait",
+    );
+    let mut heard = Vec::new();
+    let mut clock = tokio::time::interval(Duration::from_millis(20));
+    for _ in 0..150 {
+        clock.tick().await;
+        let out = client.pull_speaker_pcm(960);
+        heard.extend(out.as_chunks::<2>().0.iter().map(|pair| pair[0]));
+    }
+    let _ = speech.wait();
+    let samples: Vec<f32> = heard
+        .into_iter()
+        .skip_while(|s| s.abs() < 0.01)
+        .skip(4800)
+        .take(24000)
+        .collect();
+    tone(&samples, 440.0)
+}
+
+/// Both directions against the original client, not only another Swimble, so a
+/// mistake made the same way when sending and receiving can't hide.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "run scripts/test_original_mumble.sh"]
+async fn original_mumble_client_interoperates() {
+    let clear = |(share, level): (f32, f32)| share > 0.8 && level > 0.02;
+    let silent = |(_, level): (f32, f32)| level < 0.005;
+
+    let (client, inner) = login(
+        "127.0.0.1",
+        64739,
+        "SuperUser",
+        Some("swimble-local-acl-fixture"),
+    )
+    .await;
+    let user = |name: &str| {
+        let inner = inner.lock().unwrap();
+        inner.users.iter().find(|u| u.name == name).cloned()
+    };
+    wait_for(|| user("Original").is_some() && user("SuperUser").is_some()).await;
+    let them = user("Original").unwrap().session_id;
+
+    // Voice in the same channel, and that speech is seen to end.
+    let heard = heard_by_swimble(&client).await;
+    assert!(clear(heard), "Swimble hears the original client: {heard:?}");
+    let states = inner.lock().unwrap().talking.clone();
+    assert!(states.contains(&(them, TalkingState::Talking)));
+    assert_eq!(states.last(), Some(&(them, TalkingState::Passive)));
+    let heard = heard_by_original(&client, None).await;
+    assert!(clear(heard), "the original client hears Swimble: {heard:?}");
+
+    // Text and an image, both ways.
+    client.send_chat_message(0, "<b>bold</b> from Swimble &amp; co".into());
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC";
+    client.send_chat_message(0, format!("<img src=\"data:image/png;base64,{png}\"/>"));
+    client.send_message_to(vec![], vec![], vec![them], "only for you".into());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let text = original::log("UTF8_STRING");
+    assert!(text.contains("bold from Swimble & co"), "{text}");
+    assert!(text.contains("only for you"), "{text}");
+    assert!(original::log("text/html").contains("<img"), "image shown");
+    original::run(
+        "xdotool mousemove 120 421 click 1 type 'typed <here> & sent'; xdotool key Return",
+    );
+    wait_for(|| {
+        let inner = inner.lock().unwrap();
+        let mut messages = inner.chat_messages.iter();
+        messages.any(|m| {
+            m.sender_session == them && m.html_body.contains("typed &lt;here&gt; &amp; sent")
+        })
+    })
+    .await;
+
+    // Mute, recording and priority speaker.
+    original::run("mumble rpc mute");
+    wait_for(|| user("Original").unwrap().is_self_muted).await;
+    original::run("mumble rpc unmute");
+    wait_for(|| !user("Original").unwrap().is_self_muted).await;
+    original::run("xdotool mousemove 159 43 click 1; sleep 1; xdotool mousemove 306 105 click 1");
+    wait_for(|| user("Original").unwrap().is_recording).await;
+    original::run("xdotool mousemove 493 105 click 1; sleep 0.5; xdotool key Escape");
+    wait_for(|| !user("Original").unwrap().is_recording).await;
+    client.set_recording_state(true);
+    client.set_user_priority_speaker(them, true);
+    wait_for(|| user("Original").unwrap().is_priority_speaker).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    client.set_recording_state(false);
+    client.set_user_priority_speaker(them, false);
+    let text = original::log("UTF8_STRING").to_lowercase();
+    assert!(text.contains("superuser started recording"), "{text}");
+    assert!(text.contains("priority speaker"), "{text}");
+
+    // From another channel nothing is heard, except by whisper, shout and listening.
+    client.create_channel(0, "Side".into(), String::new(), 0, true);
+    wait_for(|| user("SuperUser").unwrap().channel_id != 0).await;
+    let heard = heard_by_original(&client, None).await;
+    assert!(silent(heard), "another channel is silent: {heard:?}");
+    let target = |id, sessions, channel_id| mumble_core::VoiceTargetConfig {
+        id,
+        sessions,
+        channel_id,
+        group: None,
+        links: false,
+        children: false,
+    };
+    client.set_voice_target(target(1, vec![them], None));
+    client.set_voice_target(target(2, vec![], Some(0)));
+    let whisper = heard_by_original(&client, Some(1)).await;
+    assert!(clear(whisper), "whisper: {whisper:?}");
+    let shout = heard_by_original(&client, Some(2)).await;
+    assert!(clear(shout), "shout: {shout:?}");
+    let heard = heard_by_swimble(&client).await;
+    assert!(silent(heard), "not listening: {heard:?}");
+    client.set_channel_listening(0, true);
+    wait_for(|| user("SuperUser").unwrap().listening_channels == [0]).await;
+    let heard = heard_by_swimble(&client).await;
+    assert!(clear(heard), "listening: {heard:?}");
+    client.disconnect();
 }
