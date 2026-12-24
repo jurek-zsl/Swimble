@@ -37,6 +37,11 @@ struct Handler {
 }
 
 impl MumbleEventHandler for Handler {
+    fn on_server_event(&self, _: mumble_core::ServerEvent) {}
+    fn on_operation_finished(&self, _: mumble_core::OperationResult) {}
+    fn on_context_actions_updated(&self, _: Vec<mumble_core::ContextActionInfo>) {}
+    fn on_users_resolved(&self, _: Vec<mumble_core::ResolvedUser>) {}
+    fn on_recording_finished(&self, _: mumble_core::RecordingResult) {}
     fn on_server_identity_challenge(&self, c: mumble_core::ServerIdentityChallenge) {
         panic!("unexpected certificate challenge: {c:?}");
     }
@@ -89,6 +94,7 @@ async fn server_fingerprint() -> Option<String> {
         PORT,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let challenge = failure.lock().unwrap().take();
@@ -98,6 +104,21 @@ async fn server_fingerprint() -> Option<String> {
 async fn connect(name: &str, fingerprint: &str) -> (Arc<MumbleClient>, Arc<Handler>, ConnId) {
     struct Fwd(Arc<Handler>);
     impl MumbleEventHandler for Fwd {
+        fn on_server_event(&self, v: mumble_core::ServerEvent) {
+            self.0.on_server_event(v)
+        }
+        fn on_operation_finished(&self, v: mumble_core::OperationResult) {
+            self.0.on_operation_finished(v)
+        }
+        fn on_context_actions_updated(&self, v: Vec<mumble_core::ContextActionInfo>) {
+            self.0.on_context_actions_updated(v)
+        }
+        fn on_users_resolved(&self, v: Vec<mumble_core::ResolvedUser>) {
+            self.0.on_users_resolved(v)
+        }
+        fn on_recording_finished(&self, v: mumble_core::RecordingResult) {
+            self.0.on_recording_finished(v)
+        }
         fn on_server_identity_challenge(&self, c: mumble_core::ServerIdentityChallenge) {
             self.0.on_server_identity_challenge(c)
         }

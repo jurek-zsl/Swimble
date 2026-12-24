@@ -111,11 +111,7 @@ fn fit_bandwidth(requested: u32, units: u32, budget: u32, overhead: u32) -> (u32
         }
     }
     let best = room(6);
-    (
-        requested.min(best.max(MIN_BITRATE)),
-        6,
-        best >= MIN_BITRATE,
-    )
+    (requested.min(best.max(MIN_BITRATE)), 6, best >= MIN_BITRATE)
 }
 
 /// Channel count of an Opus packet (TOC byte, RFC 6716 §3.1).
@@ -402,7 +398,11 @@ impl AudioMixer {
     fn packet_overhead(&self) -> u32 {
         // Modern: type, target, frame number, Opus tag + length, terminator.
         // Legacy: header, sequence, length.
-        let framing = if self.modern { 1 + 2 + 5 + 3 + 2 } else { 1 + 5 + 2 };
+        let framing = if self.modern {
+            1 + 2 + 5 + 3 + 2
+        } else {
+            1 + 5 + 2
+        };
         let position = match (&self.listener, self.modern) {
             (None, _) => 0,
             (Some(_), true) => 14,

@@ -15,6 +15,8 @@ struct TestHandlerInner {
     channels: Vec<ChannelInfo>,
     users: Vec<UserInfo>,
     chat_messages: Vec<ChatMessage>,
+    events: Vec<mumble_core::ServerEvent>,
+    operations: Vec<mumble_core::OperationResult>,
     textures_changed: Vec<u32>,
     comments_changed: Vec<u32>,
     descriptions_changed: Vec<u32>,
@@ -44,6 +46,15 @@ impl TestHandler {
 }
 
 impl MumbleEventHandler for TestHandler {
+    fn on_server_event(&self, event: mumble_core::ServerEvent) {
+        self.inner.lock().unwrap().events.push(event);
+    }
+    fn on_operation_finished(&self, result: mumble_core::OperationResult) {
+        self.inner.lock().unwrap().operations.push(result);
+    }
+    fn on_context_actions_updated(&self, _: Vec<mumble_core::ContextActionInfo>) {}
+    fn on_users_resolved(&self, _: Vec<mumble_core::ResolvedUser>) {}
+    fn on_recording_finished(&self, _: mumble_core::RecordingResult) {}
     fn on_server_identity_challenge(&self, challenge: mumble_core::ServerIdentityChallenge) {
         panic!("Unexpected certificate challenge after explicit test pin: {challenge:?}");
     }
@@ -176,6 +187,7 @@ async fn test_murmur_live_integration() {
         64738,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     assert!(
@@ -196,6 +208,7 @@ async fn test_murmur_live_integration() {
         64738,
         Some("00".into()),
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     assert!(
@@ -355,7 +368,8 @@ async fn test_acl_admin_fixture() {
         "127.0.0.1",
         64739,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -649,7 +663,8 @@ async fn test_live_voice_stereo_and_deafening() {
         "127.0.0.1",
         64738,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -725,7 +740,8 @@ async fn undeafen_then_unmute_restores_transmission() {
         "127.0.0.1",
         64738,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -832,6 +848,7 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
         64738,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let fingerprint = failure.lock().unwrap().take().unwrap().fingerprint;
@@ -868,7 +885,9 @@ async fn native_audio_bridge_recording_and_forced_tcp() {
     unsafe {
         mumble_core::audio_io::swimble_audio_active(handle, true);
     }
-    assert!(receiver.start_recording(path.to_str().unwrap().into()));
+    assert!(receiver
+        .start_recording(path.to_str().unwrap().into())
+        .is_ok());
     let tone: Vec<f32> = (0..960)
         .map(|i| (i as f32 * 440.0 * 2.0 * std::f32::consts::PI / 48000.0).sin() * 0.2)
         .collect();
@@ -996,7 +1015,9 @@ async fn assert_recording_gate(client: &Arc<MumbleClient>, rate: u32, loopback: 
         ("release", 0, 0.2, -1, 0.7),
     ] {
         let path = directory.path().join(format!("{name}.wav"));
-        assert!(client.start_recording(path.to_str().unwrap().into()));
+        assert!(client
+            .start_recording(path.to_str().unwrap().into())
+            .is_ok());
         let mut preview_energy = 0.0f32;
         for (target, sample, blocks) in [
             (initial_target, initial_sample, 20),
@@ -1097,6 +1118,7 @@ async fn live_server_forbidding_recording_is_honoured() {
         64739,
         None,
         Arc::clone(&failure),
+        &Default::default(),
     )
     .await;
     let fingerprint = failure
@@ -1117,7 +1139,9 @@ async fn live_server_forbidding_recording_is_honoured() {
     wait_for(|| client.get_connection_status() == ConnectionStatus::Connected).await;
     wait_for(|| !client.recording_allowed()).await;
     let dir = tempfile::tempdir().unwrap();
-    assert!(!client.start_recording(dir.path().join("x.wav").to_string_lossy().into()));
+    assert!(client
+        .start_recording(dir.path().join("x.wav").to_string_lossy().into())
+        .is_err());
     client.disconnect();
 }
 
@@ -1135,7 +1159,8 @@ async fn avatars_and_comments_are_fetched_on_demand() {
         "127.0.0.1",
         64738,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());
@@ -1192,9 +1217,9 @@ async fn avatars_and_comments_are_fetched_on_demand() {
     let changed_lines = || {
         seen.lock()
             .unwrap()
-            .chat_messages
+            .events
             .iter()
-            .filter(|m| m.html_body.contains("changed avatar"))
+            .filter(|e| e.kind == mumble_core::ServerEventKind::AvatarChanged)
             .count()
     };
     wait_for(|| changed_lines() == 1).await;
@@ -1222,9 +1247,9 @@ async fn avatars_and_comments_are_fetched_on_demand() {
     let comment_lines = || {
         seen.lock()
             .unwrap()
-            .chat_messages
+            .events
             .iter()
-            .filter(|m| m.html_body.contains("changed comment"))
+            .filter(|e| e.kind == mumble_core::ServerEventKind::CommentChanged)
             .count()
     };
     wait_for(|| comment_lines() == 1).await;
@@ -1259,7 +1284,8 @@ async fn channel_descriptions_are_fetched_on_demand() {
         "127.0.0.1",
         64738,
         None,
-        Arc::clone(&failure)
+        Arc::clone(&failure),
+        &Default::default(),
     )
     .await
     .is_err());

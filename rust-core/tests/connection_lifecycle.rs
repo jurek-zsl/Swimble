@@ -26,6 +26,13 @@ enum Ev {
     Error(ConnectionErrorKind, String),
     Channels(Vec<String>),
     CommandFailed(String, String),
+    Server(mumble_core::ServerEvent),
+    Operation(mumble_core::OperationResult),
+    Actions(Vec<mumble_core::ContextActionInfo>),
+    Resolved(Vec<mumble_core::ResolvedUser>),
+    Chat(ChatMessage),
+    Bans(Vec<BanEntryInfo>),
+    Stats(UserStatsInfo),
     Ping(f32, f32),
 }
 
@@ -51,6 +58,19 @@ impl Recorder {
 }
 
 impl MumbleEventHandler for Recorder {
+    fn on_server_event(&self, e: mumble_core::ServerEvent) {
+        self.push(Ev::Server(e));
+    }
+    fn on_operation_finished(&self, r: mumble_core::OperationResult) {
+        self.push(Ev::Operation(r));
+    }
+    fn on_context_actions_updated(&self, a: Vec<mumble_core::ContextActionInfo>) {
+        self.push(Ev::Actions(a));
+    }
+    fn on_users_resolved(&self, u: Vec<mumble_core::ResolvedUser>) {
+        self.push(Ev::Resolved(u));
+    }
+    fn on_recording_finished(&self, _: mumble_core::RecordingResult) {}
     fn on_server_identity_challenge(&self, c: ServerIdentityChallenge) {
         panic!("unexpected identity challenge: {c:?}");
     }
@@ -63,14 +83,20 @@ impl MumbleEventHandler for Recorder {
     }
     fn on_users_updated(&self, _: Vec<UserInfo>) {}
     fn on_user_talking_changed(&self, _: u32, _: bool, _: TalkingState) {}
-    fn on_chat_message(&self, _: ChatMessage) {}
+    fn on_chat_message(&self, m: ChatMessage) {
+        self.push(Ev::Chat(m));
+    }
     fn on_ping_updated(&self, t: f32, u: f32, _: bool) {
         self.push(Ev::Ping(t, u));
     }
     fn on_server_connection_info_updated(&self, _: ServerConnectionInfo) {}
     fn on_registered_users_updated(&self, _: Vec<RegisteredUser>) {}
-    fn on_ban_list_updated(&self, _: Vec<BanEntryInfo>) {}
-    fn on_user_stats_received(&self, _: UserStatsInfo) {}
+    fn on_ban_list_updated(&self, b: Vec<BanEntryInfo>) {
+        self.push(Ev::Bans(b));
+    }
+    fn on_user_stats_received(&self, s: UserStatsInfo) {
+        self.push(Ev::Stats(s));
+    }
     fn on_connection_error(&self, k: ConnectionErrorKind, m: String) {
         self.push(Ev::Error(k, m));
     }
@@ -110,6 +136,14 @@ enum Behavior {
         /// Send the full CryptSetup once more after this delay (what Murmur
         /// answers to a resync request).
         crypt_again: Option<Duration>,
+    },
+    /// Normal login with a user (session 1) in two channels, then `send`.
+    /// Answers pings, ban list queries (with `bans`, replaced by an update)
+    /// and user queries; refuses `RequestBlob`-free actions named "Denied".
+    Scripted {
+        send: Vec<(u16, Vec<u8>)>,
+        bans: Arc<Mutex<Vec<proto::ban_list::BanEntry>>>,
+        received: Arc<Mutex<Vec<(u16, Vec<u8>)>>>,
     },
     /// Completes login and then never reads another byte.
     StallAfterSync,
@@ -296,6 +330,103 @@ async fn start_mock(behavior: Behavior) -> Mock {
                                         // Echo the timestamp like Murmur does.
                                         if write_raw_packet(&mut wr, TYPE_PING, &p.payload).await.is_err() { return; }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    Behavior::Scripted {
+                        send,
+                        bans,
+                        received,
+                    } => {
+                        let channel = |id: u32, name: &str| {
+                            pkt(
+                                TYPE_CHANNEL_STATE,
+                                &proto::ChannelState {
+                                    channel_id: Some(id),
+                                    parent: (id != 0).then_some(0),
+                                    name: Some(name.into()),
+                                    ..Default::default()
+                                },
+                            )
+                        };
+                        let mut first = vec![
+                            channel(0, "Root"),
+                            channel(1, "Lobby"),
+                            pkt(
+                                TYPE_USER_STATE,
+                                &proto::UserState {
+                                    session: Some(1),
+                                    name: Some("me".into()),
+                                    channel_id: Some(0),
+                                    ..Default::default()
+                                },
+                            ),
+                            pkt(
+                                TYPE_SERVER_SYNC,
+                                &proto::ServerSync {
+                                    session: Some(1),
+                                    welcome_text: Some("<b>Hi</b>".into()),
+                                    ..Default::default()
+                                },
+                            ),
+                        ];
+                        first.extend(send);
+                        for (t, p) in first {
+                            if write_raw_packet(&mut wr, t, &p).await.is_err() {
+                                return;
+                            }
+                        }
+                        while let Ok(p) = read_packet(&mut rd).await {
+                            received
+                                .lock()
+                                .unwrap()
+                                .push((p.type_id, p.payload.to_vec()));
+                            let mut reply = None;
+                            if p.type_id == TYPE_PING {
+                                reply = Some((TYPE_PING, p.payload.to_vec()));
+                            } else if p.type_id == TYPE_BAN_LIST {
+                                let list = proto::BanList::decode(&p.payload[..]).unwrap();
+                                if list.query() {
+                                    let bans = bans.lock().unwrap().clone();
+                                    reply = Some(pkt(
+                                        TYPE_BAN_LIST,
+                                        &proto::BanList { bans, query: None },
+                                    ));
+                                } else {
+                                    *bans.lock().unwrap() = list.bans;
+                                }
+                            } else if p.type_id == TYPE_CHANNEL_STATE {
+                                let c = proto::ChannelState::decode(&p.payload[..]).unwrap();
+                                if c.name() == "Denied" {
+                                    reply = Some(pkt(
+                                        TYPE_PERMISSION_DENIED,
+                                        &proto::PermissionDenied {
+                                            permission: Some(0x40),
+                                            channel_id: Some(1),
+                                            session: Some(1),
+                                            r#type: Some(1),
+                                            ..Default::default()
+                                        },
+                                    ));
+                                }
+                            } else if p.type_id == TYPE_QUERY_USERS {
+                                reply = Some(pkt(
+                                    TYPE_QUERY_USERS,
+                                    &proto::QueryUsers {
+                                        ids: vec![7],
+                                        names: vec!["Seven".into()],
+                                    },
+                                ));
+                            } else if p.type_id == TYPE_CONTEXT_ACTION {
+                                let a = proto::ContextAction::decode(&p.payload[..]).unwrap();
+                                if a.action == "hang up" {
+                                    return;
+                                }
+                            }
+                            if let Some((t, p)) = reply {
+                                if write_raw_packet(&mut wr, t, &p).await.is_err() {
+                                    return;
                                 }
                             }
                         }
@@ -699,7 +830,9 @@ async fn recording_follows_server_policy() {
     let (c, _rec) = client();
     connect(&c, "127.0.0.1", &denied);
     eventually("policy received", 5, || !c.recording_allowed()).await;
-    assert!(!c.start_recording(dir.path().join("denied.wav").to_string_lossy().into()));
+    assert!(c
+        .start_recording(dir.path().join("denied.wav").to_string_lossy().into())
+        .is_err());
     assert!(!c.get_server_connection_info().recording_allowed);
 
     let allowed = start_mock(Behavior::Sync {
@@ -719,6 +852,335 @@ async fn recording_follows_server_policy() {
         c.recording_allowed(),
         "policy must not leak across connections"
     );
-    assert!(c.start_recording(dir.path().join("ok.wav").to_string_lossy().into()));
+    assert!(c
+        .start_recording(dir.path().join("ok.wav").to_string_lossy().into())
+        .is_ok());
     c.stop_recording();
+}
+
+// ------------------------------------------------- events and operations
+
+type Received = Arc<Mutex<Vec<(u16, Vec<u8>)>>>;
+
+async fn scripted(
+    send: Vec<(u16, Vec<u8>)>,
+    bans: Vec<proto::ban_list::BanEntry>,
+) -> (
+    Arc<MumbleClient>,
+    Recorder,
+    Received,
+    Arc<Mutex<Vec<proto::ban_list::BanEntry>>>,
+) {
+    let received = Received::default();
+    let bans = Arc::new(Mutex::new(bans));
+    let mock = start_mock(Behavior::Scripted {
+        send,
+        bans: Arc::clone(&bans),
+        received: Arc::clone(&received),
+    })
+    .await;
+    let (c, rec) = client();
+    connect(&c, "127.0.0.1", &mock);
+    eventually("connected", 5, || {
+        c.get_connection_status() == ConnectionStatus::Connected
+    })
+    .await;
+    (c, rec, received, bans)
+}
+
+fn finished(rec: &Recorder, id: u64) -> Option<mumble_core::OperationResult> {
+    rec.all().into_iter().find_map(|e| match e {
+        Ev::Operation(r) if r.id == id => Some(r),
+        _ => None,
+    })
+}
+
+fn server_events(rec: &Recorder) -> Vec<mumble_core::ServerEvent> {
+    rec.all()
+        .into_iter()
+        .filter_map(|e| match e {
+            Ev::Server(e) => Some(e),
+            _ => None,
+        })
+        .collect()
+}
+
+/// PRO-10: the result of a command is what the server decided, not "sent".
+#[tokio::test(flavor = "multi_thread")]
+async fn commands_report_what_the_server_decided() {
+    use mumble_core::OperationStatus;
+    let (c, rec, _, _) = scripted(vec![], vec![]).await;
+    let ok = c.create_channel(0, "Fine".into(), String::new(), 0, false);
+    let denied = c.create_channel(0, "Denied".into(), String::new(), 0, false);
+    let also_ok = c.create_channel(0, "Fine too".into(), String::new(), 0, false);
+    assert!(ok != 0 && denied != ok && also_ok != denied);
+    eventually("three results", 5, || {
+        [ok, denied, also_ok]
+            .iter()
+            .all(|id| finished(&rec, *id).is_some())
+    })
+    .await;
+    assert_eq!(
+        finished(&rec, ok).unwrap().status,
+        OperationStatus::Accepted
+    );
+    assert_eq!(
+        finished(&rec, also_ok).unwrap().status,
+        OperationStatus::Accepted
+    );
+    let refusal = finished(&rec, denied).unwrap();
+    assert_eq!(refusal.status, OperationStatus::Denied);
+    let denial = refusal.denial.expect("why");
+    assert_eq!(denial.channel_name.as_deref(), Some("Lobby"));
+    assert_eq!(denial.permission, Some(0x40));
+    // Once disconnected nothing can be sent, and that is said.
+    c.disconnect();
+    assert_eq!(c.remove_channel(1), 0);
+    assert!(rec.all().iter().any(|e| matches!(e, Ev::CommandFailed(..))));
+}
+
+/// Server activity arrives as typed events, never as English chat text.
+#[tokio::test(flavor = "multi_thread")]
+async fn server_activity_is_typed() {
+    use mumble_core::ServerEventKind as K;
+    let other = |f: fn(&mut proto::UserState)| {
+        let mut u = proto::UserState {
+            session: Some(2),
+            ..Default::default()
+        };
+        f(&mut u);
+        pkt(TYPE_USER_STATE, &u)
+    };
+    let send = vec![
+        other(|u| {
+            u.name = Some("Bob".into());
+            u.channel_id = Some(0);
+        }),
+        other(|u| u.channel_id = Some(1)),
+        // Without a session this names nobody.
+        pkt(TYPE_USER_STATE, &proto::UserState::default()),
+        pkt(
+            TYPE_CHANNEL_STATE,
+            &proto::ChannelState {
+                channel_id: Some(1),
+                name: Some("Hall".into()),
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_USER_REMOVE,
+            &proto::UserRemove {
+                session: 2,
+                actor: Some(1),
+                reason: Some("bye".into()),
+                ban: Some(false),
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_CONTEXT_ACTION_MODIFY,
+            &proto::ContextActionModify {
+                action: "x".into(),
+                text: Some("Do X".into()),
+                context: Some(4),
+                operation: Some(0),
+            },
+        ),
+    ];
+    let (c, rec, received, _) = scripted(send, vec![]).await;
+    eventually("menu action", 5, || {
+        rec.all().iter().any(|e| matches!(e, Ev::Actions(_)))
+    })
+    .await;
+    let kinds: Vec<K> = server_events(&rec).iter().map(|e| e.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            K::Connected,
+            K::UserConnected,
+            K::UserMoved,
+            K::ChannelRenamed,
+            K::UserKicked
+        ]
+    );
+    let kick = server_events(&rec).pop().unwrap();
+    assert_eq!(kick.target.unwrap().name, "Bob");
+    assert!(kick.actor.unwrap().is_self);
+    assert_eq!(kick.text.as_deref(), Some("bye"));
+    assert!(!c.get_users().iter().any(|u| u.session_id == 0));
+    let chats: Vec<ChatMessage> = rec
+        .all()
+        .into_iter()
+        .filter_map(|e| match e {
+            Ev::Chat(m) => Some(m),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(chats.len(), 1, "only the welcome text is chat: {chats:?}");
+    assert!(chats[0].from_server && !chats[0].is_private);
+
+    c.trigger_context_action("x".into(), Some(1), None);
+    eventually("action sent", 5, || {
+        received.lock().unwrap().iter().any(|(t, p)| {
+            *t == TYPE_CONTEXT_ACTION
+                && proto::ContextAction::decode(&p[..])
+                    .is_ok_and(|a| a.action == "x" && a.session == Some(1))
+        })
+    })
+    .await;
+    c.query_users(vec![7], vec![]);
+    eventually("names resolved", 5, || {
+        rec.all()
+            .iter()
+            .any(|e| matches!(e, Ev::Resolved(u) if u[0].name == "Seven"))
+    })
+    .await;
+    c.trigger_context_action("hang up".into(), None, None);
+    eventually("disconnected event", 5, || {
+        server_events(&rec)
+            .last()
+            .is_some_and(|e| e.kind == K::Disconnected)
+    })
+    .await;
+}
+
+/// PRO-09: the ban list is only written when it is still the one edited.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_ban_list_is_not_overwritten() {
+    use mumble_core::OperationStatus;
+    let entry = |last: u8| proto::ban_list::BanEntry {
+        address: vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 10, 0, 0, last],
+        mask: 128,
+        name: Some(format!("user{last}")),
+        ..Default::default()
+    };
+    let (c, rec, _, stored) = scripted(vec![], vec![entry(1), entry(2)]).await;
+    c.request_ban_list();
+    let lists = || {
+        rec.all()
+            .into_iter()
+            .filter_map(|e| match e {
+                Ev::Bans(b) => Some(b),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    eventually("list", 5, || !lists().is_empty()).await;
+    let base = lists()[0].clone();
+    assert_eq!(base.len(), 2);
+
+    // Unchanged on the server: written.
+    let id = c.update_ban_list(base.clone(), base[1..].to_vec()).unwrap();
+    eventually("written", 5, || finished(&rec, id).is_some()).await;
+    assert_eq!(
+        finished(&rec, id).unwrap().status,
+        OperationStatus::Accepted
+    );
+    assert_eq!(stored.lock().unwrap().len(), 1);
+    eventually("new list reported", 5, || {
+        lists().last().is_some_and(|l| l.len() == 1)
+    })
+    .await;
+
+    // Somebody else added a ban since: nothing is written.
+    let base = lists().last().unwrap().clone();
+    stored.lock().unwrap().push(entry(9));
+    let id = c.update_ban_list(base, vec![]).unwrap();
+    eventually("conflict", 5, || finished(&rec, id).is_some()).await;
+    assert_eq!(
+        finished(&rec, id).unwrap().status,
+        OperationStatus::Conflict
+    );
+    assert_eq!(stored.lock().unwrap().len(), 2);
+
+    // A new entry that would ban everybody never leaves the client.
+    let mut everybody = lists()[0][0].clone();
+    everybody.mask = 0;
+    assert!(c.update_ban_list(vec![], vec![everybody]).is_err());
+    // Mumble 1.5 (no version given here) knows no partial bans.
+    assert!(c.ban_user(1, None, true, false).is_err());
+    assert!(c.ban_user(1, None, false, false).is_err());
+    c.disconnect();
+}
+
+/// A server without Opus cannot be talked to; the user is told, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn servers_without_opus_are_refused() {
+    let send = vec![pkt(
+        TYPE_CODEC_VERSION,
+        &proto::CodecVersion {
+            opus: Some(false),
+            ..Default::default()
+        },
+    )];
+    let mock = start_mock(Behavior::Scripted {
+        send,
+        bans: Default::default(),
+        received: Default::default(),
+    })
+    .await;
+    let (c, rec) = client();
+    connect(&c, "127.0.0.1", &mock);
+    eventually("failed", 5, || {
+        rec.last_status() == Some(ConnectionStatus::Failed)
+    })
+    .await;
+    assert!(server_events(&rec)
+        .iter()
+        .any(|e| e.kind == mumble_core::ServerEventKind::CodecIncompatible));
+    assert!(!c.reconnect_allowed());
+}
+
+/// Statistics the server left out stay unknown, and a numbers-only reply
+/// keeps the details received before.
+#[tokio::test(flavor = "multi_thread")]
+async fn missing_statistics_stay_unknown() {
+    let send = vec![
+        pkt(
+            TYPE_USER_STATS,
+            &proto::UserStats {
+                session: Some(1),
+                bandwidth: Some(5000),
+                udp_ping_avg: Some(20.0),
+                udp_ping_var: Some(9.0),
+                version: Some(proto::Version {
+                    version_v2: Some((1 << 48) | (5 << 32) | (3 << 16)),
+                    ..Default::default()
+                }),
+                address: Some(vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 127, 0, 0, 1]),
+                ..Default::default()
+            },
+        ),
+        pkt(
+            TYPE_USER_STATS,
+            &proto::UserStats {
+                session: Some(1),
+                stats_only: Some(true),
+                idlesecs: Some(12),
+                ..Default::default()
+            },
+        ),
+    ];
+    let (c, rec, _, _) = scripted(send, vec![]).await;
+    let stats = || {
+        rec.all()
+            .into_iter()
+            .filter_map(|e| match e {
+                Ev::Stats(s) => Some(s),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    eventually("both replies", 5, || stats().len() == 2).await;
+    let first = &stats()[0];
+    assert_eq!(first.bandwidth_kbps, Some(40.0));
+    assert_eq!(first.udp_ping_dev_ms, Some(3.0));
+    assert_eq!(first.version.as_deref(), Some("1.5.3"));
+    assert_eq!(first.ip_address.as_deref(), Some("127.0.0.1"));
+    assert_eq!(first.online_seconds, None);
+    assert_eq!(first.from_client, None);
+    let second = &stats()[1];
+    assert_eq!(second.version.as_deref(), Some("1.5.3"));
+    assert_eq!(second.idle_seconds, Some(12));
+    c.disconnect();
 }

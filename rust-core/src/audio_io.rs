@@ -77,7 +77,7 @@ pub struct AudioPort {
     pub metrics: Mutex<crate::AudioMetrics>,
     pub diagnostics: AtomicBool,
     pub loopback: std::sync::atomic::AtomicU32,
-    recorder: Mutex<Option<hound::WavWriter<std::io::BufWriter<std::fs::File>>>>,
+    recorder: crate::recorder::RecorderSlot,
     /// The worker thread (set once it runs), for [`AudioPort::wake`].
     worker: OnceLock<std::thread::Thread>,
     /// The worker is not rendering (nothing to play): the playback callback
@@ -131,7 +131,7 @@ impl AudioPort {
             metrics: Mutex::new(crate::AudioMetrics::default()),
             diagnostics: AtomicBool::new(false),
             loopback: std::sync::atomic::AtomicU32::new(0),
-            recorder: Mutex::new(None),
+            recorder: Default::default(),
             worker: OnceLock::new(),
             render_idle: AtomicBool::new(true),
             // Until the worker publishes it, every block reaches the worker.
@@ -166,24 +166,25 @@ impl AudioPort {
             self.wake();
         }
     }
-    pub fn start_recording(&self, path: String) -> Result<(), hound::Error> {
-        let file = hound::WavWriter::create(
-            path,
-            hound::WavSpec {
-                channels: 2,
-                sample_rate: 48000,
-                bits_per_sample: 16,
-                sample_format: hound::SampleFormat::Int,
-            },
-        )?;
-        *self.recorder.lock().unwrap() = Some(file);
+    /// Start recording to `path`; a recording in progress is completed first.
+    /// `finished` runs once on the recorder thread.
+    pub fn start_recording(
+        &self,
+        path: &str,
+        finished: Box<dyn FnOnce(crate::RecordingResult) + Send>,
+    ) -> Result<(), String> {
+        self.stop_recording();
+        let recorder = crate::recorder::Recorder::start(path, finished)?;
+        *self.recorder.lock() = Some(recorder);
         // Recording keeps the worker rendering and capturing.
         self.wake();
         Ok(())
     }
+    /// Complete the file (bounded wait, never holding the audio worker).
     pub fn stop_recording(&self) {
-        if let Some(file) = self.recorder.lock().unwrap().take() {
-            let _ = file.finalize();
+        let recorder = self.recorder.lock().take();
+        if let Some(recorder) = recorder {
+            recorder.stop();
         }
     }
 }
@@ -480,7 +481,7 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
         let conn = client
             .plugin_connection_id()
             .map(crate::plugin_host::connections::ConnId);
-        let recording = port.recorder.lock().unwrap().is_some();
+        let recording = port.recorder.is_recording();
         let diagnostics = port.diagnostics.load(Ordering::Relaxed);
         let local_preview = port.loopback.load(Ordering::Relaxed) == 1;
         // Closed-gate capture still has consumers: input hooks see it,
@@ -622,14 +623,11 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                     break;
                 }
                 client.render_into(480, &mut speaker);
-                let mut recorder = port.recorder.lock().unwrap();
+                let mut recorder = port.recorder.lock();
                 for frame in speaker.chunks_exact_mut(2) {
                     let [local, recorded] = mic.pop_front().unwrap_or([0.0; 2]);
                     if let Some(file) = recorder.as_mut() {
-                        let _ = file.write_sample((recorded.clamp(-1.0, 1.0) * 32767.0) as i16);
-                        let _ = file.write_sample(
-                            (((frame[0] + frame[1]) * 0.5).clamp(-1.0, 1.0) * 32767.0) as i16,
-                        );
+                        file.push(recorded, (frame[0] + frame[1]) * 0.5);
                     }
                     // Local monitor audio is for playback only, never the
                     // remote recording track (including while PTT is closed).
@@ -637,6 +635,9 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                         frame[0] += local;
                         frame[1] += local;
                     }
+                }
+                if let Some(file) = recorder.as_mut() {
+                    file.commit();
                 }
                 drop(recorder);
                 if port.diagnostics.load(Ordering::Relaxed) {
@@ -675,6 +676,11 @@ mod tests {
 
     struct Nop;
     impl MumbleEventHandler for Nop {
+        fn on_server_event(&self, _: crate::ServerEvent) {}
+        fn on_operation_finished(&self, _: crate::OperationResult) {}
+        fn on_context_actions_updated(&self, _: Vec<crate::ContextActionInfo>) {}
+        fn on_users_resolved(&self, _: Vec<crate::ResolvedUser>) {}
+        fn on_recording_finished(&self, _: crate::RecordingResult) {}
         fn on_server_identity_challenge(&self, _: ServerIdentityChallenge) {}
         fn on_channel_acl_received(&self, _: ChannelAcl) {}
         fn on_connection_status_changed(&self, _: ConnectionStatus) {}
@@ -1040,7 +1046,7 @@ mod tests {
             }
         }
         let dir = tempfile::tempdir().unwrap();
-        port.start_recording(dir.path().join("r.wav").to_str().unwrap().into())
+        port.start_recording(dir.path().join("r.wav").to_str().unwrap(), Box::new(|_| {}))
             .unwrap();
         assert!(wait_until(Duration::from_secs(2), || {
             port.capture_wanted.load(Ordering::Acquire)
@@ -1144,6 +1150,11 @@ mod tests {
     #[derive(Default)]
     struct TxLog(Mutex<Vec<bool>>);
     impl MumbleEventHandler for Arc<TxLog> {
+        fn on_server_event(&self, _: crate::ServerEvent) {}
+        fn on_operation_finished(&self, _: crate::OperationResult) {}
+        fn on_context_actions_updated(&self, _: Vec<crate::ContextActionInfo>) {}
+        fn on_users_resolved(&self, _: Vec<crate::ResolvedUser>) {}
+        fn on_recording_finished(&self, _: crate::RecordingResult) {}
         fn on_server_identity_challenge(&self, _: ServerIdentityChallenge) {}
         fn on_channel_acl_received(&self, _: ChannelAcl) {}
         fn on_connection_status_changed(&self, _: ConnectionStatus) {}

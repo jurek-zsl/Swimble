@@ -114,6 +114,12 @@ impl<T: ?Sized + AsRef<[u8]>> Blob<T> {
         update
     }
 
+    /// Drop the content but keep the hash, so it can be requested again.
+    fn forget_content(&mut self) {
+        self.content = None;
+        self.requested = None;
+    }
+
     /// Content state for the plugin API.
     fn state(&self) -> BlobState<Arc<T>> {
         match (&self.hash, &self.content) {
@@ -192,6 +198,8 @@ pub struct ClientState {
     pub is_synced: bool,
     pub disconnect_reason: String,
     pub reconnect_allowed: bool,
+    /// `Reject.type` of a refused login.
+    pub reject_type: Option<u32>,
     /// SHA-1 of the server's leaf certificate, lower-case hex (`getServerHash`).
     pub server_cert_sha1_hex: Option<String>,
     /// Numeric server version once the server's `Version` arrived.
@@ -208,6 +216,23 @@ pub struct ClientState {
     pub user_blobs: HashMap<u32, UserBlobs>,
     /// Description blob flags per channel.
     pub channel_blobs: HashMap<u32, ChannelBlobs>,
+    /// Menu actions offered by the server.
+    pub context_actions: Vec<crate::ContextActionInfo>,
+    /// Certificate chain of the connected server (DER, leaf first).
+    pub server_certificates: Vec<Vec<u8>>,
+}
+
+/// Limits on what one server can make the client hold. They are far above
+/// what real servers use (Murmur's own channel limit defaults to 1000).
+pub const MAX_USERS: usize = 16_384;
+pub const MAX_CHANNELS: usize = 16_384;
+pub const MAX_CONTEXT_ACTIONS: usize = 256;
+/// Total size of the comments, avatars and descriptions kept in memory.
+pub const BLOB_BUDGET: usize = 64 * 1024 * 1024;
+
+/// `text` cut to at most `max` characters.
+fn clipped(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
 }
 
 impl Default for ClientState {
@@ -246,13 +271,20 @@ impl ClientState {
                 udp_packets_sent: 0,
                 tcp_packets_sent: 0,
                 recording_allowed: true,
+                max_message_length: 0,
+                max_image_message_length: 0,
+                allow_html: None,
+                selective_bans: false,
             },
+            context_actions: Vec::new(),
+            server_certificates: Vec::new(),
             registered_users: Vec::new(),
             ban_list: Vec::new(),
             user_stats: HashMap::new(),
             is_synced: false,
             disconnect_reason: String::new(),
             reconnect_allowed: true,
+            reject_type: None,
             server_cert_sha1_hex: None,
             server_version_num: None,
             max_message_length: 0,
@@ -278,6 +310,7 @@ impl ClientState {
         self.is_synced = false;
         self.disconnect_reason.clear();
         self.reconnect_allowed = true;
+        self.reject_type = None;
         self.server_cert_sha1_hex = None;
         self.server_version_num = None;
         self.max_message_length = 0;
@@ -286,6 +319,99 @@ impl ClientState {
         self.max_bandwidth_bps = 0;
         self.user_blobs.clear();
         self.channel_blobs.clear();
+        self.context_actions.clear();
+        self.server_certificates.clear();
+    }
+
+    /// The limits outgoing text is checked against.
+    pub fn text_limits(&self) -> crate::message_check::TextLimits {
+        crate::message_check::TextLimits {
+            text: self.max_message_length,
+            image: self.max_image_length,
+            allow_html: self.allow_html,
+        }
+    }
+
+    /// Apply a `ContextActionModify`; whether the list changed.
+    pub fn update_context_action(&mut self, msg: proto::ContextActionModify) -> bool {
+        let before = self.context_actions.len();
+        if msg.operation == Some(1) {
+            self.context_actions.retain(|a| a.action != msg.action);
+            return self.context_actions.len() != before;
+        }
+        let context = msg.context.unwrap_or(0);
+        let action = crate::ContextActionInfo {
+            title: clipped(msg.text.as_deref().unwrap_or(&msg.action), 256),
+            action: msg.action,
+            for_server: context & 1 != 0,
+            for_channel: context & 2 != 0,
+            for_user: context & 4 != 0,
+        };
+        if action.action.len() > 4096 || before >= MAX_CONTEXT_ACTIONS {
+            return false;
+        }
+        if self.context_actions.contains(&action) {
+            return false;
+        }
+        self.context_actions.push(action);
+        true
+    }
+
+    /// Whether `ancestor` is `channel` or one of its parents.
+    fn is_within(&self, channel: u32, ancestor: u32) -> bool {
+        let mut current = Some(channel);
+        // Bounded: a hostile server may have sent a loop before.
+        for _ in 0..=self.channels.len() {
+            match current {
+                Some(id) if id == ancestor => return true,
+                Some(id) => {
+                    current = self
+                        .channels
+                        .get(&id)
+                        .and_then(|c| c.parent_id)
+                        .filter(|p| *p != id)
+                }
+                None => return false,
+            }
+        }
+        true
+    }
+
+    /// Drop cached blob contents (they can be requested again) once they
+    /// exceed the budget. The one that just arrived stays.
+    fn trim_blobs(&mut self, budget: usize, keep_user: Option<u32>, keep_channel: Option<u32>) {
+        fn size<T: ?Sized + AsRef<[u8]>>(b: &Blob<T>) -> usize {
+            b.content.as_deref().map_or(0, |c| c.as_ref().len())
+        }
+        let mut total: usize = self
+            .user_blobs
+            .values()
+            .map(|b| size(&b.comment) + size(&b.texture))
+            .sum::<usize>()
+            + self
+                .channel_blobs
+                .values()
+                .map(|b| size(&b.description))
+                .sum::<usize>();
+        for (id, blobs) in self.user_blobs.iter_mut() {
+            if total <= budget {
+                return;
+            }
+            if keep_user != Some(*id) {
+                total -= size(&blobs.comment) + size(&blobs.texture);
+                blobs.comment.forget_content();
+                blobs.texture.forget_content();
+            }
+        }
+        for (id, blobs) in self.channel_blobs.iter_mut() {
+            if total <= budget {
+                return;
+            }
+            if keep_channel != Some(*id) {
+                total -= size(&blobs.description);
+                blobs.description.forget_content();
+            }
+        }
     }
 
     /// Apply a `ChannelState`; returns what changed about the description.
@@ -293,6 +419,18 @@ impl ClientState {
         let Some(id) = state.channel_id else {
             return BlobUpdate::default();
         };
+        if self.channels.len() >= MAX_CHANNELS && !self.channels.contains_key(&id) {
+            return BlobUpdate::default();
+        }
+        // A channel cannot move below itself (Mumble ignores that as well).
+        let parent = state
+            .parent
+            .filter(|p| *p != id && !(self.channels.contains_key(&id) && self.is_within(*p, id)));
+        let old_links = self
+            .channels
+            .get(&id)
+            .map(|c| c.links.clone())
+            .unwrap_or_default();
         let entry = self.channels.entry(id).or_insert_with(|| ChannelInfo {
             id,
             parent_id: None,
@@ -313,13 +451,15 @@ impl ClientState {
         if !state.links.is_empty() {
             entry.links = state.links.clone();
         }
-        for id in &state.links_add {
-            if !entry.links.contains(id) {
-                entry.links.push(*id);
+        entry.links.retain(|l| !state.links_remove.contains(l));
+        for link in &state.links_add {
+            if !entry.links.contains(link) {
+                entry.links.push(*link);
             }
         }
-        entry.links.retain(|id| !state.links_remove.contains(id));
-        if let Some(parent) = state.parent {
+        entry.links.retain(|l| *l != id);
+        let new_links = entry.links.clone();
+        if let Some(parent) = parent {
             entry.parent_id = Some(parent);
         }
         if let Some(name) = state.name {
@@ -347,17 +487,21 @@ impl ClientState {
             }
         }
 
-        for linked in &state.links_add {
+        // Links are symmetric: keep the other end in step.
+        for linked in old_links.iter().filter(|l| !new_links.contains(l)) {
+            if let Some(other) = self.channels.get_mut(linked) {
+                other.links.retain(|&channel| channel != id);
+            }
+        }
+        for linked in new_links.iter().filter(|l| !old_links.contains(l)) {
             if let Some(other) = self.channels.get_mut(linked) {
                 if !other.links.contains(&id) {
                     other.links.push(id);
                 }
             }
         }
-        for linked in &state.links_remove {
-            if let Some(other) = self.channels.get_mut(linked) {
-                other.links.retain(|&channel| channel != id);
-            }
+        if description.content_changed {
+            self.trim_blobs(BLOB_BUDGET, None, Some(id));
         }
         description
     }
@@ -372,7 +516,13 @@ impl ClientState {
 
     /// Apply a `UserState`; returns what changed about the comment and avatar.
     pub fn update_user(&mut self, state: proto::UserState) -> UserBlobUpdate {
-        let session = state.session.unwrap_or(0);
+        let Some(session) = state.session else {
+            return UserBlobUpdate::default();
+        };
+        if self.users.len() >= MAX_USERS && !self.users.contains_key(&session) {
+            return UserBlobUpdate::default();
+        }
+        let is_self = self.my_session == Some(session);
         let entry = self.users.entry(session).or_insert_with(|| UserInfo {
             session_id: session,
             channel_id: 0,
@@ -391,6 +541,7 @@ impl ClientState {
             cert_hash: None,
             texture_hash: None,
             listening_channels: Vec::new(),
+            listening_volumes: Vec::new(),
         });
 
         if let Some(cid) = state.channel_id {
@@ -441,11 +592,39 @@ impl ClientState {
         entry
             .listening_channels
             .retain(|id| !state.listening_channel_remove.contains(id));
+        // Only our own listeners' volumes concern us (as in Mumble).
+        if is_self {
+            for adjustment in &state.listening_volume_adjustment {
+                let (Some(channel_id), Some(volume)) =
+                    (adjustment.listening_channel, adjustment.volume_adjustment)
+                else {
+                    continue;
+                };
+                if !volume.is_finite() || volume < 0.0 {
+                    continue;
+                }
+                entry
+                    .listening_volumes
+                    .retain(|v| v.channel_id != channel_id);
+                if volume != 1.0 {
+                    entry
+                        .listening_volumes
+                        .push(crate::ListenerVolume { channel_id, volume });
+                }
+            }
+            let listening = &entry.listening_channels;
+            entry
+                .listening_volumes
+                .retain(|v| listening.contains(&v.channel_id));
+        }
         if let Some(uid) = state.user_id {
             entry.user_id = Some(uid);
         }
         if let Some(hash) = state.hash {
             entry.cert_hash = Some(hash);
+        }
+        if update.comment.content_changed || update.texture.content_changed {
+            self.trim_blobs(BLOB_BUDGET, Some(session), None);
         }
         update
     }
@@ -473,6 +652,10 @@ impl ClientState {
 
     pub fn remove_user(&mut self, session: u32) -> Option<UserInfo> {
         self.user_blobs.remove(&session);
+        // The server reuses session numbers: nothing may pass on to the next
+        // user who gets this one.
+        self.user_volumes.remove(&session);
+        self.user_stats.remove(&session);
         self.users.remove(&session)
     }
 
@@ -624,6 +807,185 @@ mod tests {
         state.reset();
         assert!(!state.is_synced);
         assert_eq!(state.channels.len(), 0);
+    }
+}
+
+#[cfg(test)]
+mod limits_and_links_tests {
+    use super::*;
+
+    fn channel(id: u32, parent: Option<u32>) -> proto::ChannelState {
+        proto::ChannelState {
+            channel_id: Some(id),
+            parent,
+            name: Some(format!("c{id}")),
+            ..Default::default()
+        }
+    }
+
+    fn links(st: &ClientState, id: u32) -> Vec<u32> {
+        let mut l = st.channels[&id].links.clone();
+        l.sort();
+        l
+    }
+
+    #[test]
+    fn replacing_the_link_list_updates_both_ends() {
+        let mut st = ClientState::new();
+        for id in 0..4 {
+            st.update_channel(channel(id, (id != 0).then_some(0)));
+        }
+        st.update_channel(proto::ChannelState {
+            links_add: vec![2],
+            ..channel(1, None)
+        });
+        assert_eq!(links(&st, 2), vec![1]);
+        st.update_channel(proto::ChannelState {
+            links: vec![3],
+            ..channel(1, None)
+        });
+        assert_eq!(links(&st, 1), vec![3]);
+        assert_eq!(links(&st, 2), Vec::<u32>::new(), "old link stayed behind");
+        assert_eq!(links(&st, 3), vec![1]);
+        st.update_channel(proto::ChannelState {
+            links_remove: vec![1],
+            ..channel(3, None)
+        });
+        assert!(links(&st, 1).is_empty() && links(&st, 3).is_empty());
+        // Removing a channel removes its links.
+        st.update_channel(proto::ChannelState {
+            links_add: vec![2],
+            ..channel(1, None)
+        });
+        st.remove_channel(1);
+        assert!(links(&st, 2).is_empty());
+    }
+
+    #[test]
+    fn a_channel_cannot_move_below_itself() {
+        let mut st = ClientState::new();
+        st.update_channel(channel(0, None));
+        st.update_channel(channel(1, Some(0)));
+        st.update_channel(channel(2, Some(1)));
+        st.update_channel(channel(1, Some(2)));
+        assert_eq!(st.channels[&1].parent_id, Some(0));
+        st.update_channel(channel(1, Some(1)));
+        assert_eq!(st.channels[&1].parent_id, Some(0));
+        st.update_channel(channel(2, Some(0)));
+        assert_eq!(st.channels[&2].parent_id, Some(0));
+    }
+
+    #[test]
+    fn removed_sessions_leave_nothing_behind() {
+        let mut st = ClientState::new();
+        st.update_user(proto::UserState {
+            session: Some(4),
+            ..Default::default()
+        });
+        st.user_volumes.insert(4, 0.0);
+        st.user_stats.insert(4, Default::default());
+        st.remove_user(4);
+        assert!(st.user_volumes.is_empty() && st.user_stats.is_empty());
+        // A state without a session names nobody.
+        st.update_user(proto::UserState::default());
+        assert!(st.users.is_empty());
+    }
+
+    #[test]
+    fn hostile_amounts_are_capped() {
+        let mut st = ClientState::new();
+        for id in 0..(MAX_CHANNELS as u32 + 10) {
+            st.update_channel(proto::ChannelState {
+                channel_id: Some(id),
+                ..Default::default()
+            });
+        }
+        assert_eq!(st.channels.len(), MAX_CHANNELS);
+        // Known channels still update at the limit.
+        st.update_channel(channel(5, None));
+        assert_eq!(st.channels[&5].name, "c5");
+        for i in 0..400 {
+            st.update_context_action(proto::ContextActionModify {
+                action: format!("a{i}"),
+                context: Some(1),
+                ..Default::default()
+            });
+        }
+        assert_eq!(st.context_actions.len(), MAX_CONTEXT_ACTIONS);
+    }
+
+    #[test]
+    fn blob_contents_are_dropped_over_budget_but_stay_requestable() {
+        let mut st = ClientState::new();
+        for session in 0..4 {
+            st.update_user(proto::UserState {
+                session: Some(session),
+                texture: Some(vec![session as u8; 100]),
+                ..Default::default()
+            });
+        }
+        st.trim_blobs(250, Some(3), None);
+        let kept = (0..4).filter(|s| st.user_texture(*s).is_some()).count();
+        assert_eq!(kept, 2);
+        assert!(st.user_texture(3).is_some());
+        let dropped = (0..4).find(|s| st.user_texture(*s).is_none()).unwrap();
+        let blob = &mut st.user_blobs.get_mut(&dropped).unwrap().texture;
+        assert!(blob.unsynchronized() && blob.begin_request());
+    }
+
+    #[test]
+    fn context_actions_are_added_and_removed() {
+        let mut st = ClientState::new();
+        let add = |action: &str, text: Option<&str>, context| proto::ContextActionModify {
+            action: action.into(),
+            text: text.map(str::to_string),
+            context: Some(context),
+            operation: Some(0),
+        };
+        assert!(st.update_context_action(add("x", Some("Do X"), 5)));
+        assert!(!st.update_context_action(add("x", Some("Do X"), 5)));
+        assert!(st.update_context_action(add("y", None, 2)));
+        assert_eq!(st.context_actions[1].title, "y");
+        let x = &st.context_actions[0];
+        assert!(x.for_server && x.for_user && !x.for_channel);
+        assert!(st.update_context_action(proto::ContextActionModify {
+            action: "x".into(),
+            operation: Some(1),
+            ..Default::default()
+        }));
+        assert_eq!(st.context_actions.len(), 1);
+        st.reset();
+        assert!(st.context_actions.is_empty());
+    }
+
+    #[test]
+    fn listener_volumes_are_kept_for_ourselves_only() {
+        let mut st = ClientState::new();
+        st.my_session = Some(1);
+        let msg = |session, volume: f32| proto::UserState {
+            session: Some(session),
+            listening_channel_add: vec![7],
+            listening_volume_adjustment: vec![proto::user_state::VolumeAdjustment {
+                listening_channel: Some(7),
+                volume_adjustment: Some(volume),
+            }],
+            ..Default::default()
+        };
+        st.update_user(msg(1, 0.5));
+        st.update_user(msg(2, 0.5));
+        assert_eq!(st.users[&1].listening_volumes[0].volume, 0.5);
+        assert!(st.users[&2].listening_volumes.is_empty());
+        st.update_user(msg(1, f32::NAN));
+        assert_eq!(st.users[&1].listening_volumes[0].volume, 0.5);
+        st.update_user(msg(1, 1.0));
+        assert!(st.users[&1].listening_volumes.is_empty());
+        st.update_user(msg(1, 2.0));
+        st.update_user(proto::UserState {
+            session: Some(1),
+            listening_channel_remove: vec![7],
+            ..Default::default()
+        });
+        assert!(st.users[&1].listening_volumes.is_empty());
     }
 }
 
