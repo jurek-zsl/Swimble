@@ -227,6 +227,7 @@
 		D1820415B2E000FA358DBEAB /* SecretStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D1715EF595EA5A121C6886B /* SecretStorage.swift */; };
 		D1A96C758E0C0AC49378BAAA /* ServerEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5F46334F153C7DCA3F1D65D /* ServerEditView.swift */; };
 		D341A1DD0C007AFFF3F03B55 /* SessionFocusObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 883AD235922AE26301C44907 /* SessionFocusObserver.swift */; };
+		D34F832538A5482A19BEC640 /* LiveServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 056AF41735A6A239EC3D0C5F /* LiveServerTests.swift */; };
 		D46BFBD12A889821CEFC377B /* SUIRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC457CCD4590327C0E1FE26 /* SUIRenderer.swift */; };
 		D4BDD09C76E34E7B55BF9787 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56B4E666247FEEDA6BA810EF /* RootView.swift */; };
 		D51164EE9417AC751D4A344D /* IdentityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9202A4AAE161E60D8CC6ADAD /* IdentityStore.swift */; };
@@ -309,6 +310,7 @@
 		035E3F1857F38E1DE2539DDA /* KeyboardFocusRestorerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardFocusRestorerTests.swift; sourceTree = "<group>"; };
 		03935F2A11D08996681BA4F8 /* ChatVisibilityTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatVisibilityTrackerTests.swift; sourceTree = "<group>"; };
 		04FE5531A70D81B72DB7D79A /* CertificateFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateFlowTests.swift; sourceTree = "<group>"; };
+		056AF41735A6A239EC3D0C5F /* LiveServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveServerTests.swift; sourceTree = "<group>"; };
 		056BE1AC86EFA30EC46854F4 /* FloatingVoiceHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingVoiceHUD.swift; sourceTree = "<group>"; };
 		06CBCC0648725396D27B4078 /* VoiceBarTestFakes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBarTestFakes.swift; sourceTree = "<group>"; };
 		08B4FC6ED1628E58EC8F9621 /* EventNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventNotificationManager.swift; sourceTree = "<group>"; };
@@ -813,6 +815,7 @@
 				C0DFD6569AAA38CEB1E5E4CB /* ChatAndWindowTests.swift */,
 				F5A35C8274E5B6431A3F3BFF /* ClientRegressionTests.swift */,
 				01924BCAEB0B8A63F0AD09E0 /* KeybindCodingTests.swift */,
+				056AF41735A6A239EC3D0C5F /* LiveServerTests.swift */,
 				D0C3A84CEB65D480E94EFA4D /* LocalizationTests.swift */,
 				565F04A8D21EE5C9F4C551CA /* OverlayTests.swift */,
 				AF821DA04C580985596DE264 /* PluginLogicTests.swift */,
@@ -1350,6 +1353,7 @@
 				F0FF0ED8F7AB7CFECE96A1C9 /* ChatAndWindowTests.swift in Sources */,
 				831F4DD10858FF49739AEF13 /* ClientRegressionTests.swift in Sources */,
 				86C0A67D3452A412CA6AD128 /* KeybindCodingTests.swift in Sources */,
+				D34F832538A5482A19BEC640 /* LiveServerTests.swift in Sources */,
 				6E73A4989667B65B42FAF355 /* LocalizationTests.swift in Sources */,
 				085A0C68792438E1C3015ECB /* OverlayTests.swift in Sources */,
 				4103676430085A52E80DC81A /* PluginLogicTests.swift in Sources */,
