@@ -48,6 +48,7 @@ final class MacStorePlatform: StorePlatform {
 
     func pluginConnectionChanged(store: MumbleStore) {
         PluginCenter.shared.connectionChanged(store: store)
+        HeadphoneMute.shared.sync()
     }
 
     func runPluginChatCommand(store: MumbleStore, channel: Int32, line: String) -> Bool {
@@ -58,6 +59,7 @@ final class MacStorePlatform: StorePlatform {
     func pluginSelfStateChanged(store: MumbleStore) {
         let focused = GlobalPTT.shared.activeStore
         if focused === store || focused == nil { HostMirror.shared.pushSelfState(from: store) }
+        HeadphoneMute.shared.sync()
     }
 
     func pluginLocalMuteChanged(store: MumbleStore, session: UInt32, muted: Bool) {

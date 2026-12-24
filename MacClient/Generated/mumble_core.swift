@@ -503,6 +503,22 @@ fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt16: FfiConverterPrimitive {
+    typealias FfiType = Int16
+    typealias SwiftType = Int16
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int16 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int16, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     typealias FfiType = UInt32
     typealias SwiftType = UInt32
@@ -795,6 +811,13 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
     func moveUser(sessionId: UInt32, channelId: UInt32)  -> UInt64
 
     /**
+     * Call when the device switched networks. A connection from an address
+     * the device no longer has can't work anymore; it ends at once instead of
+     * after its timeout. Returns whether it did.
+     */
+    func networkChanged()  -> Bool
+
+    /**
      * The plugin host's id of the current connection (once the handshake
      * was sent), for focus tracking and tests.
      */
@@ -913,6 +936,11 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
     func setSelfDeaf(deafened: Bool)
 
     func setSelfMute(muted: Bool)
+
+    /**
+     * Hears what each other person says, for captions; `None` stops it.
+     */
+    func setSpeechListener(listener: SpeechListener?)
 
     func setTokens(tokens: [String])
 
@@ -1431,6 +1459,20 @@ open func moveUser(sessionId: UInt32, channelId: UInt32) -> UInt64  {
 }
 
     /**
+     * Call when the device switched networks. A connection from an address
+     * the device no longer has can't work anymore; it ends at once instead of
+     * after its timeout. Returns whether it did.
+     */
+open func networkChanged() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_network_changed(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+
+    /**
      * The plugin host's id of the current connection (once the handshake
      * was sent), for focus tracking and tests.
      */
@@ -1846,6 +1888,18 @@ open func setSelfMute(muted: Bool)  {try! rustCall() {
     uniffi_mumble_core_fn_method_mumbleclient_set_self_mute(
             self.uniffiCloneHandle(),
         FfiConverterBool.lower(muted),uniffiCallStatus
+    )
+}
+}
+
+    /**
+     * Hears what each other person says, for captions; `None` stops it.
+     */
+open func setSpeechListener(listener: SpeechListener?)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_set_speech_listener(
+            self.uniffiCloneHandle(),
+        FfiConverterOptionCallbackInterfaceSpeechListener.lower(listener),uniffiCallStatus
     )
 }
 }
@@ -10000,6 +10054,153 @@ public func FfiConverterCallbackInterfaceMumbleEventHandler_lower(_ v: MumbleEve
     return FfiConverterCallbackInterfaceMumbleEventHandler.lower(v)
 }
 
+
+
+
+/**
+ * Gets what other people say, for captions.
+ */
+public protocol SpeechListener: AnyObject, Sendable {
+
+    /**
+     * 48 kHz mono, about 100 ms at a time, as loud as the user hears it.
+     * `ended`: the person stopped talking. Called on the audio worker
+     * thread; must return at once.
+     */
+    func onSpeech(sessionId: UInt32, samples: [Int16], ended: Bool)
+
+}
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceSpeechListener {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceSpeechListener = UniffiVTableCallbackInterfaceSpeechListener(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterCallbackInterfaceSpeechListener.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface SpeechListener: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterCallbackInterfaceSpeechListener.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface SpeechListener: handle missing in uniffiClone")
+            }
+        },
+        onSpeech: { (
+            uniffiHandle: UInt64,
+            sessionId: UInt32,
+            samples: RustBuffer,
+            ended: Int8,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceSpeechListener.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onSpeech(
+                     sessionId: try FfiConverterUInt32.lift(sessionId),
+                     samples: try FfiConverterSequenceInt16.lift(samples),
+                     ended: try FfiConverterBool.lift(ended)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceSpeechListener> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceSpeechListener>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitSpeechListener() {
+    uniffi_mumble_core_fn_init_callback_vtable_speechlistener(UniffiCallbackInterfaceSpeechListener.vtablePtr)
+}
+
+// FfiConverter protocol for callback interfaces
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterCallbackInterfaceSpeechListener {
+    fileprivate static let handleMap = UniffiHandleMap<SpeechListener>()
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+extension FfiConverterCallbackInterfaceSpeechListener : FfiConverter {
+    typealias SwiftType = SpeechListener
+    typealias FfiType = UInt64
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func lift(_ handle: UInt64) throws -> SwiftType {
+        try handleMap.get(handle: handle)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func lower(_ v: SwiftType) -> UInt64 {
+        return handleMap.insert(obj: v)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func write(_ v: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(v))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceSpeechListener_lift(_ handle: UInt64) throws -> SpeechListener {
+    return try FfiConverterCallbackInterfaceSpeechListener.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceSpeechListener_lower(_ v: SpeechListener) -> UInt64 {
+    return FfiConverterCallbackInterfaceSpeechListener.lower(v)
+}
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -10291,6 +10492,30 @@ fileprivate struct FfiConverterOptionTypeRollingStats: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionCallbackInterfaceSpeechListener: FfiConverterRustBuffer {
+    typealias SwiftType = SpeechListener?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterCallbackInterfaceSpeechListener.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterCallbackInterfaceSpeechListener.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]?
 
@@ -10309,6 +10534,31 @@ fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
         case 1: return try FfiConverterSequenceString.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceInt16: FfiConverterRustBuffer {
+    typealias SwiftType = [Int16]
+
+    public static func write(_ value: [Int16], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterInt16.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Int16] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Int16]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterInt16.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -11113,6 +11363,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleclient_move_user() != 28991) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_network_changed() != 11454) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_mumbleclient_plugin_connection_id() != 39863) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11228,6 +11481,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_self_mute() != 32822) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_set_speech_listener() != 26586) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_set_tokens() != 42346) {
@@ -11551,6 +11807,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_method_mumbleeventhandler_on_recording_finished() != 61184) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mumble_core_checksum_method_speechlistener_on_speech() != 32899) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mumble_core_checksum_method_localcommandlistener_on_local_commands_available() != 53173) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11558,6 +11817,7 @@ private let initializationResult: InitializationResult = {
     uniffiCallbackInitPluginUiDelegate()
     uniffiCallbackInitLocalCommandListener()
     uniffiCallbackInitMumbleEventHandler()
+    uniffiCallbackInitSpeechListener()
     return InitializationResult.ok
 }()
 

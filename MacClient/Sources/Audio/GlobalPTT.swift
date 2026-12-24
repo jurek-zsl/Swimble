@@ -57,6 +57,7 @@ extension PTTKeybind {
     }
 
     public static func nameForKeyCode(_ keyCode: UInt16) -> String {
+        if keyCode >= ControllerButtons.firstCode { return ControllerButtons.name(ofCode: keyCode) }
         if keyCode >= 1000 { return "Mouse \(Int(keyCode) - 999)" }
         switch keyCode {
         // Letters (ANSI)
@@ -237,7 +238,9 @@ public enum KeybindAction: String, Sendable, CaseIterable {
 public final class GlobalPTT: @unchecked Sendable {
     public static let shared = GlobalPTT()
 
-    public var activeRecordingAction: KeybindAction? = nil
+    public var activeRecordingAction: KeybindAction? = nil {
+        didSet { if activeRecordingAction != nil { ControllerButtons.shared.start() } }
+    }
     public var recordedModifiers: UInt = 0
     private var lastModifierKeyCode: UInt16? = nil
 
@@ -456,6 +459,8 @@ public final class GlobalPTT: @unchecked Sendable {
             }
         }
 
+        if usesController { ControllerButtons.shared.start() }
+
         // 3. CGEvent Tap for low-latency background game PTT (requires Accessibility)
         if isAccessibilityTrusted {
             setupEventTap()
@@ -582,7 +587,7 @@ public final class GlobalPTT: @unchecked Sendable {
     func handleKeyEvent(keyCode: UInt16, modifierFlags: UInt, isDown: Bool, isModifierEvent: Bool) {
         // Do not process global shortcuts while actively recording a new keybind
         if isRecordingKeybind || !SettingsState.shared.enableGlobalShortcuts { return }
-        if keyCode >= 1000 && !SettingsState.shared.handleSideMouseButtons { return }
+        if (1000..<ControllerButtons.firstCode).contains(keyCode) && !SettingsState.shared.handleSideMouseButtons { return }
         let firstPress = isDown ? pressedKeys.insert(keyCode).inserted : false
         if !isDown { pressedKeys.remove(keyCode) }
         handleAdvancedShortcuts(keyCode: keyCode, flags: modifierFlags, down: isDown, firstPress: firstPress)
@@ -700,6 +705,22 @@ public final class GlobalPTT: @unchecked Sendable {
                 PluginCenter.shared.shortcutPressed(action, pressed: false)
             }
         }
+    }
+
+    func controllerButton(_ code: UInt16, isDown: Bool) {
+        guard let action = activeRecordingAction else {
+            return handleKeyEvent(keyCode: code, modifierFlags: 0, isDown: isDown, isModifierEvent: false)
+        }
+        guard isDown else { return }
+        applyRecordedKeybind(PTTKeybind(keyCode: code, modifierFlags: 0), for: action)
+        isRecordingKeybind = false
+    }
+
+    private var usesController: Bool {
+        let own = [keybinds.pushToTalk, keybinds.whisper, keybinds.mute, keybinds.deafen, keybinds.overlay]
+        let advanced = ClientPreferences.shared.shortcuts.map(\.shortcut) + ClientPreferences.shared.whisperPresets.map(\.shortcut)
+        let plugins = pluginShortcutBindings.values.flatMap(\.values)
+        return (own + advanced + plugins).contains { $0.map { $0.keyCode >= ControllerButtons.firstCode } == true }
     }
 
     private func recordEvent(_ event: NSEvent) {

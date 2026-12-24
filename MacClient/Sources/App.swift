@@ -2,6 +2,11 @@ import SwiftUI
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before launching ends, so a reply that started Swimble is delivered.
+        if !AppDefaults.isTesting { NotificationReplies.shared.start() }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !AppDefaults.isTesting else { return }
         // Holding Option at launch starts the plugin host in safe mode (nothing auto-loads).
@@ -9,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Video bridge, capture services and device list (before any plugin loads).
         PluginMediaHandler.shared.install()
         LocalControl.shared.start()
+        NetworkWatcher.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
         SettingsState.shared.applyTheme()
         if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }
@@ -19,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MumbleURLHandler.shared.handle(url: url)
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { UpdateChecker.shared.quitting() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let anyConnected = MumbleStore.activeStores.contains { $0.connectionStatus == .connected }
@@ -88,6 +96,11 @@ struct SwimbleApp: App {
                     .keyboardShortcut("t", modifiers: .command)
                 Button("New Server Window") { SessionWindows.openNew?() }
                     .keyboardShortcut("n", modifiers: .command)
+            }
+
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { UpdateChecker.shared.checkFromMenu() }
+                    .disabled(UpdateChecker.shared.checking)
             }
 
             CommandMenu("Server") {

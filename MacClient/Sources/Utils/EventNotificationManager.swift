@@ -26,7 +26,7 @@ public final class EventNotificationManager {
     public func dispatch(_ notice: StoreNotice, store: MumbleStore) {
         let settings = SettingsState.shared
         let route = settings.routing(for: notice.event)
-        if route.notification { notify(notice, server: store.activeBookmark?.name) }
+        if route.notification { notify(notice, store: store) }
         if route.tts, let text = Self.speech(for: notice, settings: settings) {
             TTSEngine.shared.speak(text)
         } else if let text = notice.announcement {
@@ -60,15 +60,22 @@ public final class EventNotificationManager {
         TTSEngine.shared.speak(body)
     }
 
-    private func notify(_ notice: StoreNotice, server: String?) {
+    private func notify(_ notice: StoreNotice, store: MumbleStore) {
         if let output { output(notice.event.title, notice.text); return }
         guard !AppDefaults.isTesting else { return }
         requestNotificationPermissions()
         let content = UNMutableNotificationContent()
-        content.title = server ?? "Swimble"
+        content.title = store.activeBookmark?.name ?? "Swimble"
         content.subtitle = notice.event.title
         content.body = notice.text
         content.sound = nil // `SoundManager` plays the one the user chose.
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        let id = UUID().uuidString
+        if let message = notice.message?.original {
+            NotificationReplies.shared.remember(message, in: store, id: id)
+            content.categoryIdentifier = NotificationReplies.messageCategory
+        }
+        // Several messages of one server are stacked.
+        content.threadIdentifier = store.activeBookmark?.id.uuidString ?? ""
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

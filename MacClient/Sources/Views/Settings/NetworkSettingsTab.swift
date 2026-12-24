@@ -43,6 +43,7 @@ struct NetworkSettingsTab: View {
                 HStack {
                     Button("Check Now") { Task { await UpdateChecker.shared.check() } }.disabled(UpdateChecker.shared.checking)
                     Text(verbatim: UpdateChecker.shared.status).foregroundStyle(.secondary)
+                    if UpdateChecker.shared.available != nil { Button("Show…") { UpdateChecker.shared.show() } }
                 }
             }
         }

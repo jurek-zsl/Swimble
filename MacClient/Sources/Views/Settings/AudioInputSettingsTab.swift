@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct AudioInputSettingsTab: View {
@@ -22,7 +23,8 @@ struct AudioInputSettingsTab: View {
                 VoiceLevelMeter(engine: store.macAudioEngine, silence: state.silenceBelowDb, speech: state.speechAboveDb)
                 SettingSlider("Amplification", value: $state.maxAmplification, in: 1...5, step: 0.1) { "\($0.formatted(.number.precision(.fractionLength(1))))×" }
                 SettingSwitch("Echo cancellation", "Removes what your speakers play from what your microphone sends.", isOn: $state.echoCancellation)
-                SettingSwitch("Keep Bluetooth headphones in high quality", "Uses the Mac's own microphone while Bluetooth headphones play, because using theirs turns stereo sound into telephone quality.", isOn: $state.airPodsAudioLockEnabled)
+                if state.echoCancellation { MicrophoneModeRow() }
+                SettingSwitch("Keep Bluetooth headphones in high quality", "Uses the Mac's own microphone while Bluetooth headphones play, because using theirs turns stereo sound into telephone quality. Turn this off to mute by pressing the stem of your AirPods.", isOn: $state.airPodsAudioLockEnabled)
             }
             Section("Transmission") {
                 Picker("Transmit", selection: $state.transmitMode) {
@@ -73,6 +75,32 @@ struct AudioInputSettingsTab: View {
                     SettingSwitch("Undo it when you come back", isOn: $state.undoIdleActionOnActivity)
                 }
             }
+        }
+    }
+}
+
+/// Voice Isolation and the like. Only macOS can change it, in its own menu.
+private struct MicrophoneModeRow: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            LabeledContent {
+                HStack {
+                    Text(verbatim: Self.name(of: AVCaptureDevice.preferredMicrophoneMode)).foregroundStyle(.secondary)
+                    Button("Change…") { AVCaptureDevice.showSystemUserInterface(.microphoneModes) }
+                }
+            } label: {
+                Text("Microphone mode")
+                Text("Voice Isolation removes noise around you. It can be changed while you are in a call.")
+            }
+        }
+    }
+
+    private static func name(of mode: AVCaptureDevice.MicrophoneMode) -> String {
+        switch mode {
+        case .voiceIsolation: String(localized: "Voice Isolation")
+        case .wideSpectrum: String(localized: "Wide Spectrum")
+        case .standard: String(localized: "Standard")
+        default: String(localized: "Automatic")
         }
     }
 }
