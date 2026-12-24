@@ -57,14 +57,24 @@ final class ScreenTests: StoreTestCase {
     private func fillStore(channels: Int = 6, users: Int = 9) {
         store.connectionStatus = .connected
         store.mySessionId = 1
-        store.channels = [.test(0, "Root", permissions: .max)] + (1...UInt32(channels)).map { id in
-            .test(id, ["Lobby", "Games", "Music", "A channel with quite a long name for a sidebar", "Locked", "AFK"][Int(id - 1) % 6] + (id > 6 ? " \(id)" : ""),
-                  parent: id > 3 && id % 5 != 0 ? id / 5 : 0, position: Int32(id), canEnter: id % 6 != 5, permissions: .max)
+        store.channels = [.test(0, "Root", permissions: .max)]
+        let names = ["Lobby", "Games", "Music", "A channel with quite a long name for a sidebar", "Locked", "AFK"]
+        for index in 0..<channels {
+            let id = UInt32(index + 1)
+            let name: String = index < 6 ? names[index] : "\(names[index % 6]) \(id)"
+            let parent: UInt32 = id > 3 && id % 5 != 0 ? id / 5 : 0
+            store.channels.append(.test(id, name, parent: parent, position: Int32(id), canEnter: id % 6 != 5, permissions: .max))
         }
-        store.users = (1...UInt32(users)).map { id in
-            .test(id, ["me", "Ann", "Bob", "Somebody with a remarkably long user name", "Чарлі", "Dora", "ليلى", "Finn", "Grace"][Int(id - 1) % 9] + (id > 9 ? " \(id)" : ""),
-                  in: id % UInt32(channels) , muted: id == 5, selfMuted: id % 4 == 2, selfDeafened: id % 7 == 3, userId: id % 3 == 0 ? id : nil, cert: "ab\(id)")
+        let people = ["me", "Ann", "Bob", "Somebody with a remarkably long user name", "Чарлі", "Dora", "ليلى", "Finn", "Grace"]
+        var list: [UserInfo] = []
+        for index in 0..<users {
+            let id = UInt32(index + 1)
+            let name: String = index < 9 ? people[index] : "\(people[index % 9]) \(id)"
+            let userId: UInt32? = id % 3 == 0 ? id : nil
+            list.append(.test(id, name, in: id % UInt32(channels), muted: id == 5, selfMuted: id % 4 == 2,
+                              selfDeafened: id % 7 == 3, userId: userId, cert: "ab\(id)"))
         }
+        store.users = list
         store.activeBookmark = ServerBookmark(name: "Test Server", host: "mumble.example.com", username: "me")
         store.rebuildTree()
     }
