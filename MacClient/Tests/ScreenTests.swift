@@ -142,11 +142,11 @@ final class ScreenTests: StoreTestCase {
             }
             return times.sorted()[7]
         }
-        let store = store!
+        let live = store!
         let idle = try await median { _ in }
-        let talking = try await median { store.onUserTalkingChanged(sessionId: UInt32($0 / 2 + 1), isTalking: $0 % 2 == 0, talkingState: $0 % 2 == 0 ? .talking : .passive) }
-        XCTAssertEqual(store.talking.sessions, [8])
-        let users = try await median { var all = store.users; all[$0].isMuted.toggle(); store.onUsersUpdated(users: all) }
+        let talking = try await median { live.onUserTalkingChanged(sessionId: UInt32($0 / 2 + 1), isTalking: $0 % 2 == 0, talkingState: $0 % 2 == 0 ? .talking : .passive) }
+        XCTAssertEqual(live.talking.sessions, [8])
+        let users = try await median { var all = live.users; all[$0].isMuted.toggle(); live.onUsersUpdated(users: all) }
         Swift.print("LARGE opening \(opening), idle \(idle), tree \(tree), talking \(talking), user change \(users)")
         XCTAssertLessThan(opening, .seconds(8))
         XCTAssertLessThan(talking, .milliseconds(500))
