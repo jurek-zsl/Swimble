@@ -176,3 +176,57 @@ final class UpdateTests: XCTestCase {
         do { _ = try await unpack(anyDeveloper + " and certificate leaf[subject.OU] = \"OTHERTEAM1\"", version); XCTFail("someone else's app") } catch {}
     }
 }
+
+@MainActor
+final class QuickAccessTests: StoreTestCase {
+    private func titles(_ entries: [MenuEntry]) -> [String] {
+        entries.compactMap { entry in
+            switch entry {
+            case .title(let text): "[\(text)]"
+            case .button(let title, _, _, _, _, _): title
+            default: nil
+            }
+        }
+    }
+
+    func testTheDockMenuShowsTheCallAndOtherServers() {
+        var home = ServerBookmark(name: "Home", host: "a.example", username: "u"), work = ServerBookmark(name: "Work", host: "b.example", username: "u")
+        home.isFavorite = false
+        work.isFavorite = true
+        XCTAssertEqual(titles(DockMenu.entries(store: store, servers: [home, work])), ["[Connect]", "Work", "Home"])
+        XCTAssertTrue(DockMenu.entries(store: store, servers: []).isEmpty)
+        store.activeBookmark = work
+        store.connectionStatus = .connected
+        XCTAssertEqual(titles(DockMenu.entries(store: store, servers: [home, work])).suffix(5), ["Mute Yourself", "Deafen Yourself", "Disconnect", "[Connect]", "Home"])
+    }
+
+    func testAFocusMutesButNeverOpensTheMicrophone() {
+        let focus = FocusFilterState.shared
+        defer { focus.apply(mutes: false, deafens: false, isQuiet: false) }
+        focus.apply(mutes: true, deafens: false, isQuiet: true)
+        XCTAssertTrue(store.isSelfMuted && focus.isQuiet)
+        // What macOS sends when the Focus ends.
+        let off = SwimbleFocusFilter()
+        focus.apply(mutes: off.mutes, deafens: off.deafens, isQuiet: off.isQuiet)
+        XCTAssertTrue(store.isSelfMuted)
+        XCTAssertFalse(focus.isQuiet)
+    }
+
+    func testShortcutsActOnTheConnectedServer() async throws {
+        let mute = MuteIntent()
+        mute.change = .on
+        do { _ = try await mute.perform(); XCTFail("not connected") } catch {}
+        GlobalPTT.shared.focus(store: store)
+        defer { GlobalPTT.shared.focus(store: nil) }
+        store.connectionStatus = .connected
+        for (change, expected) in [(SwitchChange.on, true), (.on, true), (.toggle, false), (.off, false), (.toggle, true)] {
+            mute.change = change
+            let result = try await mute.perform()
+            XCTAssertEqual(result.value, expected)
+            XCTAssertEqual(store.isSelfMuted, expected)
+        }
+        let join = JoinChannelIntent()
+        join.channel = "Nowhere"
+        do { _ = try await join.perform(); XCTFail("no such channel") } catch {}
+    }
+}

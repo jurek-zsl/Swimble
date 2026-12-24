@@ -15,10 +15,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PluginMediaHandler.shared.install()
         LocalControl.shared.start()
         NetworkWatcher.shared.start()
+        FocusFilterState.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
         SettingsState.shared.applyTheme()
         if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }
     }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { NSMenu(entries: DockMenu.entries()) }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
@@ -331,6 +334,10 @@ struct ServerWindowView: View {
                     didPromptInitialConnect = true
                     store.activeModal = nil
                     store.handleMumbleLink(pending)
+                } else if let server = SessionWindows.takePendingServer() {
+                    didPromptInitialConnect = true
+                    store.activeModal = nil
+                    store.connect(bookmark: server)
                 } else if store.connectionStatus == .disconnected && !didPromptInitialConnect {
                     didPromptInitialConnect = true
                     store.activeModal = .serverConnect

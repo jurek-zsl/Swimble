@@ -24,6 +24,7 @@ public final class EventNotificationManager {
     }
 
     public func dispatch(_ notice: StoreNotice, store: MumbleStore) {
+        guard !FocusFilterState.shared.isQuiet else { return }
         let settings = SettingsState.shared
         let route = settings.routing(for: notice.event)
         if route.notification { notify(notice, store: store) }
@@ -55,7 +56,7 @@ public final class EventNotificationManager {
     /// Reads back what the user wrote, if they want that.
     func speakOwnMessage(_ body: String) {
         let settings = SettingsState.shared
-        guard settings.ttsEnabled, settings.ttsReadsMessages, settings.ttsReadsOwnMessages, settings.ttsReadMessageText,
+        guard !FocusFilterState.shared.isQuiet, settings.ttsEnabled, settings.ttsReadsMessages, settings.ttsReadsOwnMessages, settings.ttsReadMessageText,
               settings.ttsLengthThreshold <= 0 || body.count <= settings.ttsLengthThreshold else { return }
         TTSEngine.shared.speak(body)
     }

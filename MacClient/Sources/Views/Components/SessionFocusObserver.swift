@@ -50,6 +50,29 @@ enum SessionWindows {
         store.activeModal = modal
     }
 
+    /// A server that the next new window connects to.
+    private static var pendingServer: ServerBookmark?
+    static func takePendingServer() -> ServerBookmark? {
+        defer { pendingServer = nil }
+        return pendingServer
+    }
+
+    /// Connects to a saved server: in the window that already shows it, a free one, or a new tab.
+    static func connect(to server: ServerBookmark) {
+        let stores = openStores
+        func isBusy(_ store: MumbleStore) -> Bool { ![.disconnected, .failed].contains(store.connectionStatus) || store.isReconnectPending }
+        if let store = stores.first(where: { $0.activeBookmark?.id == server.id && isBusy($0) }) {
+            bringForward(store)
+        } else if let store = stores.first(where: { !isBusy($0) }) {
+            bringForward(store)
+            store.activeModal = nil
+            store.connect(bookmark: server)
+        } else {
+            pendingServer = server
+            if stores.isEmpty { openNew?() } else { newTab() }
+        }
+    }
+
     static func newTab() {
         NSApp.activate()
         if let window = NSApp.keyWindow ?? openStores.first.flatMap(window(of:)), window.tabbingMode != .disallowed, openStores.contains(where: { self.window(of: $0) === window }) {
