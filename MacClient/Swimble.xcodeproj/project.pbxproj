@@ -46,6 +46,7 @@
 		208AF9E62E2AFD94FBF0F8EC /* PluginWindowScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB938347E560F04F6D2F9658 /* PluginWindowScene.swift */; };
 		23B64ADA89BCCD57461BF6A9 /* LocalUserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5AF2AB05D8E01BCF18A1AF /* LocalUserSettings.swift */; };
 		2506CF39704029479B9198A7 /* FloatingOverlayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800F4E30AAC0ECCA5750B0CA /* FloatingOverlayWindow.swift */; };
+		277378133F15C9BBFF0A07C0 /* CallPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 667707E12E3E22CE55690D03 /* CallPublisher.swift */; };
 		27B1B505D55F91809B731B76 /* MumbleStore+Idle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42BC59AFFF8859A7B42BDBFE /* MumbleStore+Idle.swift */; };
 		27C92D203E4FF251962E0F89 /* HeadphoneMute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A92B9F70F7C5EF20A4ED930 /* HeadphoneMute.swift */; };
 		28F435E3BE0E59851CF8D315 /* RichTextEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F911B644EB8BAC8A2C788A /* RichTextEditorSheet.swift */; };
@@ -131,6 +132,7 @@
 		72182153E75CB40F653E420D /* RoutePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39FA8B281791FF6E3892FCD1 /* RoutePickerView.swift */; };
 		7282C64497544A8E88198DA2 /* ChatTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23499F9410E8B449F6A8CEBC /* ChatTarget.swift */; };
 		73E37E8B85B20942FC58B9B2 /* KeyEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13607EC114E47A7AA6B12A3A /* KeyEventBridge.swift */; };
+		7455F182383D9AE08AE3C2B5 /* SwimbleWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6EE88B4B895633384BEC5F /* SwimbleWidgets.swift */; };
 		7459BEF006ECE1CDB5C4E4C3 /* RegisteredUsersModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1ACB1CCCD91B54D8D3E60B /* RegisteredUsersModal.swift */; };
 		74D491D2ED404AC77077C5B9 /* ServerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A039AB94624D6EB43AD851 /* ServerListView.swift */; };
 		75BD4E368DFAE99F14E3E4B0 /* IOSEventNotifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4AA5F12792EB05B33CB3205 /* IOSEventNotifierTests.swift */; };
@@ -179,9 +181,12 @@
 		9B47BEEBB90B4F5ED0792EE8 /* ThirdPartyNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CFB0B6E21840EBB7BEE24E /* ThirdPartyNotices.swift */; };
 		9CA99C1815CDAFB03D45A494 /* ServerListFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1BEF6787BB55C58BFB3136 /* ServerListFile.swift */; };
 		9CDDC46BA0FC2B27AC59ABD1 /* ChannelTreeNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F463B5A79DBBB2671292E9 /* ChannelTreeNode.swift */; };
+		9D40922FED8DCE5CBBACF9BC /* SwimbleWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9EDE3A24189A9F8B12A11068 /* SwimbleWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		9D8424F4DA6F09ED5C4FA519 /* CallLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D53200569730D6129CDEB2B /* CallLink.swift */; };
 		9E102C67785024560A9E089B /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB50C75AB4AE8FE252AE9636 /* TestSupport.swift */; };
 		9ED3D7C8665A08F534A36CDA /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5276B58F18433A24EEB8501A /* KeychainHelper.swift */; };
 		9F50F43CEDE683716C5F4BF3 /* ServerBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE74AE6FDF43E5B78B0B9BD /* ServerBookmark.swift */; };
+		9F888B6D489921DA3B4483F8 /* CallLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D53200569730D6129CDEB2B /* CallLink.swift */; };
 		A010710AFA35F63270D45EB8 /* ChatText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5C8A531AE6CD38B01338B9 /* ChatText.swift */; };
 		A0639BC516DE5B4AEF8CED22 /* CertificateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16AB42939F49A21BD066EB5D /* CertificateView.swift */; };
 		A077F55A9EBF7AA3DDF3BAAB /* MumbleStore+Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CC4003187E4784C33E6E10 /* MumbleStore+Voice.swift */; };
@@ -264,6 +269,7 @@
 		DEC86081D2E7FA599B79B5BA /* SettingsTab+Title.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95841AE852585C995EEB61DA /* SettingsTab+Title.swift */; };
 		E03858542EF4DAA4A3E9A625 /* MumbleURLParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612E9C5A05DB6613F2FD2A06 /* MumbleURLParser.swift */; };
 		E23EE1A8E07407E36A759797 /* ConnectFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A75BB37FDFC6BDC120E2BD6 /* ConnectFlow.swift */; };
+		E31A9A7F1FDABB49068A4017 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FCB6DB678B65E9A714D4C59C /* Localizable.xcstrings */; };
 		E3353E6AF351FE9465F07F38 /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 95D67961E1365E062F455260 /* CoreAudio.framework */; };
 		E41A216900C75FABD2AB9EFA /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4D06299B7CE33F3BCF39062D /* AVFoundation.framework */; };
 		E4CEC520356A92E3773638E9 /* PasswordPromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459818153D700271D5A10270 /* PasswordPromptSheet.swift */; };
@@ -315,7 +321,28 @@
 			remoteGlobalIDString = 4FA8BDE4A423D110F1674306;
 			remoteInfo = Swimble;
 		};
+		D44589AB1C0A0ADD4F8F2E57 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 99942A4D79A546839C3D6135 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0AE42C231FC272C071F99550;
+			remoteInfo = SwimbleWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		06AE29475CC7009D7892B56A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9D40922FED8DCE5CBBACF9BC /* SwimbleWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		00F18A7CAF3950C2B1905380 /* MumbleURLHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumbleURLHandler.swift; sourceTree = "<group>"; };
@@ -410,11 +437,13 @@
 		58A6C88200BB4AC8F728CC0B /* AdvancedShortcutsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedShortcutsSettings.swift; sourceTree = "<group>"; };
 		5972F7CE3D29A5F46E44348B /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
 		5C8C80712E75A6246858AC1C /* ActionShortcut+Perform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ActionShortcut+Perform.swift"; sourceTree = "<group>"; };
+		5E6EE88B4B895633384BEC5F /* SwimbleWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwimbleWidgets.swift; sourceTree = "<group>"; };
 		5F416F2F98FB55738E749671 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		5F5C8A531AE6CD38B01338B9 /* ChatText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatText.swift; sourceTree = "<group>"; };
 		5F5D1EF226F777A93F1A61C2 /* Swimble.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Swimble.icon; sourceTree = "<group>"; };
 		612E9C5A05DB6613F2FD2A06 /* MumbleURLParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MumbleURLParser.swift; sourceTree = "<group>"; };
 		617A686B998774A5BFA7D2B6 /* ServerSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSplitView.swift; sourceTree = "<group>"; };
+		667707E12E3E22CE55690D03 /* CallPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallPublisher.swift; sourceTree = "<group>"; };
 		6697886D3549173326408297 /* ChannelTreeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelTreeView.swift; sourceTree = "<group>"; };
 		66A754C8FD22CE1139E24E47 /* AudioSpectrumAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSpectrumAnalyzer.swift; sourceTree = "<group>"; };
 		6873E568FC2C496AC5188E3F /* ChatImageDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImageDecodingTests.swift; sourceTree = "<group>"; };
@@ -440,6 +469,7 @@
 		7B2A016A1D5A794971D9C769 /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
 		7C94C2C72102F10038ADCA8F /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
 		7D33FD6E755DD4CACB3900E2 /* BanListModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BanListModal.swift; sourceTree = "<group>"; };
+		7D53200569730D6129CDEB2B /* CallLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallLink.swift; sourceTree = "<group>"; };
 		7D61578F1D9FCAC8D00EB042 /* StoreRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreRulesTests.swift; sourceTree = "<group>"; };
 		7E1BEF6787BB55C58BFB3136 /* ServerListFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerListFile.swift; sourceTree = "<group>"; };
 		800F4E30AAC0ECCA5750B0CA /* FloatingOverlayWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingOverlayWindow.swift; sourceTree = "<group>"; };
@@ -473,6 +503,7 @@
 		9D35495333349DC544F5DFB2 /* MediaHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaHandler.swift; sourceTree = "<group>"; };
 		9DCBB2F5015BF8A3ADFEB569 /* NotificationReplies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationReplies.swift; sourceTree = "<group>"; };
 		9E6794F6305ABB2452DB610E /* ChannelPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelPath.swift; sourceTree = "<group>"; };
+		9EDE3A24189A9F8B12A11068 /* SwimbleWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SwimbleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9F6D5EE6899E255630FC8AB5 /* PublicServersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicServersTests.swift; sourceTree = "<group>"; };
 		A05E5DF3D4BD4A3F4DA89D3F /* MacStorePlatform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStorePlatform.swift; sourceTree = "<group>"; };
 		A0D8FD927952A78900AFD135 /* CertificateViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateViews.swift; sourceTree = "<group>"; };
@@ -626,6 +657,15 @@
 			path = Platform;
 			sourceTree = "<group>";
 		};
+		2312860CD3314B13BD762514 /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				7D53200569730D6129CDEB2B /* CallLink.swift */,
+				5E6EE88B4B895633384BEC5F /* SwimbleWidgets.swift */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 		32255261D0D7E9BFA5176CDE /* proto */ = {
 			isa = PBXGroup;
 			children = (
@@ -694,6 +734,7 @@
 				1A9562EBFC6E36E982E3BFB2 /* SwimbleMobile.app */,
 				B1E9A4486E7B0E27E229CD48 /* SwimbleMobileTests.xctest */,
 				4A9CDFDF408A09FF43470C8C /* SwimbleTests.xctest */,
+				9EDE3A24189A9F8B12A11068 /* SwimbleWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -828,6 +869,7 @@
 		95F113172C94CF1A9DE0B8A2 /* Utils */ = {
 			isa = PBXGroup;
 			children = (
+				667707E12E3E22CE55690D03 /* CallPublisher.swift */,
 				08B4FC6ED1628E58EC8F9621 /* EventNotificationManager.swift */,
 				DA2230C7CC5D80F2F906989E /* LocalControl.swift */,
 				416BF0EA0A49FDBB6CFCCF95 /* LoginItem.swift */,
@@ -887,6 +929,7 @@
 				E49B9FFA165C7F922FDB12DF /* Shared */,
 				F35A69535FD51E002354449D /* Sources */,
 				B812352C253C4AB4D8A90BE7 /* Tests */,
+				2312860CD3314B13BD762514 /* Widgets */,
 				E06ADF77433F66BD42733E94 /* Frameworks */,
 				5725E53BA4AEE426B50AB089 /* Products */,
 			);
@@ -1128,6 +1171,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0AE42C231FC272C071F99550 /* SwimbleWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A2E38C0D63A3095DE009861 /* Build configuration list for PBXNativeTarget "SwimbleWidgets" */;
+			buildPhases = (
+				57BD5856C7922B6A9A41BEEC /* Sources */,
+				1DBB7E19837F43A0944119E7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SwimbleWidgets;
+			packageProductDependencies = (
+			);
+			productName = SwimbleWidgets;
+			productReference = 9EDE3A24189A9F8B12A11068 /* SwimbleWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		1603313F41678A8E4D82AC32 /* SwimbleMobile */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1AB61B04304ADA4667BC87F3 /* Build configuration list for PBXNativeTarget "SwimbleMobile" */;
@@ -1154,11 +1215,13 @@
 				B1F479BB8CAE4843C13EF7BE /* Sources */,
 				D3FA3E08C0A30F067763825E /* Resources */,
 				71665B2A1666CA6653F3C56B /* Frameworks */,
+				06AE29475CC7009D7892B56A /* Embed Foundation Extensions */,
 				DF51FEB7D5F80FFD26E687FC /* Embed Opus */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				86CA25256C4527D778B7A0F6 /* PBXTargetDependency */,
 			);
 			name = Swimble;
 			packageProductDependencies = (
@@ -1238,6 +1301,7 @@
 			projectRoot = "";
 			targets = (
 				4FA8BDE4A423D110F1674306 /* Swimble */,
+				0AE42C231FC272C071F99550 /* SwimbleWidgets */,
 				BCB0548A50E0760F38FF6BBE /* SwimbleTests */,
 				1603313F41678A8E4D82AC32 /* SwimbleMobile */,
 				BFD1159F87D3742AD0E55A4E /* SwimbleMobileTests */,
@@ -1246,6 +1310,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1DBB7E19837F43A0944119E7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E31A9A7F1FDABB49068A4017 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5D6A469C8A16781430564CAC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1402,6 +1474,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57BD5856C7922B6A9A41BEEC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9F888B6D489921DA3B4483F8 /* CallLink.swift in Sources */,
+				7455F182383D9AE08AE3C2B5 /* SwimbleWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8C584F7C65FC965918BF1280 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1451,6 +1532,8 @@
 				DE181B7F1F566FC9A5015AF8 /* BanListModal.swift in Sources */,
 				A9706876B60E7BD11349E02C /* BlobCache.swift in Sources */,
 				639CEC79F848E0E1E6B9C24C /* BookmarkStore.swift in Sources */,
+				9D8424F4DA6F09ED5C4FA519 /* CallLink.swift in Sources */,
+				277378133F15C9BBFF0A07C0 /* CallPublisher.swift in Sources */,
 				AD1729F95E96895A3E0713A3 /* CameraCaptureService.swift in Sources */,
 				B541E8AC0C58CFAAD0E35ADB /* CaptureChipView.swift in Sources */,
 				829163B6AD0D8B687BF45591 /* CertificateActions.swift in Sources */,
@@ -1591,6 +1674,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		86CA25256C4527D778B7A0F6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0AE42C231FC272C071F99550 /* SwimbleWidgets */;
+			targetProxy = D44589AB1C0A0ADD4F8F2E57 /* PBXContainerItemProxy */;
+		};
 		9145E9442224B26754C09560 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 1603313F41678A8E4D82AC32 /* SwimbleMobile */;
@@ -1686,6 +1774,58 @@
 				);
 				SWIFT_VERSION = 6.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Swimble.app/Contents/MacOS/Swimble";
+			};
+			name = Debug;
+		};
+		1E793020428ABB8FC300FE8F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_ENTITLEMENTS = Widgets/Widgets.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swimble.Swimble.Widgets;
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		28FAD554F1304E4BACB4A688 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_ENTITLEMENTS = Widgets/Widgets.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swimble.Swimble.Widgets;
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -2050,6 +2190,15 @@
 			buildConfigurations = (
 				12BE3FC5804C713C63B7142B /* Debug */,
 				DAAC41B60617A92317BB0198 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5A2E38C0D63A3095DE009861 /* Build configuration list for PBXNativeTarget "SwimbleWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				28FAD554F1304E4BACB4A688 /* Debug */,
+				1E793020428ABB8FC300FE8F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

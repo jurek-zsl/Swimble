@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LocalControl.shared.start()
         NetworkWatcher.shared.start()
         FocusFilterState.shared.start()
+        CallPublisher.shared.start()
         UpdateChecker.shared.checkAtLaunchIfEnabled()
         SettingsState.shared.applyTheme()
         if SettingsState.shared.overlayEnabled { FloatingOverlayManager.shared.show() }
@@ -29,7 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { UpdateChecker.shared.quitting() }
+    func applicationWillTerminate(_ notification: Notification) {
+        CallPublisher.shared.quitting()
+        UpdateChecker.shared.quitting()
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let anyConnected = MumbleStore.activeStores.contains { $0.connectionStatus == .connected }

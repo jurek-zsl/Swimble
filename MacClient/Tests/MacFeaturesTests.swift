@@ -230,3 +230,34 @@ final class QuickAccessTests: StoreTestCase {
         do { _ = try await join.perform(); XCTFail("no such channel") } catch {}
     }
 }
+
+@MainActor
+final class CallLinkTests: StoreTestCase {
+    func testAWidgetsRequestReachesTheCall() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let link = CallLink(folder: folder, requestName: "swimble.test.\(UUID().uuidString)"), publisher = CallPublisher(link: link)
+        XCTAssertNil(link.state())
+        do { try await link.ask(CallRequest(mute: true)); XCTFail("nobody to ask") } catch {}
+
+        store.connectionStatus = .connected
+        store.channels = [.test(0, "Root")]
+        store.users = [.test(1, "me"), .test(2, "Zoe"), .test(3, "Ada")]
+        store.mySessionId = 1
+        let state = try XCTUnwrap(CallPublisher.state(of: store))
+        XCTAssertEqual(state.people, ["Ada", "Zoe"])
+        XCTAssertEqual(state.channel, "Root")
+        link.publish(state)
+
+        async let asked: Void = link.ask(CallRequest(mute: true))
+        try await Task.sleep(for: .milliseconds(80))
+        publisher.handleRequest(store: store)
+        try await asked
+        XCTAssertTrue(store.isSelfMuted)
+        XCTAssertEqual(link.state()?.isMuted, true)
+        XCTAssertNil(link.takeRequest(), "done once")
+        publisher.quitting()
+        XCTAssertNil(link.state())
+    }
+}
