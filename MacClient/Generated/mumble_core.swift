@@ -929,6 +929,12 @@ public protocol MumbleClientProtocol: AnyObject, Sendable {
      */
     func triggerContextAction(action: String, sessionId: UInt32?, channelId: UInt32?)  -> UInt64
 
+    /**
+     * Groups that `acl` has rules for but that don't exist, when this server
+     * can't take such rules. `set_channel_acl` refuses while there are any.
+     */
+    func undefinedAclGroups(acl: ChannelAcl)  -> [String]
+
     func unloadPositionalPlugin()
 
     /**
@@ -1895,6 +1901,20 @@ open func triggerContextAction(action: String, sessionId: UInt32?, channelId: UI
         FfiConverterString.lower(action),
         FfiConverterOptionUInt32.lower(sessionId),
         FfiConverterOptionUInt32.lower(channelId),uniffiCallStatus
+    )
+})
+}
+
+    /**
+     * Groups that `acl` has rules for but that don't exist, when this server
+     * can't take such rules. `set_channel_acl` refuses while there are any.
+     */
+open func undefinedAclGroups(acl: ChannelAcl) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mumble_core_fn_method_mumbleclient_undefined_acl_groups(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeChannelAcl_lower(acl),uniffiCallStatus
     )
 })
 }
@@ -10580,6 +10600,7 @@ public func pingMumbleServer(host: String, port: UInt16, timeoutMs: UInt64)async
  * Registers the listener told about newly queued commands (replacing any
  * previous one). If commands are already waiting it is called once right
  * away, so nothing queued before registration is stranded.
+ * Without local control (iOS) the listener is never called.
  */
 public func setLocalCommandListener(listener: LocalCommandListener)  {try! rustCall() {
         uniffiCallStatus in
@@ -10642,7 +10663,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mumble_core_checksum_func_ping_mumble_server() != 61090) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mumble_core_checksum_func_set_local_command_listener() != 33598) {
+    if (uniffi_mumble_core_checksum_func_set_local_command_listener() != 61247) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_func_start_local_control() != 664) {
@@ -10892,6 +10913,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_trigger_context_action() != 14989) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mumble_core_checksum_method_mumbleclient_undefined_acl_groups() != 36634) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mumble_core_checksum_method_mumbleclient_unload_positional_plugin() != 1374) {

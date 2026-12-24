@@ -173,6 +173,14 @@ extension MumbleStore {
         client.requestChannelAcl(channelId: channelId)
     }
 
+    /// Why these rules can't be saved, if so. Newer servers stop working when a
+    /// rule names a group that doesn't exist, so such rules are never sent.
+    public func problem(with acl: ChannelAcl) -> String? {
+        let missing = client.undefinedAclGroups(acl: acl)
+        guard !missing.isEmpty else { return nil }
+        return String(localized: "Some rules are for groups that don't exist: \(missing.formatted(.list(type: .and))). Add them under Groups, or change the rules.")
+    }
+
     @discardableResult
     public func setChannelAcl(_ acl: ChannelAcl) -> UInt64 {
         track(client.setChannelAcl(acl: acl), String(localized: "change access rules"))

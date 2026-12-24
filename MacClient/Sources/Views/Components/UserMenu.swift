@@ -182,7 +182,7 @@ private final class ActionMenuItem: NSMenuItem {
 
 extension NSMenu {
     /// A menu whose items are enabled exactly as the entries say.
-    convenience init(entries: [MenuEntry]) {
+    @MainActor convenience init(entries: [MenuEntry]) {
         self.init()
         autoenablesItems = false
         for entry in entries {

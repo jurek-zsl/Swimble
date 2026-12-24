@@ -99,7 +99,7 @@ final class ServersAndIdentityTests: StoreTestCase {
     // MARK: Identity
 
     func testALockedKeychainNeverReplacesTheIdentity() async throws {
-        let first = try generateClientIdentity(commonName: "first")
+        let first = generateClientIdentity(commonName: "first")
         XCTAssertTrue(KeychainHelper.saveClientIdentity(first))
         secrets.isLocked = true
         let identities = IdentityStore(repository: CredentialRepository(), defaults: defaults())

@@ -247,15 +247,15 @@ public final class SettingsState: StoreSettings {
         let isEqual: @MainActor (SettingsState, SettingsState) -> Bool
     }
 
-    private static func field<Value: Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field {
+    private static func field<Value: Equatable & Sendable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field {
         field(tab, key, path, encode: { $0 }, decode: { $0 as? Value })
     }
 
-    private static func field<Value: RawRepresentable & Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field where Value.RawValue == String {
+    private static func field<Value: RawRepresentable & Equatable & Sendable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>) -> Field where Value.RawValue == String {
         field(tab, key, path, encode: \.rawValue, decode: { ($0 as? String).flatMap(Value.init(rawValue:)) })
     }
 
-    private static func field<Value: Equatable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>,
+    private static func field<Value: Equatable & Sendable>(_ tab: SettingsTab, _ key: String, _ path: ReferenceWritableKeyPath<SettingsState, Value>,
                                                 encode: @escaping @Sendable (Value) -> Any?, decode: @escaping @Sendable (Any) -> Value?) -> Field {
         Field(tab: tab, path: path,
               load: { state, defaults in if let value = defaults.object(forKey: key).flatMap(decode) { state[keyPath: path] = value } },

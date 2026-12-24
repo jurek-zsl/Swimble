@@ -6,8 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
+  # Both supported server releases, pinned in scripts/murmur.sh.
   protocol:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        murmur: ["1.5", "1.6"]
+    name: protocol (Murmur ${{ matrix.murmur }})
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -23,21 +29,28 @@ jobs:
       - name: Plugin SDK
         run: cargo test --manifest-path rust-core/sdk/Cargo.toml --locked --workspace
       - name: Start local Murmur fixture
-        run: |
-          docker pull mumblevoip/mumble-server:latest
-          # Every test connects from the same IP; Murmur's default autoban (10
-          # connections in 120 s, successful ones included) would ban the runner.
-          docker run --detach --name murmur-test --env MUMBLE_CONFIG_AUTOBANATTEMPTS=0 --publish 127.0.0.1:64738:64738/tcp --publish 127.0.0.1:64738:64738/udp mumblevoip/mumble-server:latest
-          for attempt in $(seq 1 100); do
-            if docker logs murmur-test 2>&1 | grep -q 'Not registering server as public'; then exit 0; fi
-            sleep 0.2
-          done
-          exit 1
+        run: ./scripts/murmur.sh start ${{ matrix.murmur }}
       # Live audio assertions share one Murmur fixture.
       - run: cargo test --manifest-path rust-core/Cargo.toml --locked -- --test-threads=1
-      - run: ./scripts/test_acl.sh
+      - run: ./scripts/test_acl.sh ${{ matrix.murmur }}
       - if: failure()
-        run: docker logs murmur-test
+        run: ./scripts/murmur.sh logs ${{ matrix.murmur }}
+  # Memory errors at the C boundaries (audio endpoints, plugins, Opus) and in
+  # the parsers, which the fuzz tests feed with damaged input.
+  sanitizer:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTFLAGS: -Zsanitizer=address
+      # Process-wide singletons live until exit.
+      ASAN_OPTIONS: detect_leaks=0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core
+      - run: sudo apt-get update && sudo apt-get install -y libopus-dev protobuf-compiler libssl-dev g++
+      - run: cargo test --manifest-path rust-core/Cargo.toml --locked --target x86_64-unknown-linux-gnu --lib --test connection_lifecycle -- --test-threads=1
   # macOS runners are Apple Silicon; they cross-compile the x86_64 slice so the
   # resulting app is universal and exercises the Intel build path on every PR.
   macos:
@@ -47,6 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -57,8 +71,20 @@ jobs:
       # build tools come from Homebrew.
       - run: brew install protobuf xcodegen
       - run: ./scripts/check_versions.py
+      - name: Formatting
+        run: |
+          cargo fmt --manifest-path rust-core/Cargo.toml -- --check
+          cargo fmt --manifest-path rust-core/sdk/Cargo.toml --all -- --check
       - run: ./scripts/build_opus.sh
       - run: ./scripts/build_bridge.sh
+      # build_bridge.sh regenerates the bindings and the Xcode project. The
+      # shared schemes are left out: XcodeGen releases differ in one attribute.
+      - name: Generated files are up to date
+        run: |
+          git diff --exit-code -- MacClient/Generated MacClient/Swimble.xcodeproj/project.pbxproj \
+            || { echo "::error::Run scripts/build_bridge.sh and commit the result"; exit 1; }
+      - name: Lints
+        run: cargo clippy --manifest-path rust-core/Cargo.toml --locked --all-targets -- -D warnings
       # The plugin host, loader and media bridge have macOS-only code and tests.
       # Unit tests only: the integration tests need the Murmur fixture, which
       # runs in the Linux job.
@@ -100,3 +126,27 @@ jobs:
           echo "Swimble.app: $archs"
           [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] \
             || { echo "App is not universal"; exit 1; }
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core
+          cache-on-failure: true
+      - run: brew install protobuf xcodegen
+      # Also checks that the libraries match the committed Swift bindings.
+      - run: ./scripts/build_bridge_ios.sh
+      - run: |
+          device="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [d["udid"] for name in sorted(runtimes) if "iOS-26" in name
+                    for d in runtimes[name] if d["name"].startswith("iPhone")]
+          print(phones[-1])')"
+          xcodebuild -project MacClient/Swimble.xcodeproj -scheme SwimbleMobile \
+            -destination "id=$device" -parallel-testing-enabled NO \
+            -derivedDataPath build/ci-ios test

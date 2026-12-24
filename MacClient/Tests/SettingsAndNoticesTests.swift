@@ -113,7 +113,7 @@ final class SettingsAndNoticesTests: XCTestCase {
     // MARK: Certificates
 
     func testCertificateErrorsSayWhatHappened() throws {
-        let identity = try generateClientIdentity(commonName: "test")
+        let identity = generateClientIdentity(commonName: "test")
         let file = try exportIdentityToPkcs12(certPem: identity.certPem, keyPem: identity.keyPem, password: "right")
         XCTAssertThrowsError(try CertificateActions.importP12(data: file, password: "wrong")) { XCTAssertEqual($0 as? CertificateActionError, .wrongPassword) }
         XCTAssertThrowsError(try CertificateActions.importP12(data: Data("hello".utf8), password: "")) { XCTAssertEqual($0 as? CertificateActionError, .notPKCS12) }

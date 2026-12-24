@@ -60,8 +60,9 @@ struct ChannelPrivilegesModal: View {
 
     private func save() {
         guard let draft else { return }
+        problem = store.problem(with: draft)
+        guard problem == nil else { return }
         isSaving = true
-        problem = nil
         let id = store.setChannelAcl(draft)
         Task {
             let outcome = await store.outcome(of: id)
