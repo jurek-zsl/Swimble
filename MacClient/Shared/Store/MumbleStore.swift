@@ -390,11 +390,6 @@ public final class MumbleStore: @unchecked Sendable {
     }
     public var accentTint: Color = .cyan
 
-    public var autoReconnectOnLaunch: Bool {
-        get { Self.platform.settings.autoConnectLastUsedServer }
-        set { Self.platform.settings.autoConnectLastUsedServer = newValue; Self.platform.settings.saveToUserDefaults() }
-    }
-
     /// This session's first user and channel lists arrived.
     @ObservationIgnored private var hasJoined = false
 

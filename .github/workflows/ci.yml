@@ -5,6 +5,7 @@ on:
   pull_request:
 permissions:
   contents: read
+# Rust is pinned: every release changes some formatting and adds lints.
 jobs:
   # Both supported server releases, pinned in scripts/murmur.sh.
   protocol:
@@ -16,7 +17,7 @@ jobs:
     name: protocol (Murmur ${{ matrix.murmur }})
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -57,7 +58,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
           components: rustfmt, clippy
@@ -130,7 +131,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
