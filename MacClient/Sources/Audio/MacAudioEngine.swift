@@ -499,7 +499,7 @@ public final class MacAudioEngine: @unchecked Sendable {
         shouldRun = true
 
         let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        if micStatus == .notDetermined && !requestingMicAccess {
+        if micStatus == .notDetermined && !requestingMicAccess && !AppDefaults.isTesting {
             // Ask first; play back meanwhile, then restart with the mic.
             requestingMicAccess = true
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in

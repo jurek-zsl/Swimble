@@ -3,8 +3,10 @@ import XCTest
 
 final class ServersAndIdentityTests: StoreTestCase {
     private func defaults() -> UserDefaults {
-        let name = "com.swimble.tests.\(UUID().uuidString)"
+        // One name for all: macOS keeps an empty file for each suite it ever saw.
+        let name = "com.swimble.tests.servers"
         let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         return defaults
     }

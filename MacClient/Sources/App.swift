@@ -71,7 +71,7 @@ struct SwimbleApp: App {
     var body: some Scene {
         // Main Application Window (Multi-Server Tab / Window Support)
         WindowGroup("Swimble", id: ServerWindowView.sceneID) {
-            if AppDefaults.isTesting { Text(verbatim: "Swimble regression tests") }
+            if AppDefaults.isTesting, !AppDefaults.showsWindowsInTests { Text(verbatim: "Swimble regression tests") }
             else { ServerWindowView().respectsReduceMotion() }
         }
         .windowStyle(.titleBar)
