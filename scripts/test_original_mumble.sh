@@ -1,6 +1,7 @@
 #!/bin/bash
 # Voice, text, whisper, listening and states between Swimble and the original
-# Mumble client, which runs in a container with a virtual screen and sound card.
+# Mumble client, which runs in a container with a virtual screen and sound card;
+# then a call during which UDP stops working for a while.
 #   scripts/test_original_mumble.sh [1.5|1.6]     (the server's release)
 #   BAD_NETWORK="loss 8% delay 20ms 15ms" scripts/test_original_mumble.sh
 set -euo pipefail
@@ -26,3 +27,4 @@ if [[ -n "${BAD_NETWORK:-}" ]]; then
 fi
 sleep 2 # its audio starts after it has connected
 cargo test --manifest-path rust-core/Cargo.toml --locked --test murmur_integration original_mumble_client_interoperates -- --ignored --nocapture
+cargo test --manifest-path rust-core/Cargo.toml --locked --test murmur_integration voice_survives_a_udp_outage -- --ignored --nocapture

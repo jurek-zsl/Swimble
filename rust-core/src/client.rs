@@ -699,7 +699,7 @@ impl MumbleClient {
             let udp_holder_clone = Arc::clone(&udp_socket_holder);
 
             // Outgoing Voice Routing Task:
-            // Checks if UDP is responsive (UDP ping received within 15 seconds).
+            // Checks if UDP is responsive (a ping answered within UDP_SILENCE_LIMIT).
             // If responsive, encrypts via OCB2 and sends over UDP socket.
             // Otherwise, falls back to sending raw voice packet inside TCP UDPTunnel (type 1) frames.
             let cmd_tx_voice = cmd_tx.clone();
@@ -718,7 +718,7 @@ impl MumbleClient {
                                 None => break,
                             };
 
-                            let is_udp_active = last_ping_voice.read().unwrap().elapsed() < Duration::from_secs(15);
+                            let is_udp_active = last_ping_voice.read().unwrap().elapsed() < UDP_SILENCE_LIMIT;
                             let maybe_udp = udp_holder_clone.read().unwrap().clone();
 
                             let mut sent_via_udp = false;
@@ -1121,7 +1121,7 @@ impl MumbleClient {
                             }
                             TYPE_PING => {
                                 if let Ok(ping) = proto::Ping::decode(&packet.payload[..]) {
-                                    let using_udp = !force_tcp.load(Ordering::Relaxed) && last_udp_ping_arc.read().unwrap().elapsed() < Duration::from_secs(15);
+                                    let using_udp = !force_tcp.load(Ordering::Relaxed) && last_udp_ping_arc.read().unwrap().elapsed() < UDP_SILENCE_LIMIT;
                                     // Our own TCP round-trip (monotonic). The server's echo of our timestamp is the
                                     // only source; never fall back to numbers describing a different measurement.
                                     let tcp_sample = ping.timestamp.and_then(|sent| {
@@ -1189,7 +1189,7 @@ impl MumbleClient {
                                                         old.abort();
                                                     }
 
-                                                    // UDP Ping heartbeat task (sends UDP Ping every 5s)
+                                                    // UDP Ping heartbeat task
                                                     let udp_ping_sock = Arc::clone(&udp_shared);
                                                     let crypt_ping = Arc::clone(&crypt_arc);
                                                     let udp_sent_ping = Arc::clone(&udp_sent_arc);
@@ -1197,13 +1197,18 @@ impl MumbleClient {
                                                     let modern_ping = modern_voice.load(Ordering::Relaxed);
                                                     let force_tcp_ping = Arc::clone(&force_tcp);
                                                     let udp_ping_clock = clock;
+                                                    let last_reply_ping = Arc::clone(&last_udp_ping_arc);
 
                                                     udp_tasks.push(runner_arc.spawn(async move {
-                                                        let mut interval = tokio::time::interval(Duration::from_secs(5));
+                                                        let mut interval = tokio::time::interval(Duration::from_secs(1));
+                                                        let mut last_sent: Option<Instant> = None;
                                                         loop {
                                                             tokio::select! {
                                                                 _ = interval.tick() => {
                                                                     if force_tcp_ping.load(Ordering::Relaxed) { continue; }
+                                                                    let last_reply = *last_reply_ping.read().unwrap();
+                                                                    if !udp_ping_due(last_sent, last_reply, Instant::now()) { continue; }
+                                                                    last_sent = Some(Instant::now());
                                                                     let ts = udp_ping_clock.elapsed().as_micros() as u64;
                                                                     let ping_bytes = encode_udp_ping_versioned(ts, modern_ping);
                                                                     let mut encrypted = vec![0u8; ping_bytes.len() + 4];
@@ -1254,7 +1259,11 @@ impl MumbleClient {
                                                                 recv_res = udp_recv_sock.recv(&mut buf) => {
                                                                     let n = match recv_res {
                                                                         Ok(n) => n,
-                                                                        Err(_) => break,
+                                                                        // "Port unreachable" or a network change; it can pass.
+                                                                        Err(_) => {
+                                                                            tokio::time::sleep(Duration::from_millis(200)).await;
+                                                                            continue;
+                                                                        }
                                                                     };
                                                                     if udp_gen.load(Ordering::SeqCst) != my_gen { break; }
                                                                     let decrypted = {
@@ -2752,6 +2761,18 @@ use crate::plugin_host::ext::services::chat::FilterOutcome;
 use crate::plugin_host::ids::PluginId;
 use crate::plugin_host::HostError;
 use crate::state::{ChannelBlobs, UserBlobs};
+
+/// Voice moves to TCP when no UDP ping was answered for this long.
+const UDP_SILENCE_LIMIT: Duration = Duration::from_secs(8);
+
+/// Whether to ping over UDP now (asked every second): every 5 s, and every
+/// second while an answer is missing, so that a few lost pings don't move voice
+/// to TCP but an outage does soon.
+fn udp_ping_due(last_sent: Option<Instant>, last_reply: Instant, now: Instant) -> bool {
+    let Some(sent) = last_sent else { return true };
+    let unanswered = last_reply < sent && now.duration_since(last_reply) < UDP_SILENCE_LIMIT;
+    unanswered || now.duration_since(sent) >= Duration::from_millis(4900)
+}
 
 /// How long a connection waits for plugins to see `ServerDisconnected`.
 pub(crate) const DISCONNECT_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
@@ -4349,6 +4370,29 @@ mod acl_message_tests {
 #[cfg(test)]
 mod plugin_host_tests {
     use super::*;
+
+    #[test]
+    fn unanswered_udp_pings_are_repeated_until_voice_moves_to_tcp() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        assert!(udp_ping_due(None, start, start));
+        // Answered: wait for the next regular one.
+        assert!(!udp_ping_due(
+            Some(at(5)),
+            at(5) + Duration::from_millis(30),
+            at(6)
+        ));
+        assert!(udp_ping_due(
+            Some(at(5)),
+            at(5) + Duration::from_millis(30),
+            at(10)
+        ));
+        // Not answered: at once, but no longer than voice still uses UDP.
+        assert!(udp_ping_due(Some(at(5)), at(0), at(6)));
+        assert!(!udp_ping_due(Some(at(8)), at(0), at(9)));
+        assert!(udp_ping_due(Some(at(8)), at(0), at(13)));
+    }
+
     use crate::plugin_host::connections::BlobState;
     use crate::plugin_host::ext::abi::{SWIMBLE_NOT_FOUND, SWIMBLE_TIMEOUT};
     use crate::plugin_host::testing;

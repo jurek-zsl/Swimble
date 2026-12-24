@@ -1858,3 +1858,66 @@ async fn original_mumble_client_interoperates() {
     client.disconnect();
     admin.disconnect();
 }
+
+/// UDP stops at the server in the middle of a call and comes back later: voice
+/// goes on through TCP, then returns to UDP.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "run scripts/test_original_mumble.sh"]
+async fn voice_survives_a_udp_outage() {
+    let (client, inner) = login("127.0.0.1", 64739, "Swimble", None).await;
+    let has_original = || {
+        let inner = inner.lock().unwrap();
+        inner.users.iter().any(|u| u.name == "Original")
+    };
+    wait_for(has_original).await;
+    let firewall = |change: &str| {
+        let server = std::process::Command::new("docker")
+            .args(["inspect", "-f", "{{.HostConfig.NetworkMode}}"])
+            .arg("swimble-original")
+            .output()
+            .unwrap();
+        let network = String::from_utf8(server.stdout).unwrap();
+        let rule = ["INPUT", "-p", "udp", "--dport", "64738", "-j", "DROP"];
+        let status = std::process::Command::new("docker")
+            .args(["run", "--rm", "--user", "root", "--cap-add", "NET_ADMIN"])
+            .args(["--network", network.trim(), "swimble-original-mumble"])
+            .args(["iptables", change])
+            .args(rule)
+            .status();
+        assert!(status.unwrap().success());
+    };
+    let tunnel = |expected: bool| {
+        let client = Arc::clone(&client);
+        async move {
+            let start = std::time::Instant::now();
+            while client.get_server_connection_info().using_udp_tunnel != expected {
+                let waited = start.elapsed();
+                assert!(
+                    waited < Duration::from_secs(60),
+                    "tunnel stays {}",
+                    !expected
+                );
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            start.elapsed()
+        }
+    };
+    tunnel(false).await;
+    firewall("-A");
+    let waited = tunnel(true).await;
+    println!("UDP lost: on TCP after {waited:?}");
+    // At most 8 s of silence, and the state is refreshed every 5 s.
+    assert!(waited < Duration::from_secs(14), "{waited:?}");
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_clear("voice through TCP");
+    // Dropped, not refused: a refusal makes Docker's port forwarding choose a
+    // new port, and Murmur ignores a known user's datagrams from another port.
+    firewall("-D");
+    println!("UDP back: on UDP after {:?}", tunnel(false).await);
+    let heard = heard_by_original(&client, None).await;
+    heard.assert_clear("voice through UDP again");
+    let states = inner.lock().unwrap().connection_statuses.clone();
+    let connects = states.iter().filter(|s| **s == ConnectionStatus::Connected);
+    assert_eq!(connects.count(), 1, "it never reconnected");
+    client.disconnect();
+}

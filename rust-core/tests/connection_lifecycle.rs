@@ -155,6 +155,8 @@ struct Mock {
     udp_received: Arc<Mutex<Vec<Vec<u8>>>>,
     /// Source address of each datagram in `udp_received`.
     udp_from: Arc<Mutex<Vec<std::net::SocketAddr>>>,
+    /// While set the UDP port is closed, so datagrams are refused.
+    udp_closed: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn pkt<M: Message>(t: u16, m: &M) -> (u16, Vec<u8>) {
@@ -175,7 +177,8 @@ async fn start_mock(behavior: Behavior) -> Mock {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     // UDP on the same port, IPv4 only: a lookup that picks ::1 would miss it.
-    let udp = Arc::new(UdpSocket::bind(("127.0.0.1", port)).await.unwrap());
+    let mut udp = Some(UdpSocket::bind(("127.0.0.1", port)).await.unwrap());
+    let udp_closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let udp_received = Arc::new(Mutex::new(Vec::new()));
     let udp_from = Arc::new(Mutex::new(Vec::new()));
     let key16 = [0x42u8; 16];
@@ -183,7 +186,7 @@ async fn start_mock(behavior: Behavior) -> Mock {
     let server_nonce = [0x22u8; 16];
 
     {
-        let udp = Arc::clone(&udp);
+        let closed = Arc::clone(&udp_closed);
         let sink = Arc::clone(&udp_received);
         let from_sink = Arc::clone(&udp_from);
         let crypt_enabled = matches!(behavior, Behavior::Sync { crypt: true, .. });
@@ -192,8 +195,19 @@ async fn start_mock(behavior: Behavior) -> Mock {
             let mut crypt = CryptStateOCB2::new(&key16, &server_nonce, &client_nonce);
             let mut buf = [0u8; 2048];
             loop {
-                let Ok((n, from)) = udp.recv_from(&mut buf).await else {
-                    break;
+                if closed.load(std::sync::atomic::Ordering::Relaxed) {
+                    udp = None;
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    continue;
+                }
+                if udp.is_none() {
+                    udp = UdpSocket::bind(("127.0.0.1", port)).await.ok();
+                }
+                let Some(udp) = &udp else { continue };
+                let wait = Duration::from_millis(20);
+                let Ok(Ok((n, from))) = tokio::time::timeout(wait, udp.recv_from(&mut buf)).await
+                else {
+                    continue;
                 };
                 {
                     // Both under one lock order: received, then from.
@@ -452,6 +466,7 @@ async fn start_mock(behavior: Behavior) -> Mock {
         fingerprint,
         udp_received,
         udp_from,
+        udp_closed,
     }
 }
 
@@ -775,6 +790,45 @@ async fn udp_ping_reply_keeps_the_tcp_measurement() {
         info.tcp_ping_ms > 0.0 && info.udp_ping_ms > 0.0,
         "both measurements kept: {info:?}"
     );
+}
+
+/// A refused datagram ("port unreachable") must not end UDP for good.
+#[tokio::test(flavor = "multi_thread")]
+async fn udp_comes_back_after_the_port_was_closed() {
+    use std::sync::atomic::Ordering;
+    let m = start_mock(Behavior::Sync {
+        root_name: "Root",
+        spam: None,
+        recording_allowed: None,
+        crypt: true,
+        crypt_again: None,
+    })
+    .await;
+    let (c, rec) = client();
+    connect(&c, "127.0.0.1", &m);
+    let replies = || {
+        let is_reply = |e: &&Ev| matches!(e, Ev::Ping(_, u) if *u > 0.0);
+        rec.all().iter().filter(is_reply).count()
+    };
+    eventually("first UDP reply", 8, || replies() > 0).await;
+    m.udp_closed.store(true, Ordering::Relaxed);
+    let asked = m.udp_received.lock().unwrap().len();
+    // The next ping, after 5 s, is refused; the ones after it are not.
+    tokio::time::sleep(Duration::from_millis(5500)).await;
+    assert_eq!(m.udp_received.lock().unwrap().len(), asked);
+    m.udp_closed.store(false, Ordering::Relaxed);
+    eventually("the server gets pings again", 8, || {
+        m.udp_received.lock().unwrap().len() > asked
+    })
+    .await;
+    let before = c.get_server_connection_info().local_good_packets;
+    let measured = c.get_server_connection_info().udp_ping_ms;
+    eventually("their replies are received", 8, || {
+        let info = c.get_server_connection_info();
+        info.local_good_packets > before.max(1) || info.udp_ping_ms != measured
+    })
+    .await;
+    c.disconnect();
 }
 
 /// NET-06: a peer that stops reading must end the session promptly instead of
