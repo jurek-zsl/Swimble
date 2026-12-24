@@ -369,13 +369,25 @@ mod tests {
         testing::fake_log_take();
         let one = start(inst, 10, false).unwrap();
         let rep = start(inst, 20, true).unwrap();
-        let gone = start(inst, 30, false).unwrap();
+        let gone = start(inst, 100, false).unwrap();
         cancel(inst, gone).unwrap();
+        // Long enough for the cancelled timer to have fired, then until the
+        // others did: a busy machine delays and coalesces ticks.
         std::thread::sleep(Duration::from_millis(150));
-        plugin_main().call_api(|| ()).unwrap();
+        let mut log = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            plugin_main().call_api(|| ()).unwrap();
+            log.extend(testing::fake_log_take());
+            if timer_events(&log, rep).len() >= 2 && !timer_events(&log, one).is_empty() {
+                break;
+            }
+            assert!(Instant::now() < deadline, "{log:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
         cancel(inst, rep).unwrap();
         plugin_main().call_api(|| ()).unwrap();
-        let log = testing::fake_log_take();
+        log.extend(testing::fake_log_take());
         assert_eq!(timer_events(&log, one), vec![1], "{log:?}");
         let reps = timer_events(&log, rep);
         assert!(reps.len() >= 2, "{log:?}");

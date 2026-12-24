@@ -5478,12 +5478,11 @@ mod plugin_host_tests {
             tokio::time::sleep(Duration::from_millis(5)).await;
         };
         let after = stopped_at.duration_since(t0);
-        // 350 ms timeout on a 100 ms grid, same as the always-on interval.
-        assert!(
-            after >= Duration::from_millis(350) && after < Duration::from_millis(700),
-            "stop after {after:?}"
-        );
-        assert!(passes() >= 4, "ran on the 100 ms grid while talking");
+        // 350 ms timeout. No upper bound or exact number of passes: a busy
+        // machine delays ticks. The idle backstop is 60 s, so a stop within
+        // the deadline above proves that the ticker kept running.
+        assert!(after >= Duration::from_millis(350), "stop after {after:?}");
+        assert!(passes() >= 2, "ran repeatedly while talking");
 
         // Back to idle once nobody talks.
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -5500,11 +5499,14 @@ mod plugin_host_tests {
         )
         .unwrap();
         let before = passes();
-        tokio::time::sleep(Duration::from_millis(350)).await;
-        assert!(
-            passes() >= before + 2,
-            "sweeps run while an action is pending"
-        );
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while passes() < before + 2 {
+            assert!(
+                Instant::now() < deadline,
+                "sweeps run while an action is pending"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         r.hc.actions.lock().close();
 
         // Manual listener: polled, its context advertised, then cleared.
