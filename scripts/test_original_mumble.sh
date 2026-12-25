@@ -11,7 +11,8 @@ trap 'docker rm --force swimble-original >/dev/null 2>&1 || true; scripts/murmur
 
 MURMUR_ENV="MUMBLE_SUPERUSER_PASSWORD=swimble-local-acl-fixture" scripts/murmur.sh start "$release" 64739
 if [[ "$release" != 1.5 ]]; then
-  docker exec "$server" mumble-server --ini /data/mumble_server_config.ini --set-su-pw swimble-local-acl-fixture >/dev/null 2>&1
+  # --foreground: see test_acl.sh.
+  docker exec "$server" mumble-server --foreground --ini /data/mumble_server_config.ini --set-su-pw swimble-local-acl-fixture >/dev/null 2>&1
 fi
 docker build --quiet --tag swimble-original-mumble scripts/original-mumble >/dev/null
 docker run --rm --detach --name swimble-original --network "container:$server" swimble-original-mumble >/dev/null
