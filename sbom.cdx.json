@@ -423,17 +423,17 @@
   {
    "type": "library",
    "name": "bytes",
-   "version": "1.12.1",
+   "version": "1.12.2",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/bytes@1.12.1",
+   "purl": "pkg:cargo/bytes@1.12.2",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
+     "content": "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
     }
    ]
   },
@@ -723,23 +723,6 @@
     {
      "alg": "SHA-256",
      "content": "b2a6cd9ae233e7f62ba4e9353e81a88df7fc8a5987b8d445b4d90c879bd156f6"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "core-foundation",
-   "version": "0.9.4",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/core-foundation@0.9.4",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "91e195e091a93c46f7102ec7818a2aa394e1e1771c3ab4825963fa03e45afb8f"
     }
    ]
   },
@@ -1817,51 +1800,51 @@
   {
    "type": "library",
    "name": "hickory-net",
-   "version": "0.26.3",
+   "version": "0.26.4",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/hickory-net@0.26.3",
+   "purl": "pkg:cargo/hickory-net@0.26.4",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "c480823ed7c2c5d0f09c41020cb6b7c28029ce60ec42dc942158dcf22f8e0a4d"
+     "content": "ea9b43710d47761c90da994eeec7e1bee50095f2b4bcdfd42acd67ca5f814e47"
     }
    ]
   },
   {
    "type": "library",
    "name": "hickory-proto",
-   "version": "0.26.3",
+   "version": "0.26.4",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/hickory-proto@0.26.3",
+   "purl": "pkg:cargo/hickory-proto@0.26.4",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "12b92608f679a6fa515dd1d15c1ff89443026e391200a2c840c7afcba482893d"
+     "content": "927c672dc4fd1e4b7cfcb7b751fe1d5766638080b8d243b78165ef660c2061e7"
     }
    ]
   },
   {
    "type": "library",
    "name": "hickory-resolver",
-   "version": "0.26.3",
+   "version": "0.26.4",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/hickory-resolver@0.26.3",
+   "purl": "pkg:cargo/hickory-resolver@0.26.4",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "3f3da5255c95d5a716857d54b5b8f4e8d67c3484d3beaaaae2ce25063b3ba981"
+     "content": "e847eb9a1b4e6bd038c2ff9400aff8ba02b450baa7f691bc56359c9af0418145"
     }
    ]
   },
@@ -2242,17 +2225,17 @@
   {
    "type": "library",
    "name": "libc",
-   "version": "0.2.191",
+   "version": "0.2.192",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/libc@0.2.191",
+   "purl": "pkg:cargo/libc@0.2.192",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+     "content": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
     }
    ]
   },
@@ -2395,17 +2378,17 @@
   {
    "type": "library",
    "name": "mio",
-   "version": "1.2.4",
+   "version": "1.2.6",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/mio@1.2.4",
+   "purl": "pkg:cargo/mio@1.2.6",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee"
+     "content": "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
     }
    ]
   },
@@ -3041,17 +3024,17 @@
   {
    "type": "library",
    "name": "prefix-trie",
-   "version": "0.8.4",
+   "version": "0.10.2",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/prefix-trie@0.8.4",
+   "purl": "pkg:cargo/prefix-trie@0.10.2",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "4cf6e3177f0684016a5c209b00882e15f8bdd3f3bb48f0491df10cd102d0c6e7"
+     "content": "77fe9ec8fb906114b52bc2e9aa142ac11817d0fcd33a32fb2feb94d823ad9a4d"
     }
    ]
   },
@@ -3092,17 +3075,17 @@
   {
    "type": "library",
    "name": "prost",
-   "version": "0.13.5",
+   "version": "0.14.6",
    "licenses": [
     {
      "expression": "Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/prost@0.13.5",
+   "purl": "pkg:cargo/prost@0.14.6",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "2796faa41db3ec313a31f7624d9286acf277b52de526150b7e69f3debf891ee5"
+     "content": "3ef0b569d1d907ab3a28596aee62cf1f61dacb0529a4bedcd8e7460e2d5228b4"
     }
    ]
   },
@@ -3415,17 +3398,17 @@
   {
    "type": "library",
    "name": "roxmltree",
-   "version": "0.21.2",
+   "version": "0.21.3",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/roxmltree@0.21.2",
+   "purl": "pkg:cargo/roxmltree@0.21.3",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+     "content": "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
     }
    ]
   },
@@ -3449,17 +3432,17 @@
   {
    "type": "library",
    "name": "rtrb",
-   "version": "0.3.5",
+   "version": "0.4.1",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/rtrb@0.3.5",
+   "purl": "pkg:cargo/rtrb@0.4.1",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "fae8ee26b0371a29a77d2b2d6b3ae13aa81def6f9bf1b1b92a32d279a5e709b7"
+     "content": "5974e397833d890f2f74963408e0d4a6cd8eda2f6a445ae06750291b5d7a997e"
     }
    ]
   },
@@ -3517,17 +3500,17 @@
   {
    "type": "library",
    "name": "rustls",
-   "version": "0.23.46",
+   "version": "0.23.49",
    "licenses": [
     {
      "expression": "Apache-2.0 OR ISC OR MIT"
     }
    ],
-   "purl": "pkg:cargo/rustls@0.23.46",
+   "purl": "pkg:cargo/rustls@0.23.49",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+     "content": "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
     }
    ]
   },
@@ -3840,17 +3823,17 @@
   {
    "type": "library",
    "name": "sha2",
-   "version": "0.11.1",
+   "version": "0.11.3",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/sha2@0.11.1",
+   "purl": "pkg:cargo/sha2@0.11.3",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+     "content": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
     }
    ]
   },
@@ -4231,17 +4214,17 @@
   {
    "type": "library",
    "name": "system-configuration",
-   "version": "0.7.0",
+   "version": "0.8.0",
    "licenses": [
     {
      "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/system-configuration@0.7.0",
+   "purl": "pkg:cargo/system-configuration@0.8.0",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "a13f3d0daba03132c0aa9767f98351b3488edc2c100cda2d2ec2b04f3d8d3c8b"
+     "content": "501336eb7ba9e417300a6a0fa985721065467aa83a6dcf0422a8e43e4c0328fa"
     }
    ]
   },
@@ -4401,17 +4384,17 @@
   {
    "type": "library",
    "name": "tokio",
-   "version": "1.53.3",
+   "version": "1.55.0",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/tokio@1.53.3",
+   "purl": "pkg:cargo/tokio@1.55.0",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "ce3335fa71841cda333a58d7615b03901380ecf09d59b3296d21f8bbac0dde4e"
+     "content": "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
     }
    ]
   },
@@ -4979,17 +4962,17 @@
   {
    "type": "library",
    "name": "zip",
-   "version": "9.9.0",
+   "version": "9.10.0",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/zip@9.9.0",
+   "purl": "pkg:cargo/zip@9.10.0",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
+     "content": "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
     }
    ]
   },
