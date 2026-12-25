@@ -174,7 +174,10 @@ async fn start_mock(behavior: Behavior) -> Mock {
     let der = ck.cert.der().clone();
     let fingerprint = certificate_fingerprint(der.as_ref());
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(ck.key_pair.serialize_der()));
-    let config = rustls::ServerConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![der], key)
         .unwrap();
