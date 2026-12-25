@@ -12,9 +12,12 @@ run() { cargo test --manifest-path rust-core/Cargo.toml --locked --test murmur_i
 # The credential is only for this disposable localhost-bound test container.
 # The 1.6 image sets MUMBLE_SUPERUSER_PASSWORD before a new database has its
 # server, and loses it; so set it again once the server is there.
+# Without --foreground the command returns while a background copy still writes
+# to the database, and a client connecting then makes the server quit
+# ("database is locked").
 MURMUR_ENV="MUMBLE_SUPERUSER_PASSWORD=swimble-local-acl-fixture" scripts/murmur.sh start "$release" 64739
 if [[ "$release" != 1.5 ]]; then
-  docker exec "swimble-murmur-${release}-64739" mumble-server --ini /data/mumble_server_config.ini \
+  docker exec "swimble-murmur-${release}-64739" mumble-server --foreground --ini /data/mumble_server_config.ini \
     --set-su-pw swimble-local-acl-fixture >/dev/null 2>&1
 fi
 run test_acl_admin_fixture
