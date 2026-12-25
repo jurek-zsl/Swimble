@@ -1704,13 +1704,9 @@ impl Heard {
         }
         matching / total
     }
-    #[track_caller]
-    fn assert_clear(&self, what: &str) {
-        let (levels, purity) = (self.levels(), self.purity());
-        assert!(
-            levels[0].max(levels[1]) > 0.02 && purity > 0.8,
-            "{what}: levels {levels:?}, purity {purity}"
-        );
+    fn is_clear(&self) -> bool {
+        let levels = self.levels();
+        levels[0].max(levels[1]) > 0.02 && self.purity() > 0.8
     }
     #[track_caller]
     fn assert_silent(&self, what: &str) {
@@ -1800,6 +1796,35 @@ impl Drop for Game {
     }
 }
 
+/// scripts/test_original_mumble.sh makes the server's network lose packets.
+fn bad_network() -> bool {
+    std::env::var("BAD_NETWORK").is_ok_and(|v| !v.is_empty())
+}
+
+/// Listens until the speech was clear, and returns a clear utterance. Chance can
+/// spoil one utterance on a bad network, so there two of three have to be clear.
+async fn assert_clear(what: &str, mut listen: impl AsyncFnMut() -> Heard) -> Heard {
+    let (needed, allowed) = if bad_network() { (2, 1) } else { (1, 0) };
+    let (mut clear, mut unclear) = (0, 0);
+    loop {
+        let heard = listen().await;
+        if heard.is_clear() {
+            clear += 1;
+            if clear == needed {
+                return heard;
+            }
+            continue;
+        }
+        unclear += 1;
+        let (levels, purity) = (heard.levels(), heard.purity());
+        println!("UNCLEAR {what}: levels {levels:?}, purity {purity}");
+        assert!(
+            unclear <= allowed,
+            "{what}: {unclear} unclear, {clear} clear; levels {levels:?}, purity {purity}"
+        );
+    }
+}
+
 /// Swimble speaks a 600 Hz tone for a second; what the original client plays.
 async fn heard_by_original(client: &MumbleClient, target: Option<u8>) -> Heard {
     let recorder = original::start(
@@ -1865,13 +1890,17 @@ async fn original_mumble_client_interoperates() {
     let them = user("Original").unwrap().session_id;
 
     // Voice in the same channel, and that speech is seen to end.
-    let heard = heard_by_swimble(&client).await;
-    heard.assert_clear("Swimble hears the original client");
+    assert_clear("Swimble hears the original client", async || {
+        heard_by_swimble(&client).await
+    })
+    .await;
     let states = inner.lock().unwrap().talking.clone();
     assert!(states.contains(&(them, TalkingState::Talking)));
     assert_eq!(states.last(), Some(&(them, TalkingState::Passive)));
-    let heard = heard_by_original(&client, None).await;
-    heard.assert_clear("the original client hears Swimble");
+    assert_clear("the original client hears Swimble", async || {
+        heard_by_original(&client, None).await
+    })
+    .await;
 
     // Text and an image, both ways.
     client.send_chat_message(0, "<b>bold</b> from Swimble &amp; co".into());
@@ -1936,16 +1965,16 @@ async fn original_mumble_client_interoperates() {
     };
     client.set_voice_target(target(1, vec![them], None));
     client.set_voice_target(target(2, vec![], Some(0)));
-    let whisper = heard_by_original(&client, Some(1)).await;
-    whisper.assert_clear("whisper");
-    let shout = heard_by_original(&client, Some(2)).await;
-    shout.assert_clear("shout");
+    assert_clear("whisper", async || {
+        heard_by_original(&client, Some(1)).await
+    })
+    .await;
+    assert_clear("shout", async || heard_by_original(&client, Some(2)).await).await;
     let heard = heard_by_swimble(&client).await;
     heard.assert_silent("not listening");
     client.set_channel_listening(0, true);
     wait_for(|| user("Swimble").unwrap().listening_channels == [0]).await;
-    let heard = heard_by_swimble(&client).await;
-    heard.assert_clear("listening");
+    assert_clear("listening", async || heard_by_swimble(&client).await).await;
     client.set_channel_listening(0, false);
     client.join_channel(0);
     wait_for(|| user("Swimble").unwrap().channel_id == 0).await;
@@ -1954,14 +1983,20 @@ async fn original_mumble_client_interoperates() {
     client.configure_spatial_audio(false, true, 10);
     for (theirs, same) in [("arena", true), ("elsewhere", false)] {
         let _game = Game::start("arena");
-        let mut game = original::start(&format!("perl /game.pl {theirs} 5 9"));
+        // Long enough for every utterance below.
+        let seconds = if bad_network() { 24 } else { 9 };
+        let mut game = original::start(&format!("perl /game.pl {theirs} 5 {seconds}"));
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let heard = heard_by_swimble(&client).await;
-        heard.assert_clear("Swimble hears the other player");
-        let right = heard.balance();
-        let heard = heard_by_original(&client, None).await;
-        heard.assert_clear("the original hears the other player");
-        let left = heard.balance();
+        let right = assert_clear("Swimble hears the other player", async || {
+            heard_by_swimble(&client).await
+        })
+        .await
+        .balance();
+        let left = assert_clear("the original hears the other player", async || {
+            heard_by_original(&client, None).await
+        })
+        .await
+        .balance();
         println!("{theirs}: right/left at Swimble {right}, at the original {left}");
         if same {
             assert!(right > 1.3, "they are on Swimble's right: {right}");
@@ -2025,14 +2060,18 @@ async fn voice_survives_a_udp_outage() {
     println!("UDP lost: on TCP after {waited:?}");
     // At most 8 s of silence, and the state is refreshed every 5 s.
     assert!(waited < Duration::from_secs(14), "{waited:?}");
-    let heard = heard_by_original(&client, None).await;
-    heard.assert_clear("voice through TCP");
+    assert_clear("voice through TCP", async || {
+        heard_by_original(&client, None).await
+    })
+    .await;
     // Dropped, not refused: a refusal makes Docker's port forwarding choose a
     // new port, and Murmur ignores a known user's datagrams from another port.
     firewall("-D");
     println!("UDP back: on UDP after {:?}", tunnel(false).await);
-    let heard = heard_by_original(&client, None).await;
-    heard.assert_clear("voice through UDP again");
+    assert_clear("voice through UDP again", async || {
+        heard_by_original(&client, None).await
+    })
+    .await;
     let states = inner.lock().unwrap().connection_statuses.clone();
     let connects = states.iter().filter(|s| **s == ConnectionStatus::Connected);
     assert_eq!(connects.count(), 1, "it never reconnected");
