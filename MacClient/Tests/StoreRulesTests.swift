@@ -125,13 +125,24 @@ final class StoreRulesTests: StoreTestCase {
 
     private func result(_ id: UInt64, _ status: OperationStatus) -> OperationResult { OperationResult(id: id, status: status, denial: nil) }
 
+    /// Returns once somebody waits for the operation. Everything here runs on the
+    /// main actor, so nothing gets in between setting `isWaiting` and the wait.
+    private func waiter(for id: UInt64, in operations: OperationTracker) async -> Task<OperationOutcome, Never> {
+        var isWaiting = false
+        let outcome = Task { @MainActor in
+            isWaiting = true
+            return await operations.outcome(of: id)
+        }
+        while !isWaiting { await Task.yield() }
+        return outcome
+    }
+
     func testAnOperationReportsItsOutcomeToWhoeverWaits() async {
         let operations = OperationTracker()
         operations.started(7, label: "test")
-        async let outcome = operations.outcome(of: 7)
-        await Task.yield()
+        let outcome = await waiter(for: 7, in: operations)
         XCTAssertNil(operations.finished(result(7, .denied)), "the dialog shows it")
-        let value = await outcome
+        let value = await outcome.value
         XCTAssertFalse(value.succeeded)
         XCTAssertNotNil(value.problem)
     }
@@ -146,10 +157,9 @@ final class StoreRulesTests: StoreTestCase {
     func testDisconnectingAnswersEveryoneWhoWaits() async {
         let operations = OperationTracker()
         operations.started(7, label: "test")
-        async let outcome = operations.outcome(of: 7)
-        await Task.yield()
+        let outcome = await waiter(for: 7, in: operations)
         operations.closeAll()
-        let value = await outcome
+        let value = await outcome.value
         XCTAssertEqual(value, .connectionClosed)
     }
 
