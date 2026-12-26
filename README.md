@@ -2,9 +2,26 @@
   <img src="assets/swimble-banner/Swimble-Banner.png" alt="Swimble — Mumble voice chat. Native to Mac, iPhone and iPad." width="700"/>
 </p>
 
+<p align="center">
+  <a href="https://github.com/jurek-zsl/Swimble/releases/latest"><img src="https://img.shields.io/github/v/release/jurek-zsl/Swimble?label=release" alt="Latest release"></a>
+  <a href="https://github.com/jurek-zsl/Swimble/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/jurek-zsl/Swimble/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and test"></a>
+  <a href="#requirements-and-installation"><img src="https://img.shields.io/badge/macOS-26%2B-blue" alt="macOS 26 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+</p>
+
 **Swimble** is a native macOS, iOS and iPadOS client for standard Mumble voice servers. SwiftUI provides the interface and audio hardware integration; Rust implements the Mumble protocol, encrypted voice transport, Opus processing, and playback buffering.
 
-[Download](https://github.com/jurek-zsl/Swimble/releases/latest) · [Screenshots & Video](MEDIA.md) · [Release history](https://github.com/jurek-zsl/Swimble/releases) · [Report an issue](https://github.com/jurek-zsl/Swimble/issues) · [Contributor to-do list](#contributing-and-to-do-list)
+**[Download](https://github.com/jurek-zsl/Swimble/releases/latest)** · [Screenshots and video](MEDIA.md) · [Get help](SUPPORT.md) · [Report a bug or suggest a feature](https://github.com/jurek-zsl/Swimble/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+
+| Using Swimble | Building on it |
+| --- | --- |
+| [Installation](#requirements-and-installation) | [Contributing: build, test, translate](CONTRIBUTING.md) |
+| [iPhone and iPad (beta)](#swimble-for-iphone-and-ipad-beta) | [Architecture](#architecture) |
+| [Capabilities](#capabilities) and [Mac extras](#made-for-the-mac) | [Writing plugins](PLUGINS.md) |
+| [Audio](#audio-configuration), [positional audio](#positional-audio-and-game-plugins), [plugins](#plugins) | [Backlog](TO-DO.md) |
+| [Shortcuts and command line](#shortcuts-and-local-control) | [Making a release](scripts/RELEASING.md) |
+| [Compatibility](#compatibility) and [differences from Mumble](#differences-from-the-original-client) | [Release history](https://github.com/jurek-zsl/Swimble/releases) |
+| [Security and identity](#security-and-identity) | [Reporting a vulnerability](SECURITY.md) |
 
 ## Requirements and installation
 
@@ -154,146 +171,28 @@ Left out on purpose:
 | Windows and Wine plugins | Native Mac plugins |
 | Screen sharing, webcams, server extensions | Not part of Mumble |
 
-## Contributing and to-do list
+## Contributing
 
-Contributions are welcome. **59 of 63 tasks** from the [Mumble/Murmur compatibility audit](TO-DO.md) are done; each links to its files and completion criteria. The open ones need hardware, a person or a release, not code:
+Bug reports, translations, tests on real devices and code are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains where to start, how to build and test, and how to open a pull request.
 
-| Open task | What it takes |
-| --- | --- |
-| [TEST-06](TO-DO.md#test-06) | USB and Bluetooth headsets, sleep/wake, listening for echo |
-| [UX-09](TO-DO.md#ux-09) | Using the app with VoiceOver |
-| [REL-01](TO-DO.md#rel-01) | A clean Intel Mac and a clean Apple Silicon Mac with macOS 26 |
-| [REL-02](TO-DO.md#rel-02) | A signed release checked on a clean Mac |
+**59 of 63 tasks** from the [Mumble/Murmur compatibility audit](TO-DO.md) are done. The open ones need [hardware, a person or a release](CONTRIBUTING.md#where-to-start), not code.
 
-**Priorities:** P1 covers privacy, identity, audio correctness, and connection reliability; P2 covers compatibility, usability, and release quality; P3 covers optional parity.
+### Build and test
 
-To start, choose a task, check [existing issues](https://github.com/jurek-zsl/Swimble/issues) and [pull requests](https://github.com/jurek-zsl/Swimble/pulls), then open or comment on an issue with its task ID and proposed approach. Keep pull requests focused, include the relevant validation, and update both this checklist and the detailed backlog when a task is completed. Larger entries can be split into smaller fixes under the same task ID.
-
-Follow [the architecture rules](AGENTS.md): Mumble networking and processing belong in Rust; native UI, Keychain, input, and hardware I/O belong in Swift. Rust FFI changes require regenerated UniFFI bindings. Edit `MacClient/project.yml` and regenerate with XcodeGen for project changes. Protocol changes need integration tests against a disposable local Murmur server.
-
-### Privacy, credentials, and identity
-
-- [x] [SEC-01 · P1 · Bug — Isolate access tokens by server and move them to Keychain.](TO-DO.md#sec-01)
-- [x] [SEC-02 · P1 · Bug — Make “Block External Remote Images” enforceable.](TO-DO.md#sec-02)
-- [x] [SEC-03 · P1 · Bug — Treat corrupt stored identities as errors, not missing identities.](TO-DO.md#sec-03)
-- [x] [SEC-04 · P1 · Bug — Synchronize identity replacement across server windows.](TO-DO.md#sec-04)
-- [x] [SEC-05 · P2 · Improve — Validate PKCS#12 identities before installing them.](TO-DO.md#sec-05)
-- [x] [SEC-06 · P2 · Improve — Provide complete certificate inspection and backup recovery.](TO-DO.md#sec-06)
-- [x] [SEC-07 · P1 · Improve — Bound and sanitize untrusted rich content.](TO-DO.md#sec-07)
-
-### Connection and Rust core reliability
-
-- [x] [NET-01 · P1 · Bug — Clear session-scoped state on server changes and reconnects.](TO-DO.md#net-01)
-- [x] [NET-02 · P1 · Verify — Make connection replacement cancel and isolate every old task/callback.](TO-DO.md#net-02)
-- [x] [NET-03 · P1 · Bug — Use the established TCP peer for UDP.](TO-DO.md#net-03)
-- [x] [NET-04 · P1 · Bug — Correct ping and packet-statistics reporting.](TO-DO.md#net-04)
-- [x] [NET-05 · P1 · Improve — Propagate connection and command errors explicitly.](TO-DO.md#net-05)
-- [x] [NET-06 · P1 · Improve — Couple writer failure and write deadlines to connection shutdown.](TO-DO.md#net-06)
-- [x] [NET-07 · P1 · Improve — Harden parsers and per-session resource limits.](TO-DO.md#net-07)
-- [x] [NET-08 · P2 · Verify — Complete real-network recovery behavior.](TO-DO.md#net-08)
-- [x] [NET-09 · P2 · Missing — Add proxy support if full connection parity is required.](TO-DO.md#net-09)
-
-### Mumble/Murmur protocol and administration parity
-
-- [x] [PRO-01 · P1 · Bug — Honor server recording policy.](TO-DO.md#pro-01)
-- [x] [PRO-02 · P2 · Missing — Respect server HTML and text/image length limits.](TO-DO.md#pro-02)
-- [x] [PRO-03 · P2 · Missing — Handle SuggestConfig and codec negotiation.](TO-DO.md#pro-03)
-- [x] [PRO-04 · P2 · Missing — Add listener volume adjustment and restoration.](TO-DO.md#pro-04)
-- [x] [PRO-05 · P2 · Missing — Add QueryUsers name/ID resolution for ACL editing.](TO-DO.md#pro-05)
-- [x] [PRO-06 · P2 · Missing — Support standard server-provided context actions.](TO-DO.md#pro-06)
-- [x] [PRO-07 · P2 · Missing — Expose newer ban choices and existing-ban editing.](TO-DO.md#pro-07)
-- [x] [PRO-08 · P1 · Bug — Validate bans before sending and reconcile with the server.](TO-DO.md#pro-08)
-- [x] [PRO-09 · P2 · Missing — Finish user administration actions.](TO-DO.md#pro-09)
-- [x] [PRO-10 · P2 · Bug — Make permissions and operation results consistent across UI paths.](TO-DO.md#pro-10)
-- [x] [PRO-11 · P2 · Missing — Preserve full text-message addressing.](TO-DO.md#pro-11)
-- [x] [PRO-12 · P2 · Improve — Finish incremental state and blob semantics.](TO-DO.md#pro-12)
-- [x] [PRO-13 · P2 · Bug — Make diagnostics describe actual data.](TO-DO.md#pro-13)
-
-### Audio, recording, positioning, and shortcuts
-
-- [x] [AUD-01 · P1 · Bug — Adapt packet duration as well as bitrate to bandwidth limits.](TO-DO.md#aud-01)
-- [x] [AUD-02 · P1 · Verify — Make jitter recovery robust to variable durations and stream gaps.](TO-DO.md#aud-02)
-- [x] [AUD-03 · P1 · Bug — Apply local mute/volume changes immediately to buffered audio.](TO-DO.md#aud-03)
-- [x] [AUD-04 · P1 · Verify — Define target transitions and competing transmission inputs.](TO-DO.md#aud-04)
-- [x] [AUD-05 · P1 · Bug — Detect actual user activity for idle actions.](TO-DO.md#aud-05)
-- [x] [AUD-06 · P1 · Improve — Support receive-only audio and explain hardware failures.](TO-DO.md#aud-06)
-- [x] [AUD-07 · P2 · Improve — Isolate recording/plugin work from the audio worker.](TO-DO.md#aud-07)
-- [x] [AUD-08 · P2 · Missing — Preserve stereo Opus sources where applicable.](TO-DO.md#aud-08)
-- [x] [AUD-09 · P2 · Improve — Finish audio calibration and recording UX.](TO-DO.md#aud-09)
-- [x] [AUD-10 · P2 · Verify — Validate positional/plugin lifecycle across games and windows.](TO-DO.md#aud-10)
-
-### SwiftUI, messaging, preferences, and native behavior
-
-- [x] [UX-01 · P1 · Bug — Make TTS controls authoritative.](TO-DO.md#ux-01)
-- [x] [UX-02 · P2 · Bug — Make settings Apply/Cancel/Reset transactional and shared.](TO-DO.md#ux-02)
-- [x] [UX-03 · P2 · Bug — Share bookmark storage across windows and validate edits.](TO-DO.md#ux-03)
-- [x] [UX-04 · P2 · Missing — Persist local user preferences by certificate identity.](TO-DO.md#ux-04)
-- [x] [UX-05 · P2 · Improve — Give chat stable identity and explicit destinations.](TO-DO.md#ux-05)
-- [x] [UX-06 · P2 · Bug — Route typed events instead of inferring them from English text.](TO-DO.md#ux-06)
-- [x] [UX-07 · P2 · Bug — Isolate drag/drop and channel navigation by server.](TO-DO.md#ux-07)
-- [x] [UX-08 · P2 · Improve — Unify active-session ownership and window lifecycle.](TO-DO.md#ux-08)
-- [ ] [UX-09 · P2 · Improve — Complete accessibility and responsive layouts.](TO-DO.md#ux-09)
-- [x] [UX-10 · P2 · Improve — Reduce repeated rendering and consolidate duplicate components.](TO-DO.md#ux-10)
-- [x] [UX-11 · P2 · Missing — Add localization and finish user-facing settings semantics.](TO-DO.md#ux-11)
-- [x] [UX-12 · P3 · Missing — Add LAN discovery and migration conveniences.](TO-DO.md#ux-12)
-
-### Tests and continuous integration
-
-- [x] [TEST-01 · P1 · Verify — Restore the local Murmur fixture and rerun live suites.](TO-DO.md#test-01)
-- [x] [TEST-02 · P1 · Missing — Pin and test both supported server versions.](TO-DO.md#test-02)
-- [x] [TEST-03 · P1 · Missing — Test against the original Mumble client, not only another Swimble endpoint.](TO-DO.md#test-03)
-- [x] [TEST-04 · P1 · Missing — Add deterministic lifecycle, policy, and credential regressions.](TO-DO.md#test-04)
-- [x] [TEST-05 · P2 · Improve — Make tests hermetic and assertions meaningful.](TO-DO.md#test-05)
-- [ ] [TEST-06 · P1 · Verify — Exercise real audio hardware and concurrent sessions.](TO-DO.md#test-06)
-- [x] [TEST-07 · P2 · Improve — Add formatting/lint and bridge freshness checks to CI.](TO-DO.md#test-07)
-
-### Packaging, documentation, and optional parity decisions
-
-- [ ] [REL-01 · P2 · Improve — Verify compatible universal Opus builds and development fallbacks.](TO-DO.md#rel-01)
-- [ ] [REL-02 · P2 · Improve — Make signing/notarization a verified release gate when credentials are available.](TO-DO.md#rel-02)
-- [x] [REL-03 · P2 · Improve — Inventory and bundle third-party notices.](TO-DO.md#rel-03)
-- [x] [REL-04 · P2 · Improve — Document the build environment and audit limitations accurately.](TO-DO.md#rel-04)
-- [x] [REL-05 · P3 · Optional — Decide the remaining upstream feature boundaries explicitly.](TO-DO.md#rel-05)
-
-## Build and test
-
-Install Xcode with the macOS 26 SDK or later and Rust. The commands below install XcodeGen and Protobuf tooling, then build universal Opus and the Rust bridge before building the app:
+With Xcode 26 or later and [Rust](https://rustup.rs) installed:
 
 ```sh
-brew install protobuf xcodegen
-./scripts/check_versions.py
+brew install protobuf xcodegen cmake
 ./scripts/build_opus.sh
 ./scripts/build_bridge.sh
 xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble -destination 'platform=macOS' build
 ```
 
-`./scripts/check_environment.sh` says what is missing on your Mac. Run the tests:
-
-```sh
-./scripts/murmur.sh start 1.5          # a disposable server on port 64738; also 1.6
-cargo test --manifest-path rust-core/Cargo.toml --locked -- --test-threads=1
-./scripts/test_acl.sh 1.5              # admin tests on their own server, port 64739
-./scripts/test_original_mumble.sh 1.5  # the original Mumble client, in a container
-xcodebuild -project MacClient/Swimble.xcodeproj -scheme Swimble -destination 'platform=macOS' -parallel-testing-enabled NO test
-```
-
-Options for the Swift tests, set before `xcodebuild`:
-
-- `TEST_RUNNER_SWIMBLE_MURMUR_PORT=64738`: two app sessions meet on that server.
-- `TEST_RUNNER_SWIMBLE_SCREENSHOTS=<folder>`: save a picture of every window.
-- `TEST_RUNNER_SWIMBLE_LONG_TEXT=1`: double every text, as a long translation would.
-
-Microphone tests are skipped unless access was already granted. After changing texts run `./scripts/update_strings.sh`, after changing dependencies `./scripts/third_party.py`.
-
-GitHub Actions runs these tests on Linux and macOS 26, without the three options above, plus the iOS tests, AddressSanitizer and a check for known vulnerabilities. Build the portable installer with:
-
-```sh
-./scripts/build_release.sh
-```
+`./scripts/check_environment.sh` says what is missing on your Mac. The [tests](CONTRIBUTING.md#test) run against real Mumble servers in Docker. `./scripts/build_release.sh` builds the installer; see the [release instructions](scripts/RELEASING.md).
 
 ### Translations
 
-The texts are in `MacClient/Shared/Localizable.xcstrings` (permission prompts: `InfoPlist.xcstrings`). Open the file in Xcode to correct a text or add a language; a text without a translation appears in English. To see the windows in another language, save pictures with the option above and add `-testLanguage de` to `xcodebuild`.
+The translations are machine-made. [Correct a text or add a language](CONTRIBUTING.md#translations) in Xcode, or [report a wrong text](https://github.com/jurek-zsl/Swimble/issues/new?template=translation.yml).
 
 ## Architecture
 

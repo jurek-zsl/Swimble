@@ -1,0 +1,88 @@
+name: Bug report
+description: Something crashes, sounds wrong or doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check that you have the [latest version](https://github.com/jurek-zsl/Swimble/releases/latest) and that [nobody reported it yet](https://github.com/jurek-zsl/Swimble/issues?q=is%3Aissue).
+        For a security problem, use the [private form](https://github.com/jurek-zsl/Swimble/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: And what did you expect instead? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Connect to a server
+        2. Open Settings ▸ Audio Input
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - Voice and audio devices
+        - Connecting to a server
+        - Channels, users and permissions
+        - Chat and notifications
+        - Shortcuts and push-to-talk
+        - Overlay, menu bar, widgets
+        - Plugins and positional audio
+        - Installing or updating
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Swimble version
+      description: "On the Mac: Swimble ▸ About Swimble. On iPhone and iPad: in the settings."
+      placeholder: "1.8.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Mac with Apple silicon
+        - Mac with Intel
+        - iPhone (beta)
+        - iPad (beta)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: macOS, iOS or iPadOS version
+      placeholder: "macOS 26.2"
+    validations:
+      required: true
+  - type: input
+    id: audio-devices
+    attributes:
+      label: Microphone and headphones
+      description: For sound problems. Say if they are connected by USB or Bluetooth, or if there is no microphone.
+      placeholder: "AirPods Pro, Bluetooth"
+  - type: input
+    id: server
+    attributes:
+      label: Server version
+      description: For connection problems, if you know it.
+      placeholder: "Murmur 1.5.939"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        On the Mac: **Help ▸ Developer Console**, make the problem happen, then **Copy All**. The log has no passwords or messages, but it can name your server; remove the address if it is private.
+        After a crash, attach the report from the Console app ▸ Crash Reports as a file instead.
+      render: text
