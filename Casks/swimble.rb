@@ -1,7 +1,7 @@
 # `version` and `sha256` are written by scripts/build_release.sh.
 cask "swimble" do
-  version "1.8.1"
-  sha256 "72d7ed75b05a7c5c38dbffbca65fa8f84f374982c5288bd1860041fb7e88c3b8"
+  version "1.8.2"
+  sha256 "d58664aacb5baf38ab77617f8e02333c75ad8cf5d1cd7bad380b8d50c3087bf4"
 
   url "https://github.com/jurek-zsl/Swimble/releases/download/v#{version}/Swimble-#{version}.dmg"
   name "Swimble"
