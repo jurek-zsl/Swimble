@@ -174,6 +174,13 @@ public final class MacAudioEngine: @unchecked Sendable {
     /// What keeps the user from hearing or being heard, until audio works again.
     public private(set) var problem: AudioProblem?
     @ObservationIgnored private var recoveryAttempts = 0
+    /// Whether any input device is connected. A Mac mini has none of its own.
+    @ObservationIgnored var hasMicrophone: @MainActor () -> Bool = {
+        CoreAudioDeviceManager.shared.refreshDevices()
+        return !CoreAudioDeviceManager.shared.inputDevices.isEmpty
+    }
+    /// Audio plays without a microphone because none is connected; the first one to appear is used.
+    @ObservationIgnored private var awaitsMicrophone = false
     public var isPreviewing: Bool { previewUsers > 0 }
     public func beginPreview() { previewUsers += 1; try? start() }
     public func endPreview() { previewUsers = max(0, previewUsers - 1); if previewUsers == 0 && client.getMySession() == nil { stop() } }
@@ -443,6 +450,7 @@ public final class MacAudioEngine: @unchecked Sendable {
         sinkNode = nil
         engine = AVAudioEngine()
         routedInput = false; routedOutput = false
+        awaitsMicrophone = false
         observeConfigurationChanges()
     }
 
@@ -515,10 +523,11 @@ public final class MacAudioEngine: @unchecked Sendable {
             }
         }
         let micAllowed = micStatus == .authorized
+        let micConnected = hasMicrophone()
         let wouldRoute = !selectedInputUID.isEmpty || !selectedOutputUID.isEmpty
             || (isAirPodsAudioLockEnabled && AirPodsAudioLock.shared.isBluetooth(deviceID: CoreAudioDeviceManager.shared.selectedOutputDeviceID))
         var modes: [AudioGraphMode] = []
-        if micAllowed {
+        if micAllowed && micConnected {
             if isVoiceProcessingEnabled && !voiceProcessingFailed {
                 // Preferred: echo-cancelled mic on its own unit, stereo
                 // playback untouched. In-engine VPIO (mono playback) next.
@@ -531,6 +540,8 @@ public final class MacAudioEngine: @unchecked Sendable {
             if wouldRoute {
                 modes.append(AudioGraphMode(voiceProcessing: false, input: true, routeDevices: false))
             }
+        } else if !micConnected {
+            audioLog.notice("No input device is connected")
         } else if micStatus != .notDetermined {
             audioLog.error("Microphone access is \(micStatus == .denied ? "denied" : "restricted", privacy: .public)")
         }
@@ -541,6 +552,7 @@ public final class MacAudioEngine: @unchecked Sendable {
             return sinkCaptureFailed ? [mode] : [sink, mode]
         }
         // Last resort: playback only, so the user can at least hear others.
+        if wouldRoute { modes.append(AudioGraphMode(voiceProcessing: false, input: false, routeDevices: true)) }
         modes.append(AudioGraphMode(voiceProcessing: false, input: false, routeDevices: false))
         try startFirstWorking(modes, micStatus: micStatus, wouldRoute: wouldRoute)
     }
@@ -589,7 +601,11 @@ public final class MacAudioEngine: @unchecked Sendable {
         let inputDevice = mode.splitCapture ? captureUnit.inputDevice : (engine.inputNodeIfUsed(mode.input)?.auAudioUnit.deviceID ?? 0)
         audioLog.notice("Audio running: \(mode.description, privacy: .public) input=\(inputDevice) output=\(self.engine.outputNode.auAudioUnit.deviceID) playbackFormat=\(self.engine.outputNode.inputFormat(forBus: 0).description, privacy: .public)")
         if !mode.input {
-            if micStatus == .notDetermined {
+            if !hasMicrophone() {
+                report(AudioProblem(text: String(localized: "No microphone detected. You can hear others, but they can't hear you."), isMicrophoneAccess: false))
+                awaitsMicrophone = true
+                startDeviceListener()
+            } else if micStatus == .notDetermined {
                 statusNote = String(localized: "Waiting for microphone permission.")
             } else if micStatus == .denied || micStatus == .restricted {
                 statusNote = String(localized: "Microphone access is turned off for Swimble.")
@@ -714,14 +730,7 @@ public final class MacAudioEngine: @unchecked Sendable {
 
         var captureFormat: AVAudioFormat?
         if let inputNode {
-            let format = inputNode.outputFormat(forBus: 0)
-            // A zero format means no usable input device; installing a tap
-            // on it raises an Objective-C exception.
-            // MicProcessor reads Float32 samples.
-            guard format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32 else {
-                throw AudioEngineError.invalidInputFormat(format.description)
-            }
-            captureFormat = format
+            captureFormat = try Self.captureFormat(client: inputNode.outputFormat(forBus: 0), hardware: inputNode.inputFormat(forBus: 0))
         }
 
         // VoiceProcessingIO shares one sample clock for capture and playback:
@@ -792,6 +801,21 @@ public final class MacAudioEngine: @unchecked Sendable {
         self.isRunning = true
         swimble_audio_active(endpoint.handle, true)
         updateMeterTimer()
+    }
+
+    /// The format in which an input node delivers the microphone. Connecting a
+    /// node without a device raises an Objective-C exception, which Swift can't
+    /// catch. Its client side doesn't show that: without a device it still says
+    /// stereo at 44.1 kHz. Only the hardware side is then empty.
+    nonisolated static func captureFormat(client: AVAudioFormat, hardware: AVAudioFormat) throws -> AVAudioFormat {
+        guard hardware.sampleRate > 0, hardware.channelCount > 0 else {
+            throw AudioEngineError.invalidInputFormat(hardware.description)
+        }
+        // MicProcessor reads Float32 samples.
+        guard client.sampleRate > 0, client.channelCount > 0, client.commonFormat == .pcmFormatFloat32 else {
+            throw AudioEngineError.invalidInputFormat(client.description)
+        }
+        return client
     }
 
     public func stop() { shouldRun = false; statusNote = nil; problem = nil; recoveryAttempts = 0; stopGraph() }
@@ -980,14 +1004,15 @@ public final class MacAudioEngine: @unchecked Sendable {
     ]
 
     /// The capture unit is pinned to device IDs; follow default-device
-    /// changes and unplugged devices while split capture runs.
+    /// changes and unplugged devices while split capture runs. Also waits
+    /// for a microphone while there is none.
     private func startDeviceListener() {
         guard deviceListener == nil else { return }
         let block = Self.makeDeviceListener { [weak self] in
             Task { @MainActor [weak self] in
                 // Let the engine's own output pick up the change first.
                 try? await Task.sleep(for: .milliseconds(300))
-                self?.splitCaptureDevicesChanged()
+                self?.devicesChanged()
             }
         }
         for selector in Self.watchedHardwareProperties {
@@ -1019,8 +1044,12 @@ public final class MacAudioEngine: @unchecked Sendable {
         }
     }
 
-    private func splitCaptureDevicesChanged() {
+    func devicesChanged() {
         if shouldRun, !isRunning, !restarting { restartForHardwareChange(); return }
+        if awaitsMicrophone {
+            if isRunning, !restarting, hasMicrophone() { restartForHardwareChange() }
+            return
+        }
         guard isRunning, !restarting, currentMode?.splitCapture == true else { return }
         let outputID = engine.outputNode.auAudioUnit.deviceID
         let alive = Self.deviceIsAlive(captureUnit.inputDevice) && Self.deviceIsAlive(captureUnit.outputDevice)

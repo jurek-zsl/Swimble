@@ -58810,6 +58810,40 @@
           }
         }
       }
+    },
+    "No microphone detected. You can hear others, but they can't hear you." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Mikrofon gefunden. Du kannst andere hören, aber sie dich nicht."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun micro détecté. Vous pouvez entendre les autres, mais ils ne peuvent pas vous entendre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha detectado ningún micrófono. Puedes oír a los demás, pero ellos no pueden oírte."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie wykryto mikrofonu. Słyszysz innych, ale oni nie słyszą Ciebie."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мікрофон не знайдено. Ви чуєте інших, але вони вас не чують."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

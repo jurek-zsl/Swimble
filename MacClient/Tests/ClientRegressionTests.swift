@@ -112,7 +112,8 @@ final class ClientRegressionTests: XCTestCase {
 
 import AVFoundation
 
-private final class AudioTestEvents: MumbleEventHandler, @unchecked Sendable {
+/// Ignores everything the core reports.
+final class SilentEvents: MumbleEventHandler, @unchecked Sendable {
     func onConnectionStatusChanged(status: ConnectionStatus) {}
     func onServerIdentityChallenge(challenge: ServerIdentityChallenge) {}
     func onChannelAclReceived(acl: ChannelAcl) {}
@@ -149,7 +150,7 @@ final class AudioHardwareRegressionTests: XCTestCase {
         manager.refreshDevices()
         let originalInput = manager.selectedInputDeviceID
         let originalOutput = manager.selectedOutputDeviceID
-        let client = MumbleClient(handler: AudioTestEvents())
+        let client = MumbleClient(handler: SilentEvents())
         let audio = MacAudioEngine(client: client)
         audio.isMuted = true // No microphone PCM can be sent to a server.
         audio.beginPreview()
