@@ -1,0 +1,24 @@
+name: Translation
+description: Correct a text or offer a new language
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The translations are machine-made, so corrections from people who speak the language matter. You can also [edit them yourself](https://github.com/jurek-zsl/Swimble/blob/main/CONTRIBUTING.md#translations).
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: "Polish"
+    validations:
+      required: true
+  - type: textarea
+    id: texts
+    attributes:
+      label: Which text is wrong, and what should it say?
+      description: One per line. Say where it appears, or add a screenshot. For a new language, just say that you'd like to help.
+      placeholder: |
+        Settings ▸ Audio Input: "…" should be "…"
+    validations:
+      required: true

@@ -1,0 +1,15 @@
+name: Question
+description: Ask how something works
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [support page](https://github.com/jurek-zsl/Swimble/blob/main/SUPPORT.md) and the [README](https://github.com/jurek-zsl/Swimble#readme) may already have the answer.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Say what you tried, and your Swimble version if it matters.
+    validations:
+      required: true

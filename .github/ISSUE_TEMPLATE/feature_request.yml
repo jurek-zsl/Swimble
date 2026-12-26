@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest something new or a better way to do something
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Swimble works with standard Mumble servers. Screen sharing, webcams and server extensions are [left out on purpose](https://github.com/jurek-zsl/Swimble#differences-from-the-original-client).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Sketches and screenshots of other apps are welcome.
+  - type: dropdown
+    id: mumble
+    attributes:
+      label: Does the original Mumble client have it?
+      options:
+        - "Yes"
+        - "No"
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: mumble-where
+    attributes:
+      label: Where is it in Mumble?
+      placeholder: "Configure ▸ Settings ▸ Audio Input ▸ Transmission"
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Where do you need it?
+      options:
+        - label: Mac
+        - label: iPhone and iPad
