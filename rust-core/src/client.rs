@@ -836,7 +836,7 @@ impl MumbleClient {
                                     handshake_done = true;
                                     let (info, welcome_opt, channels, users) = {
                                         let mut state = state_arc.write().unwrap();
-                                        state.my_session = sync.session;
+                                        state.apply_sync(&sync);
                                         state.connection_status = ConnectionStatus::Connected;
                                         state.is_synced = true;
                                         if let Some(max_band) = sync.max_bandwidth {

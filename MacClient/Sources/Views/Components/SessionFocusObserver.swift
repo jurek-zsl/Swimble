@@ -36,6 +36,11 @@ enum SessionWindows {
             .sorted { (window(of: $0)?.orderedIndex ?? .max) < (window(of: $1)?.orderedIndex ?? .max) }
     }
 
+    /// Whether closing the session's window asks first: that ends the connection, like quitting.
+    static func asksBeforeClosing(_ store: MumbleStore) -> Bool {
+        SettingsState.shared.displayQuitConfirmation && store.connectionStatus == .connected
+    }
+
     /// Brings the session's window or tab to the front.
     static func bringForward(_ store: MumbleStore) {
         NSApp.activate()
@@ -94,10 +99,14 @@ struct SessionFocusObserver: NSViewRepresentable {
     final class FocusView: NSView {
         var store: MumbleStore?
         private var observers: [NSObjectProtocol] = []
+        private var closeQuestion: CloseQuestion?
 
         override func viewDidMoveToWindow() {
             removeObservers()
+            closeQuestion?.remove()
+            closeQuestion = nil
             guard let window, let store else { return }
+            closeQuestion = CloseQuestion(for: window) { [weak self] in self?.store }
             SessionWindows.set(window, for: store)
             SessionWindows.adapt(store, resizing: false)
             if window.isKeyWindow || GlobalPTT.shared.activeStore == nil { GlobalPTT.shared.focus(store: store) }
@@ -124,5 +133,49 @@ struct SessionFocusObserver: NSViewRepresentable {
         }
 
         isolated deinit { removeObservers() }
+    }
+}
+
+/// Asks before a connected window closes. It stands in front of SwiftUI's own
+/// window delegate and passes everything else on. SwiftUI's
+/// `dismissalConfirmationDialog` would also take over when quitting, where it asks
+/// once per window instead of "Quit Swimble?".
+@MainActor
+private final class CloseQuestion: NSObject, NSWindowDelegate {
+    private weak var window: NSWindow?
+    // Read by `responds(to:)`; AppKit calls a window's delegate on the main thread.
+    nonisolated(unsafe) private weak var original: (any NSWindowDelegate)?
+    private let store: () -> MumbleStore?
+
+    init(for window: NSWindow, store: @escaping () -> MumbleStore?) {
+        self.window = window
+        self.store = store
+        original = window.delegate
+        super.init()
+        window.delegate = self
+    }
+
+    func remove() {
+        if let window, window.delegate === self { window.delegate = original }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let store = store(), SessionWindows.asksBeforeClosing(store) else { return original?.windowShouldClose?(sender) ?? true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Disconnect from \(store.sessionTitle)?")
+        alert.informativeText = String(localized: "Closing this window ends the connection.")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: String(localized: "Disconnect"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.beginSheetModal(for: sender) { if $0 == .alertFirstButtonReturn { sender.close() } }
+        return false
+    }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || original?.responds(to: selector) == true
+    }
+
+    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+        original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
     }
 }
