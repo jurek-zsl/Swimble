@@ -12,6 +12,44 @@ final class StoreRulesTests: StoreTestCase {
 
     private func user(_ id: UInt32) -> UserInfo { store.users.first { $0.sessionId == id }! }
 
+    // MARK: Closing the window
+
+    func testClosingAConnectedWindowAsksWhenTheSettingIsOn() {
+        let settings = SettingsState.shared, before = settings.displayQuitConfirmation
+        defer { settings.displayQuitConfirmation = before }
+        settings.displayQuitConfirmation = true
+        XCTAssertFalse(SessionWindows.asksBeforeClosing(store), "there is no connection to lose")
+        connect()
+        XCTAssertTrue(SessionWindows.asksBeforeClosing(store))
+        settings.displayQuitConfirmation = false
+        XCTAssertFalse(SessionWindows.asksBeforeClosing(store))
+    }
+
+    /// The app's own window. Runs only with `TEST_RUNNER_SWIMBLE_TEST_WINDOWS=1`.
+    func testTheCloseButtonAsksInTheRealWindow() async throws {
+        guard AppDefaults.showsWindowsInTests else { throw XCTSkip("The app shows no windows") }
+        await waitUntil("the app's window is open") { !SessionWindows.openStores.isEmpty }
+        let shown = try XCTUnwrap(SessionWindows.openStores.first), window = try XCTUnwrap(SessionWindows.window(of: shown))
+        let settings = SettingsState.shared, before = settings.displayQuitConfirmation
+        defer { settings.displayQuitConfirmation = before }
+        settings.displayQuitConfirmation = true
+        shown.activeModal = nil
+        await waitUntil("no dialog is open") { window.attachedSheet == nil }
+        shown.connectionStatus = .connected
+        try await Task.sleep(for: .milliseconds(300))
+
+        window.performClose(nil)
+        await waitUntil("the question is shown") { window.attachedSheet != nil }
+        XCTAssertTrue(window.isVisible)
+        XCTAssertFalse(shown.isShutDown, "still connected while asking")
+
+        window.endSheet(try XCTUnwrap(window.attachedSheet), returnCode: .alertSecondButtonReturn)
+        await waitUntil("the question is gone") { window.attachedSheet == nil }
+        XCTAssertTrue(window.isVisible)
+        XCTAssertFalse(shown.isShutDown, "Cancel keeps the connection")
+        shown.connectionStatus = .disconnected
+    }
+
     // MARK: Who talks
 
     func testTalkingLeavesTheUserListAlone() async {

@@ -56,7 +56,7 @@ struct UserInterfaceSettingsTab: View {
                 SettingSwitch("Minimal window", "Only the channels and the voice controls, without the chat.", isOn: $state.usesMinimalWindow)
                 if state.usesMinimalWindow { SettingSwitch("Keep the minimal window in front of other apps", isOn: $state.keepsMinimalWindowInFront) }
                 SettingSwitch("List favorite servers first", isOn: $state.highlightFavoriteEntriesOnTop)
-                SettingSwitch("Ask before quitting while connected", isOn: $state.displayQuitConfirmation)
+                SettingSwitch("Ask before quitting while connected", "Also asks before closing a connected window.", isOn: $state.displayQuitConfirmation)
             }
         }
     }
