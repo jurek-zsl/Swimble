@@ -1573,6 +1573,28 @@ async fn ipv6_login_ping_and_repeated_reconnects() {
 
 #[tokio::test]
 #[ignore = "Run by scripts/test_acl.sh"]
+async fn superuser_is_told_what_it_may_do() {
+    common::require_admin_murmur();
+    const WRITE_AND_MAKE_CHANNEL: u32 = 0x1 | 0x40;
+    let password = Some("swimble-local-acl-fixture");
+    let (admin, _) = login("127.0.0.1", 64739, "SuperUser", password).await;
+    wait_for(|| admin.get_connection_status() == ConnectionStatus::Connected).await;
+    let may_edit = |name: Option<&str>| {
+        let channels = admin.get_channels();
+        let mut found = channels.iter().filter(|c| name.is_none_or(|n| c.name == n));
+        found.any(|c| c.permissions.unwrap_or(0) & WRITE_AND_MAKE_CHANNEL == WRITE_AND_MAKE_CHANNEL)
+    };
+    assert!(may_edit(None), "{:?}", admin.get_channels());
+
+    // Also in a channel that appears later.
+    let name = format!("New{}", std::process::id());
+    admin.create_channel(0, name.clone(), String::new(), 0, true);
+    wait_for(|| may_edit(Some(&name))).await;
+    admin.disconnect();
+}
+
+#[tokio::test]
+#[ignore = "Run by scripts/test_acl.sh"]
 async fn bans_are_enforced_and_can_be_lifted() {
     common::require_admin_murmur();
     let password = Some("swimble-local-acl-fixture");

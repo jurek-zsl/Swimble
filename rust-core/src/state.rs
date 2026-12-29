@@ -187,6 +187,8 @@ pub fn talking_to_mumble(state: TalkingState) -> i32 {
 #[derive(Clone, Debug)]
 pub struct ClientState {
     pub my_session: Option<u32>,
+    /// What SuperUser may do, in every channel; `None` for everybody else.
+    pub superuser_permissions: Option<u32>,
     pub channels: HashMap<u32, ChannelInfo>,
     pub users: HashMap<u32, UserInfo>,
     pub connection_status: ConnectionStatus,
@@ -250,6 +252,7 @@ impl ClientState {
     pub fn new() -> Self {
         Self {
             my_session: None,
+            superuser_permissions: None,
             channels: HashMap::new(),
             users: HashMap::new(),
             connection_status: ConnectionStatus::Disconnected,
@@ -305,6 +308,7 @@ impl ClientState {
 
     pub fn reset(&mut self) {
         self.my_session = None;
+        self.superuser_permissions = None;
         self.channels.clear();
         self.users.clear();
         // Session IDs are only meaningful within one connection.
@@ -422,6 +426,23 @@ impl ClientState {
         }
     }
 
+    /// Apply the `ServerSync` that ends a login: who we are and what we may do.
+    pub fn apply_sync(&mut self, sync: &proto::ServerSync) {
+        self.my_session = sync.session;
+        // Murmur never answers a `PermissionQuery` of SuperUser (user ID 0), who
+        // may do the same in every channel. Everybody else asks per channel.
+        let me = sync.session.and_then(|session| self.users.get(&session));
+        self.superuser_permissions = me
+            .filter(|user| user.user_id == Some(0))
+            .and(sync.permissions)
+            .map(|permissions| permissions as u32);
+        if self.superuser_permissions.is_some() {
+            for channel in self.channels.values_mut() {
+                channel.permissions = self.superuser_permissions;
+            }
+        }
+    }
+
     /// Apply a `ChannelState`; returns what changed about the description.
     pub fn update_channel(&mut self, state: proto::ChannelState) -> BlobUpdate {
         let Some(id) = state.channel_id else {
@@ -448,7 +469,7 @@ impl ClientState {
             is_temporary: false,
             is_enter_restricted: false,
             can_enter: true,
-            permissions: None,
+            permissions: self.superuser_permissions,
             links: Vec::new(),
             max_users: 0,
         });
@@ -994,6 +1015,65 @@ mod limits_and_links_tests {
             ..Default::default()
         });
         assert!(st.users[&1].listening_volumes.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod superuser_tests {
+    use super::*;
+
+    const ALL: u32 = 0x1f_0fff;
+
+    /// Logged in as session 1 with this registration, in two channels.
+    fn synced(user_id: Option<u32>) -> ClientState {
+        let mut st = ClientState::new();
+        for id in [0, 1] {
+            st.update_channel(channel(id));
+        }
+        st.update_user(proto::UserState {
+            session: Some(1),
+            user_id,
+            ..Default::default()
+        });
+        st.apply_sync(&proto::ServerSync {
+            session: Some(1),
+            permissions: Some(ALL as u64),
+            ..Default::default()
+        });
+        st
+    }
+
+    fn channel(id: u32) -> proto::ChannelState {
+        proto::ChannelState {
+            channel_id: Some(id),
+            parent: (id != 0).then_some(0),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn superuser_may_do_everything_everywhere() {
+        // Murmur answers no permission query of SuperUser: the login says it all.
+        let mut st = synced(Some(0));
+        st.update_channel(channel(2));
+        for id in [0, 1, 2] {
+            assert_eq!(st.channels[&id].permissions, Some(ALL), "channel {id}");
+        }
+    }
+
+    #[test]
+    fn others_wait_for_the_answers_per_channel() {
+        for user_id in [None, Some(5)] {
+            assert_eq!(synced(user_id).channels[&1].permissions, None);
+        }
+    }
+
+    #[test]
+    fn the_next_login_does_not_inherit_superuser() {
+        let mut st = synced(Some(0));
+        st.reset();
+        st.update_channel(channel(0));
+        assert_eq!(st.channels[&0].permissions, None);
     }
 }
 
