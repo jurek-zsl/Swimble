@@ -415,7 +415,7 @@ mod tests {
 
     #[test]
     fn malformed_packets_never_panic() {
-        use rand::{Rng, SeedableRng};
+        use rand::{RngExt, SeedableRng};
         let mut rng = rand::rngs::StdRng::seed_from_u64(7);
         for _ in 0..50_000 {
             let mut data = vec![0u8; rng.random_range(0..64)];

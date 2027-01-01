@@ -1283,7 +1283,7 @@ async fn missing_statistics_stay_unknown() {
 /// skipped; the connection carries on. Seeded, so a failure repeats.
 #[tokio::test(flavor = "multi_thread")]
 async fn damaged_control_messages_do_not_end_the_session() {
-    use rand::{rngs::StdRng, Rng, SeedableRng};
+    use rand::{rngs::StdRng, RngExt, SeedableRng};
     let mut rng = StdRng::seed_from_u64(7);
     let samples: Vec<(u16, Vec<u8>)> = vec![
         pkt(
