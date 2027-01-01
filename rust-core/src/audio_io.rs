@@ -9,7 +9,8 @@
 //! the playback callback plays silence; steady closed-gate capture that no
 //! one needs is metered in the callback and never reaches the worker.
 use rubato::{
-    Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
+    audioadapter_buffers::direct::SequentialSlice, Async, FixedAsync, Resampler, Resizable,
+    SincInterpolationParameters, SincInterpolationType, WindowFunction,
 };
 use std::{
     cell::UnsafeCell,
@@ -417,6 +418,45 @@ pub fn start_worker(client: Weak<crate::MumbleClient>) {
     }
 }
 
+/// Converts mono blocks of up to CAPACITY samples to 48 kHz.
+fn mic_resampler(rate: u32) -> Option<Async<f32>> {
+    Async::new_sinc(
+        48000.0 / rate as f64,
+        1.0,
+        &SincInterpolationParameters {
+            sinc_len: 128,
+            f_cutoff: Some(0.95),
+            interpolation: SincInterpolationType::Linear,
+            oversampling_factor: 128,
+            window: WindowFunction::BlackmanHarris2,
+        },
+        CAPACITY,
+        1,
+        FixedAsync::Input,
+    )
+    .ok()
+}
+
+/// Replaces `out` with the converted `input`; leaves it empty on failure.
+fn resample(converter: &mut Async<f32>, input: &[f32], out: &mut Vec<f32>) {
+    out.clear();
+    if converter.set_chunk_size(input.len()).is_err() {
+        return;
+    }
+    let frames = converter.output_frames_next();
+    out.resize(frames, 0.0);
+    let done = match (
+        SequentialSlice::new(input, 1, input.len()),
+        SequentialSlice::new_mut(out, 1, frames),
+    ) {
+        (Ok(from), Ok(mut to)) => converter.process_into_buffer(&from, &mut to, None).is_ok(),
+        _ => false,
+    };
+    if !done {
+        out.clear();
+    }
+}
+
 fn worker_loop(client: Weak<crate::MumbleClient>) {
     let port = match client.upgrade() {
         Some(c) => Arc::clone(&c.audio_port),
@@ -432,9 +472,8 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
     let port_weak = Arc::downgrade(&port);
     drop(port);
     let mut source_rate = 48000;
-    let mut resampler: Option<SincFixedIn<f32>> = None;
+    let mut resampler: Option<Async<f32>> = None;
     // Reused buffers: no per-block allocation on the audio worker.
-    let mut resampled: Vec<Vec<f32>> = Vec::new();
     let mut input = Vec::<f32>::with_capacity(CAPACITY);
     let mut converted = Vec::<f32>::with_capacity(CAPACITY * 8);
     let mut speaker = vec![0.0f32; 960];
@@ -532,24 +571,8 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 resampler = if source_rate == 48000 {
                     None
                 } else {
-                    SincFixedIn::new(
-                        48000.0 / source_rate as f64,
-                        1.0,
-                        SincInterpolationParameters {
-                            sinc_len: 128,
-                            f_cutoff: 0.95,
-                            interpolation: SincInterpolationType::Linear,
-                            oversampling_factor: 128,
-                            window: WindowFunction::BlackmanHarris2,
-                        },
-                        CAPACITY,
-                        1,
-                    )
-                    .ok()
+                    mic_resampler(source_rate)
                 };
-                if let Some(converter) = resampler.as_ref() {
-                    resampled = converter.output_buffer_allocate(true);
-                }
             }
             let transmitting = block.target >= 0;
             let closed_edge = was_transmitting && !transmitting;
@@ -563,13 +586,10 @@ fn worker_loop(client: Weak<crate::MumbleClient>) {
                 client.local_transmission_changed(transmitting);
             }
             was_transmitting = transmitting;
-            converted.clear();
-            if let Some(ref mut converter) = resampler {
-                let _ = converter.set_chunk_size(input.len());
-                if let Ok((_, n)) = converter.process_into_buffer(&[&input], &mut resampled, None) {
-                    converted.extend_from_slice(&resampled[0][..n]);
-                }
+            if let Some(converter) = resampler.as_mut() {
+                resample(converter, &input, &mut converted);
             } else {
+                converted.clear();
                 converted.extend_from_slice(&input);
             }
             // Plugin hooks and transmitted plugin sources, outside every
@@ -1391,28 +1411,56 @@ mod tests {
     }
     #[test]
     fn stateful_resampling_preserves_duration_across_variable_blocks() {
-        let mut converter = SincFixedIn::<f32>::new(
-            48000.0 / 44100.0,
-            1.0,
-            SincInterpolationParameters {
-                sinc_len: 128,
-                f_cutoff: 0.95,
-                interpolation: SincInterpolationType::Linear,
-                oversampling_factor: 128,
-                window: WindowFunction::BlackmanHarris2,
-            },
-            8192,
-            1,
-        )
-        .unwrap();
-        let mut produced = 0;
-        for _ in 0..100 {
-            converter.set_chunk_size(441).unwrap();
-            produced += converter.process(&[vec![0.1; 441]], None).unwrap()[0].len();
+        let mut converter = mic_resampler(44100).unwrap();
+        let (mut fed, mut produced) = (0, 0);
+        let mut out = Vec::new();
+        for size in [441, 1, 7, 1024, 33, CAPACITY]
+            .into_iter()
+            .cycle()
+            .take(600)
+        {
+            resample(&mut converter, &vec![0.1; size], &mut out);
+            fed += size;
+            produced += out.len();
         }
+        // The output includes the filter delay, as silence at the start.
+        let expected = fed as f64 * 48000.0 / 44100.0;
         assert!(
-            (produced as i64 + converter.output_delay() as i64 - 48000).abs() < 10,
-            "Unexpected resampler clock drift: {produced}"
+            (produced as f64 - expected).abs() < 10.0,
+            "Unexpected resampler clock drift: {produced}, expected {expected}"
         );
+    }
+    /// rubato 0.16 clicked whenever the block size changed, which it also does
+    /// when a large capture is split at CAPACITY.
+    #[test]
+    fn resampling_stays_clean_when_the_block_size_changes() {
+        for rate in [16000, 44100, 96000] {
+            for sizes in [&[512, 1024][..], &[CAPACITY, 1408], &[1, 7, 480, 33]] {
+                let mut converter = mic_resampler(rate).unwrap();
+                let (mut all, mut out, mut at) = (Vec::new(), Vec::new(), 0);
+                for &size in sizes.iter().cycle() {
+                    let input: Vec<f32> = (at..at + size)
+                        .map(|i| (i as f64 * 440.0 * std::f64::consts::TAU / rate as f64).sin())
+                        .map(|v| v as f32)
+                        .collect();
+                    resample(&mut converter, &input, &mut out);
+                    all.extend_from_slice(&out);
+                    at += size;
+                    if all.len() > 48000 {
+                        break;
+                    }
+                }
+                // Samples of a pure tone follow from the two before them.
+                let k = 2.0 * (440.0 * std::f64::consts::TAU / 48000.0).cos();
+                let worst = all[1000..]
+                    .windows(3)
+                    .map(|w| (w[2] as f64 - k * w[1] as f64 + w[0] as f64).abs())
+                    .fold(0.0, f64::max);
+                assert!(
+                    worst < 1e-4,
+                    "Click of {worst}: {rate} Hz, blocks {sizes:?}"
+                );
+            }
+        }
     }
 }

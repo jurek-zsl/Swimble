@@ -184,6 +184,74 @@
   },
   {
    "type": "library",
+   "name": "audio-codec-algorithms",
+   "version": "0.8.1",
+   "licenses": [
+    {
+     "expression": "0BSD OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/audio-codec-algorithms@0.8.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "1254ebf6529f3763c491acfb5ab6e960809e3c75a38584cc664f8c5667fb7107"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "audioadapter",
+   "version": "5.0.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/audioadapter@5.0.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "d1292ef9edf681b7426ed089004b021a42896492f58bd0c909ad44e5faec9ac4"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "audioadapter-buffers",
+   "version": "5.2.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/audioadapter-buffers@5.2.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "46289a81a3bfa26d0f8b2415f8ca9decde9a66308a150568af5c102381b3c8ce"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "audioadapter-sample",
+   "version": "5.2.0",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/audioadapter-sample@5.2.0",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "5258faecf4edbe35ec483bda9b1f7438e6b391891819269c6b5461aeaa0e8d7d"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "aws-lc-rs",
    "version": "1.18.2",
    "licenses": [
@@ -3381,17 +3449,17 @@
   {
    "type": "library",
    "name": "rubato",
-   "version": "0.16.2",
+   "version": "5.2.0",
    "licenses": [
     {
-     "expression": "MIT"
+     "expression": "MIT OR Apache-2.0"
     }
    ],
-   "purl": "pkg:cargo/rubato@0.16.2",
+   "purl": "pkg:cargo/rubato@5.2.0",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "5258099699851cfd0082aeb645feb9c084d9a5e1f1b8d5372086b989fc5e56a1"
+     "content": "ceb72856829300f8236039d8cd21e962c88b03a01e3ad4dfd542f197a3c04f08"
     }
    ]
   },
@@ -4718,6 +4786,23 @@
     {
      "alg": "SHA-256",
      "content": "998d2c24ec099a87daf9467808859f9d82b61f1d9c9701251aea037f514eae0e"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "windowfunctions",
+   "version": "0.1.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "purl": "pkg:cargo/windowfunctions@0.1.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "90628d739333b7c5d2ee0b70210b97b8cddc38440c682c96fd9e2c24c2db5f3a"
     }
    ]
   },

@@ -18,7 +18,7 @@ SBOM = ROOT / "sbom.cdx.json"
 TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-apple-ios"]
 LICENSE_FILE = re.compile(r"^(license|licence|copying|notice|unlicense|copyright)", re.I)
 # Licenses that need nothing but their notices. Anything else must be looked at by a person.
-KNOWN = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0", "MIT-0", "CC0-1.0",
+KNOWN = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0", "MIT-0", "CC0-1.0", "0BSD",
          "Unlicense", "CDLA-Permissive-2.0", "Apache-2.0 WITH LLVM-exception"}
 MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
