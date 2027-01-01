@@ -11,3 +11,7 @@ updates:
     schedule: { interval: monthly }
     groups:
       actions: { patterns: ["*"] }
+    # Its version is the Rust version, pinned by hand in ci.yml; Dependabot
+    # proposes releases that don't exist.
+    ignore:
+      - dependency-name: dtolnay/rust-toolchain
