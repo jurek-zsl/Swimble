@@ -49,23 +49,6 @@
   {
    "type": "library",
    "name": "aes",
-   "version": "0.8.4",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/aes@0.8.4",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "aes",
    "version": "0.9.3",
    "licenses": [
     {
@@ -281,6 +264,23 @@
     {
      "alg": "SHA-256",
      "content": "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "base64",
+   "version": "0.23.1",
+   "licenses": [
+    {
+     "expression": "MIT OR Apache-2.0"
+    }
+   ],
+   "purl": "pkg:cargo/base64@0.23.1",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
     }
    ]
   },
@@ -1590,23 +1590,6 @@
     {
      "alg": "SHA-256",
      "content": "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "getrandom",
-   "version": "0.3.4",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/getrandom@0.3.4",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
     }
    ]
   },
@@ -3125,23 +3108,6 @@
   },
   {
    "type": "library",
-   "name": "rand",
-   "version": "0.9.5",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/rand@0.9.5",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41"
-    }
-   ]
-  },
-  {
-   "type": "library",
    "name": "rand_chacha",
    "version": "0.3.1",
    "licenses": [
@@ -3154,23 +3120,6 @@
     {
      "alg": "SHA-256",
      "content": "e6c10a63a0fa32252be49d21e7709d4d4baf8d231c2dbce1eaa8141b9b127d88"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "rand_chacha",
-   "version": "0.9.0",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/rand_chacha@0.9.0",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "d3022b5f1df60f26e1ffddd6c66e8aa15de382ae63b3a0c1bfc0e4d3e3f325cb"
     }
    ]
   },
@@ -3205,23 +3154,6 @@
     {
      "alg": "SHA-256",
      "content": "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "name": "rand_core",
-   "version": "0.9.5",
-   "licenses": [
-    {
-     "expression": "MIT OR Apache-2.0"
-    }
-   ],
-   "purl": "pkg:cargo/rand_core@0.9.5",
-   "hashes": [
-    {
-     "alg": "SHA-256",
-     "content": "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
     }
    ]
   },
@@ -4384,17 +4316,17 @@
   {
    "type": "library",
    "name": "tokio",
-   "version": "1.55.0",
+   "version": "1.55.1",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/tokio@1.55.0",
+   "purl": "pkg:cargo/tokio@1.55.1",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+     "content": "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec"
     }
    ]
   },
@@ -4962,17 +4894,17 @@
   {
    "type": "library",
    "name": "zip",
-   "version": "9.10.0",
+   "version": "9.10.1",
    "licenses": [
     {
      "expression": "MIT"
     }
    ],
-   "purl": "pkg:cargo/zip@9.10.0",
+   "purl": "pkg:cargo/zip@9.10.1",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+     "content": "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
     }
    ]
   },

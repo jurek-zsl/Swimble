@@ -1567,7 +1567,7 @@ mod tests {
     fn sustained_voice_stays_within_low_server_limits() {
         use crate::voice_packet::encode_client_voice_versioned;
         let noise: Vec<f32> = {
-            use rand::{Rng, SeedableRng};
+            use rand::{RngExt, SeedableRng};
             let mut rng = rand::rngs::StdRng::seed_from_u64(3);
             (0..48000 * 3)
                 .map(|_| rng.random_range(-0.4..0.4))

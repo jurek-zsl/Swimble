@@ -8,7 +8,7 @@ use crate::voice_packet::{
 };
 use crate::{proto, udp_proto};
 use prost::Message;
-use rand::{rngs::StdRng, Rng, SeedableRng};
+use rand::{rngs::StdRng, RngExt, SeedableRng};
 
 /// Flips, inserts, removes and cuts bytes.
 fn damage(rng: &mut StdRng, bytes: &mut Vec<u8>) {

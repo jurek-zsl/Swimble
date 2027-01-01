@@ -1,4 +1,4 @@
-use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use aes::Aes128;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -48,7 +48,7 @@ impl CryptStateOCB2 {
         eiv.copy_from_slice(encrypt_iv);
         div.copy_from_slice(decrypt_iv);
 
-        let cipher = Aes128::new(GenericArray::from_slice(&rkey));
+        let cipher = Aes128::new(&rkey.into());
 
         Self {
             raw_key: rkey,
@@ -226,14 +226,12 @@ impl CryptStateOCB2 {
 
 // AES block encryption helper
 fn aes_encrypt_block(cipher: &Aes128, block: &mut [u8; 16]) {
-    let ga = GenericArray::from_mut_slice(block);
-    cipher.encrypt_block(ga);
+    cipher.encrypt_block(block.into());
 }
 
 // AES block decryption helper
 fn aes_decrypt_block(cipher: &Aes128, block: &mut [u8; 16]) {
-    let ga = GenericArray::from_mut_slice(block);
-    cipher.decrypt_block(ga);
+    cipher.decrypt_block(block.into());
 }
 
 // GF(2^128) doubling S2(block)
@@ -462,7 +460,7 @@ mod regression_tests {
     use super::*;
     #[test]
     fn upstream_xexstar_vector_is_modified_and_forgery_rejected() {
-        let cipher = Aes128::new(GenericArray::from_slice(&[0u8; 16]));
+        let cipher = Aes128::new(&[0u8; 16].into());
         let nonce = [0x55; 16];
         let mut src = [42u8; 32];
         src[..16].fill(0);
