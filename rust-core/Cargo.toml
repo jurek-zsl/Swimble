@@ -12,7 +12,7 @@ name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
 
 [dependencies]
-uniffi = { version = "0.32", features = ["tokio", "cli"] }
+uniffi = { version = "0.33", features = ["tokio", "cli"] }
 tokio = { version = "1.43", features = ["full"] }
 tokio-rustls = "0.26"
 rustls = "0.23"
