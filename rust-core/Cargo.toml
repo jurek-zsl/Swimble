@@ -16,7 +16,7 @@ uniffi = { version = "0.32", features = ["tokio", "cli"] }
 tokio = { version = "1.43", features = ["full"] }
 tokio-rustls = "0.26"
 rustls = "0.23"
-rcgen = "0.13"
+rcgen = "0.14"
 prost = "0.14"
 bytes = "1"
 aes = "0.9"
