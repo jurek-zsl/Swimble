@@ -1819,7 +1819,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "uniffi",
- "yasna",
+ "yasna 0.7.0",
  "zip",
 ]
 
@@ -1959,7 +1959,7 @@ dependencies = [
  "lazy_static",
  "rc2",
  "sha1 0.10.7",
- "yasna",
+ "yasna 0.5.2",
 ]
 
 [[package]]
@@ -2364,7 +2364,7 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "time",
- "yasna",
+ "yasna 0.5.2",
 ]
 
 [[package]]
@@ -2457,7 +2457,7 @@ dependencies = [
  "cipher 0.5.2",
  "ribergshamra-core",
  "riptering",
- "yasna",
+ "yasna 0.5.2",
  "zeroize",
 ]
 
@@ -3824,6 +3824,12 @@ checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
 dependencies = [
  "time",
 ]
+
+[[package]]
+name = "yasna"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35f2a60f1bec619f5ae4f2f70e076b8c68953c938d0ecdf2b84128fa65599001"
 
 [[package]]
 name = "yoke"
